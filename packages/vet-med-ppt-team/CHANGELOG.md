@@ -6,6 +6,41 @@
 
 ---
 
+## [v3.31.5 · 未发布] - 2026-11-29（C19 跨包根治：vendor 兜底副本未知技能 fail-loud）
+
+> 本条覆盖 v3.31.5 候选批次。以下 3 项此前已推送但未写日志，此处按 commit 补记溯源，
+> 不改写历史条目。
+
+### Fixed（修复）
+- **C19 · A-2/N1 跨包根治**：`vendor/shared-core/assemble_spawn_prompt.py` 同步自联邦真源
+  （sha256 `9b73cd4b1fb19e719f0c730ba88a948fc411195386bb53755cddcf8392a865f6` / 708 行，原 694 行）。
+  `resolve_skill_paths()` 对「`skills/<name>/` 与 `skills/**/<name>.md` 两处都不存在」的技能，
+  由静默跳过改为打印包根 + 技能名并 `exit 3`，与 `resolve_expert_dir` / `load_member_md`
+  的「资源缺失」退出码口径一致。原行为下 preflight 已判红、直接调装配器却静默空注入
+  —— 判别力分裂（复合假绿）。合法技能的解析结果与顺序逐字不变。
+  `VENDOR.json` 同步实算刷新（sha256 / lines / synced_at）。
+- **`harness.py` 裸 `%` 致 Python 3.14 CLI 崩溃**（`d9487f5`，已推送）：`--expect-bytes`
+  help 串里的裸 `%` 在 3.14 的 `add_argument` 阶段即被 `_expand_help` 插值
+  （3.11–3.13 只在渲染时插值）→ `ValueError: badly formed help string`，整个 CLI 不可用；
+  改 `%%` 转义、渲染文本仍为「±20%」，并新增 AST 源码守卫。
+- **镜像同步器排除外部 Agent 运行时目录**（`52857d7`，已推送）：`.harness-kb/.omc/.remember`
+  仅靠用户级 gitignore 或完全未忽略，与 `mirror_sync.py` 的 `EXCLUDE_PATTERNS`
+  四类运行时目录口径漂移；补回 `.gitignore` 规则 + D9 一致性守卫。
+
+### Changed（变更）
+- `packages/vet-med-ppt-team/` 分发镜像经 `mirror_sync.py --confirm` 同步，仅 2 个 vendor
+  文件内容不同（新增 0 / 镜像多出 0 / 运行时残留 0），同步后逐文件校验零差异。
+
+### Verified（验证）
+- `tests/test_vendor_core.py` **6/6**（V3 清单自洽 · V4 联邦防漂移 · V5/V6 安装态与
+  git-clone 态冒烟）· `scripts/check_contracts.py` C1–C9 全过 · `mirror_sync.py` 干跑差异 2 → 同步后 0。
+- 四包 vendor 副本实算 sha256 全等 `9b73cd4b…`（与联邦真源逐字节一致）。
+
+### 待审 / 未验证（如实保留）
+- **本包版本号仍为 3.31.4**：v3.31.5 的正式提版（15 处版本位 + tag）与本条分开执行，
+  未在本轮完成——避免与在途的候选批次互相覆盖。
+- `packages/` 镜像的回归证据文件（`outputs/regression_evidence_*.json`）为上一批产物，本轮未重跑。
+
 ## [v3.31.3] - 2026-11-12（回归可信度收口：copytree 慢路径根治 + 假绿纠正 + 证据纪律）
 
 > 本条是 v3.31.2 的**收口续批**。起因：v3.31.2 后跑全量回归，
