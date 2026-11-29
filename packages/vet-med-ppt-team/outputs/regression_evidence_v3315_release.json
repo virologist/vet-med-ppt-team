@@ -1,0 +1,48 @@
+{
+  "suites": [
+    {
+      "suite": "test_harness",
+      "rc": 0,
+      "duration_s": 11.7
+    },
+    {
+      "suite": "test_five_gates",
+      "rc": 0,
+      "duration_s": 4.7
+    },
+    {
+      "suite": "test_dead_config_disposition",
+      "rc": 0,
+      "duration_s": 18.9
+    },
+    {
+      "suite": "test_inspection_zone_registry_red",
+      "rc": 0,
+      "duration_s": 26.1
+    },
+    {
+      "suite": "test_arch_drift",
+      "rc": 0,
+      "duration_s": 5.4
+    },
+    {
+      "suite": "test_domain_pack",
+      "rc": 0,
+      "duration_s": 9.5
+    },
+    {
+      "suite": "test_host_broker_resilience",
+      "rc": 0,
+      "duration_s": 0.4
+    },
+    {
+      "suite": "ensure_settings",
+      "rc": 0,
+      "duration_s": 3.5
+    }
+  ],
+  "generated_at": "2026-11-30T07:10:39",
+  "pkgs_root": "/Users/biodog/.workbuddy/plugins/marketplaces/my-experts/plugins/vet-med-ppt-team",
+  "batch_id": "v3.31.5-release",
+  "start_commit": "13533747a939e926ebc1c0ef08a478dc82364141"
+}

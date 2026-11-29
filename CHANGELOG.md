@@ -6,10 +6,10 @@
 
 ---
 
-## [v3.31.5 · 未发布] - 2026-11-29（C19 跨包根治：vendor 兜底副本未知技能 fail-loud）
+## [v3.31.5] - 2026-11-30（C19 跨包根治：vendor 兜底副本未知技能 fail-loud + 提版收口）
 
-> 本条覆盖 v3.31.5 候选批次。以下 3 项此前已推送但未写日志，此处按 commit 补记溯源，
-> 不改写历史条目。
+> 本条覆盖 v3.31.5 批次（原先候选，2026-11-30 正式提版）。以下 3 项此前已推送但未写日志，
+> 此处按 commit 补记溯源，不改写历史条目。
 
 ### Fixed（修复）
 - **C19 · A-2/N1 跨包根治**：`vendor/shared-core/assemble_spawn_prompt.py` 同步自联邦真源
@@ -28,18 +28,51 @@
   四类运行时目录口径漂移；补回 `.gitignore` 规则 + D9 一致性守卫。
 
 ### Changed（变更）
-- `packages/vet-med-ppt-team/` 分发镜像经 `mirror_sync.py --confirm` 同步，仅 2 个 vendor
-  文件内容不同（新增 0 / 镜像多出 0 / 运行时残留 0），同步后逐文件校验零差异。
+- `packages/vet-med-ppt-team/` 分发镜像经 `mirror_sync.py --confirm` 同步两次：
+  ① C19 批次 **2 个 vendor 文件**；② 提版批次 **15 个文件**（4 份清单 + CHANGELOG + README +
+  8 个带 `version` 键的 YAML + `harness.py`）。同步后 **207 个受管文件逐字节零差异**。
 
 ### Verified（验证）
 - `tests/test_vendor_core.py` **6/6**（V3 清单自洽 · V4 联邦防漂移 · V5/V6 安装态与
   git-clone 态冒烟）· `scripts/check_contracts.py` C1–C9 全过 · `mirror_sync.py` 干跑差异 2 → 同步后 0。
 - 四包 vendor 副本实算 sha256 全等 `9b73cd4b…`（与联邦真源逐字节一致）。
+- 全量回归 **8/8**（`run_regression.py --batch v3.31.5-release --start-commit 1353374`）：
+  `test_harness` / `test_five_gates` / `test_dead_config_disposition` /
+  `test_inspection_zone_registry_red` / `test_arch_drift` / `test_domain_pack` /
+  `test_host_broker_resilience` / `ensure_settings` 全部 rc=0；证据归档
+  `outputs/regression_evidence_v3315_release.json`。
+
+### 版本位（本轮提版收口，2026-11-30）
+- 体检 [14] 的 **15 处版本位**同步 3.31.4 → 3.31.5（`ensure_settings.py` 第 14 项 RC=0，逐处可核）；
+  README 门面行为第 16 处，按既有约定**人工同步**（体检不覆盖本行）。
+- `scripts/harness.py` 内的 `v3.31.4 方案A（B1.1③/B1.2）` 等为审计溯源注释，**刻意保留**，非版本位。
+- tag `v3.31.5` → 提版提交（本条 CHANGELOG 所在 commit）；tag `v3.31.4` 不动（不改写已发布引用）。
 
 ### 待审 / 未验证（如实保留）
-- **本包版本号仍为 3.31.4**：v3.31.5 的正式提版（15 处版本位 + tag）与本条分开执行，
-  未在本轮完成——避免与在途的候选批次互相覆盖。
-- `packages/` 镜像的回归证据文件（`outputs/regression_evidence_*.json`）为上一批产物，本轮未重跑。
+- CHANGELOG 结构勘误：v3.31.4 段此前被追加在文件末尾（晚于 v3.31.3 及 b2026 批次追加日志），
+  本轮按版本倒序把它移回 v3.31.5 之后——**仅移动段落，文字一字未改**。
+- 回归证据已重跑（原「为上一批产物、本轮未重跑」的口径作废）：见上方 Verified 第三条，
+  `batch_id=v3.31.5-release` / `start_commit=1353374`，证据文件随本提交入库。
+
+## [v3.31.4] - 2026-11-17（方案A门禁语义打包修 + 版本真源提版）
+
+> tag `v3.31.4` → 提版提交（本条 CHANGELOG 所在 commit）；上一 tag `v3.31.3` → `7a37c8d` 不动（不改写已发布引用）。
+
+### 门禁语义（全项目审计推荐事项全部采纳落地）
+- **方案A b2026111715**：B1.1③ skip 双层阻断（体检常量 True + 证据裁决拒收含 skip）、
+  B1.2 证据批次归属（run_regression 写 batch_id/start_commit 并纳入 tracked）、
+  B1.3 体检两层化（pre_commit 纯回归层）、B2.2 工具版本动态读（deck_surgery/inject_notes）
+- **B栏 15 项**（b2026111514）：4 项代码修复（B3.1/B2.2/B2.4/B2.6）+ 11 项定性闭环
+- **残留清理**（b2026111513）：.mirror_backups 96→3、docs 11 份归档、诊断垃圾清零
+- **扩编资产**（b2026111512）：审墨衡/鲁一凿双头像补齐，编制 8 成员全资产闭环
+
+### 镜像例外双闸门（b2026111715 追加）
+- `mirror_sync.py`：例外目录放行后补文件级白名单（REINCLUDE_REL_FILES），修 36 个运行时文件误入镜像
+- `.gitignore`：三条例外加前导 `/` 锚定仓库根，修 `scripts/.workbuddy` 任意层级污染
+
+### 版本位
+- 体检 [14] 的 15 处版本位同步 3.31.3 → 3.31.4；README 门面行同步（第 16 处，自述需人工同步）
+- harness.py 内历史标记 v3.31.3（审计溯源注释）刻意保留，非版本位
 
 ## [v3.31.3] - 2026-11-12（回归可信度收口：copytree 慢路径根治 + 假绿纠正 + 证据纪律）
 
@@ -6333,23 +6366,3 @@ run_regression.py 纳入 tracked 后暴露两处例外放行的副作用，本�
   `--prune` 不覆盖 basename 排除残留（那是 `find_runtime_residue` 的 `.versionctl` 专属通道），
   故用手精确清单；同步后 205 文件零差异。
 - `loop_a.scope` 单文件扩展 `<包>/scripts/mirror_sync.py` + 指纹刷新。
-
-## [v3.31.4] - 2026-11-17（方案A门禁语义打包修 + 版本真源提版）
-
-> tag `v3.31.4` → 提版提交（本条 CHANGELOG 所在 commit）；上一 tag `v3.31.3` → `7a37c8d` 不动（不改写已发布引用）。
-
-### 门禁语义（全项目审计推荐事项全部采纳落地）
-- **方案A b2026111715**：B1.1③ skip 双层阻断（体检常量 True + 证据裁决拒收含 skip）、
-  B1.2 证据批次归属（run_regression 写 batch_id/start_commit 并纳入 tracked）、
-  B1.3 体检两层化（pre_commit 纯回归层）、B2.2 工具版本动态读（deck_surgery/inject_notes）
-- **B栏 15 项**（b2026111514）：4 项代码修复（B3.1/B2.2/B2.4/B2.6）+ 11 项定性闭环
-- **残留清理**（b2026111513）：.mirror_backups 96→3、docs 11 份归档、诊断垃圾清零
-- **扩编资产**（b2026111512）：审墨衡/鲁一凿双头像补齐，编制 8 成员全资产闭环
-
-### 镜像例外双闸门（b2026111715 追加）
-- `mirror_sync.py`：例外目录放行后补文件级白名单（REINCLUDE_REL_FILES），修 36 个运行时文件误入镜像
-- `.gitignore`：三条例外加前导 `/` 锚定仓库根，修 `scripts/.workbuddy` 任意层级污染
-
-### 版本位
-- 体检 [14] 的 15 处版本位同步 3.31.3 → 3.31.4；README 门面行同步（第 16 处，自述需人工同步）
-- harness.py 内历史标记 v3.31.3（审计溯源注释）刻意保留，非版本位
