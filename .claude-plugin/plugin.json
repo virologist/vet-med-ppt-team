@@ -28,6 +28,7 @@
     "./agents/verifier.md"
   ],
   "skills": [
-    "./skills/pedagogical-design-requirements"
+    "./skills/pedagogical-design-requirements",
+    "./skills/vet-ppt-pipeline"
   ]
 }
