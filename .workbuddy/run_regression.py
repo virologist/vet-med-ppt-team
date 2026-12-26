@@ -59,6 +59,9 @@ SUITES = [
     "test_inspection_zone_registry_red",
     "test_arch_drift",
     "test_domain_pack",
+    # 2026-12-25（r1）：修复器与裁判同源 / 能力探针策略层——与 harness.yaml#loop_a.regression_required 同步
+    "test_deck_surgery",
+    "test_cc_capability_probe",
 ]
 
 #: 体检脚本（慢，放最后；rc 单独看，不混入 7 套件结论）

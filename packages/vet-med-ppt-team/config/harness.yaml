@@ -584,10 +584,13 @@ loop_a:
   # v3.31.3 全项目审计再 +1（原为 7 项）：D5 宿主 broker 能红守卫
   #   test_host_broker_resilience 此前只在 .workbuddy/run_regression.py 的注释里
   #   写「必须跑」，却不在本清单 ⇒ 收批门禁对它失明（声明层≠执行层同型）。
+  # 2026-12-25（r1）：纳入本轮新增的两套件——修复器与裁判同源（test_deck_surgery）、
+  # 能力探针策略层（test_cc_capability_probe）。此前二者不在门禁 ⇒ 收批门禁对它们失明。
   regression_required: ["ensure_settings", "test_harness", "test_five_gates",
                         "test_dead_config_disposition", "test_inspection_zone_registry_red",
                         "test_arch_drift", "test_domain_pack",
-                        "test_host_broker_resilience"]
+                        "test_host_broker_resilience",
+                        "test_deck_surgery", "test_cc_capability_probe"]
   # v3.31.4 方案A（B1.3 裁决）：收批证据两层化——
   #   · regression_required          = 完整层（commit 后跑，含体检 [26] 提交态检查）
   #   · regression_required_pre_commit = 纯回归层（commit 前跑，**不含体检**——
@@ -598,7 +601,8 @@ loop_a:
                                    "test_dead_config_disposition",
                                    "test_inspection_zone_registry_red",
                                    "test_arch_drift", "test_domain_pack",
-                                   "test_host_broker_resilience"]
+                                   "test_host_broker_resilience",
+                                   "test_deck_surgery", "test_cc_capability_probe"]
   # R18-续（v3.28.8）：**单个回归套件的超时阈值**（秒）——体检第 7 项
   #   跑每个 test_*.py 时的单套件上限。
   #   病灶：此前是裸 `timeout=180` 硬编码 ⇒ 慢机/重负载下真套件被误判超时
