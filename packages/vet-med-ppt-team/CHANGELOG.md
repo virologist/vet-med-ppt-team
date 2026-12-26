@@ -6,6 +6,35 @@
 
 ---
 
+## [Unreleased] - 2026-12-26（r1 闭环：deck_surgery 与裁判全链路同源 + 能力探针策略层 + 门禁扩至 10 套件）
+
+### Fixed（修复）
+- **deck_surgery.fix_font 与裁判 verify_deck 同源**：图注判定复用 `_is_note_candidate`、标题占位符按
+  `title_min_pt` 抬升（只升不降）；四层评审后补页脚档（`_is_footer_frame_for_font`，合规 8pt 页脚不再被当
+  正文抬到 12pt）、空 run 跳过、字号改走裁判继承解析链 `_resolve_run_sz`（run→段落 defRPr→版式→母版），
+  解析不出记 `font_unresolved` 不再静默跳过。新增 `scripts/test_deck_surgery.py`（19 例，T19 以实跑
+  `verify_deck.verify()` 锁「裁判判红集合 = 修复器抬升集合」）。
+- **cc_capability_probe 接入 Claude Code 策略层**：读 `~/.claude/settings.json` 的 `deniedMcpServers` /
+  `skillOverrides` 与 `~/.claude.json#deniedMcpServers`；必需 MCP/skill 被拒或被关 → blocked(rc=3)，
+  可选被拒 / 相关 skill 被关 → degraded(rc=1) 并出披露句。修掉此前对 275 项策略拒绝仍报 available 的假绿。
+  `scripts/test_cc_capability_probe.py` 扩至 22 例。
+
+### Changed（变更）
+- **回归门禁 8→10 套件**：`config/harness.yaml#loop_a.regression_required` 与 `regression_required_pre_commit`
+  纳入 `test_deck_surgery`、`test_cc_capability_probe`；`scripts/loop_contract.py` yaml 读失败回落表同步补齐；
+  `references/inspection-zones.yaml` 免检区登记机算字段经 `sync_zone_registry.py --confirm` 刷新；
+  `.workbuddy/run_regression.py` SUITES 同步。
+- **references/claude-code-adapter.md**：探针三态表补策略层语义，降级矩阵补 4 行（策略拒绝 / skill 关闭处置）。
+- **分发镜像**：`packages/vet-med-ppt-team/` 同步上述全部改动（sha256 逐一核对）。
+- **Ralph r1 进化台账** `outputs/verify/ralph_evolution_ledger.md` 与任务书 `ralph_team_evolution.md` 入库。
+
+### Known issues（挂账，未修）
+- **P0**：deck_surgery 备份名只到分钟且静默覆盖（同分钟两次 apply 冲掉改前快照）；
+  `_is_note_candidate` 关键词表漏 CC BY（空格）/DOI/PMID/许可/出处/小写 source。
+- **P1**：共享层 team-lead 调度断言与适配层相反、受众层级轴机器零消费、成员名册 6/7/8 不一致、
+  收批门禁覆盖 10/67 套件、批次门只写不读、镜像不在 loop_a.scope 等 19 项——全清单见
+  `outputs/verify/ralph_evolution_ledger.md`「进化队列」。
+
 ## [v3.31.5] - 2026-11-30（C19 跨包根治：vendor 兜底副本未知技能 fail-loud + 提版收口）
 
 > 本条覆盖 v3.31.5 批次（原先候选，2026-11-30 正式提版）。以下 3 项此前已推送但未写日志，
