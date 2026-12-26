@@ -28,14 +28,19 @@
   来源优先级：插件缓存 `plugins/cache/*/*/*/agents/<名>.md`（`subagent_type=vet-med-ppt-team:<名>`）
   → `~/.claude/agents/<名>.md` → `<workspace>/.claude/agents/<名>.md`（后两者 `subagent_type=<名>`）
   → 仅包内 `agents/<名>.md`（`package-only`，须降级）。
+- **策略层**（2026-12-25 起；此前只读磁盘与配置，存在假绿）
+  来源 = `~/.claude/settings.json#deniedMcpServers` + `~/.claude.json#deniedMcpServers` + `~/.claude/settings.json#skillOverrides`。
+  被拒绝的 MCP 状态记 `denied`（附 `denied_by` 来源），被关闭的 skill 记 `disabled`；
+  **必需**能力被拒绝/关闭 ⇒ `blocked`；**可选** MCP 被拒绝或相关 skill 被关闭 ⇒ `degraded`（须披露）。
+  策略层读不出（坏 JSON）⇒ 进 `notices`，按「未拒绝」处理，会话层实探仍是兜底。
 
 ### 2.2 三态与退出码
 
 | verdict | rc | 含义 | 动作 |
 |---|---|---|---|
 | `ready` | 0 | 必需能力齐备，无降级 | 继续 |
-| `degraded` | 1 | 必需齐备，但子代理未安装（降级 general-purpose+persona） | 继续，**首行披露** |
-| `blocked` | 3 | `powerpoint` MCP 或 `teaching-pptx-architect` 缺失/不完整 | **停止**，输出 `blockers` 阻塞报告 |
+| `degraded` | 1 | 必需齐备，但子代理未安装（降级 general-purpose+persona）、可选 MCP 被策略拒绝、或相关 skill 被关闭 | 继续，**首行披露** |
+| `blocked` | 3 | `powerpoint` MCP 或 `teaching-pptx-architect` 缺失/不完整/被策略拒绝或关闭 | **停止**，输出 `blockers` 阻塞报告 |
 
 ### 2.3 声明式 vs 会话层实探（不编造）
 
@@ -52,6 +57,9 @@
 | teaching-pptx-architect skill | **不降级 → 阻塞**（必需；可先用 `find_sources`/自查 skill 目录） | `⛔ 阻塞：必需能力缺失（skill:teaching-pptx-architect）…` |
 | 某成员子代理未安装 | `general-purpose` + `assemble_domain_prompt.py --member <名> --task-file ... --collapse-artifact ...` 装配全文作 prompt（域未确认不得装配） | `本次为降级执行：N 个子代理未安装 → general-purpose+persona…` |
 | 可选 MCP（pubmed 等） | 跳过对应检索，改用 `probe_channels.py` 的 HTTP 通道或本地教材证据 | `可选通道未配置：…（不影响主流程）` |
+| 可选 MCP 被策略拒绝（deniedMcpServers） | 本次不做该能力；**不得改用等价服务绕过策略** | `本次为降级执行：N 个可选 MCP 被策略拒绝（…）` |
+| 相关 skill 被策略关闭（skillOverrides=off） | 改读包内 `references/` 对应文档 | `本次为降级执行：N 个相关 skill 被策略关闭（…）` |
+| 必需 MCP/skill 被策略拒绝或关闭 | **不降级 → 阻塞** | `⛔ 阻塞：必需能力缺失（mcp:… / skill:…）…` |
 | 版面 MCP 不可用（实探失败） | 仅跑本地 `verify_deck.py` + teaching-pptx-architect 审计 | `未做 MCP 第二意见（powerpoint 不可用）` |
 
 **红线**：不得编造工具返回；不得把「降级执行」写成「正常完成」；不得宣称「归零 / 100%」，只引用原始计数。
