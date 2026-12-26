@@ -3,8 +3,9 @@
 """
 INPUT:  Claude Code 本机配置（全部只读）：~/.claude.json（全局 mcpServers + projects[<ws>].mcpServers）、
         <workspace>/.mcp.json、~/.claude/skills、<workspace>/.claude/skills、~/.claude/plugins/cache/**/skills、
-        ~/.claude/agents、<workspace>/.claude/agents、~/.claude/plugins/cache/**/agents、包内 agents/ + .claude-plugin/plugin.json
-OUTPUT: 能力探测报告 JSON（schema vmp.cc-capability.v1）：MCP / skills / subagents 三面三态 + 降级计划 + 披露句；
+        ~/.claude/agents、<workspace>/.claude/agents、~/.claude/plugins/cache/**/agents、包内 agents/ + .claude-plugin/plugin.json、
+        ~/.claude/settings.json（策略层：deniedMcpServers / skillOverrides；2026-12-25 起）与 ~/.claude.json#deniedMcpServers
+OUTPUT: 能力探测报告 JSON（schema vmp.cc-capability.v1）：MCP / skills / subagents 三面三态 + 策略层 + 降级计划 + 披露句；
         stdout 默认打印 JSON，--json 落盘，--quiet 静默。
 POS:    Claude Code 适配层（skills/vet-ppt-pipeline）的开工探针。只读、声明式：
         · 脚本**不能**调用 MCP 工具 → MCP 只做「配置可达性」判定，真实可用性由会话层实探后回填
@@ -63,8 +64,57 @@ def _read_json(path: Path):
         return None, f"{path}: {type(e).__name__}: {e}"
 
 
+# ── 策略层（deniedMcpServers / skillOverrides）──────────────────────
+_OFF_VALUES = {"off", "false", "disabled", "0", "no"}
+
+
+def _policy(home: Path) -> dict:
+    """读策略层：被拒绝的 MCP 与被关闭的 skill。
+
+    2026-12-25 实测病灶：本机 `~/.claude/settings.json` 的 deniedMcpServers 拒绝
+    fetch / markitdown / context7，而探针此前只读 `~/.claude.json` 的 mcpServers
+    ⇒ 把被策略拒绝的服务报成 available（假绿）；必需能力若被拒绝，阻塞规则会失效。
+    """
+    denied: dict[str, set] = {}
+    overrides_off: dict[str, str] = {}
+    sources: list[str] = []
+    errors: list[str] = []
+
+    def _take_denied(doc, label: str) -> None:
+        v = doc.get("deniedMcpServers")
+        if not isinstance(v, list):
+            return
+        for item in v:
+            name = item.get("serverName") if isinstance(item, dict) else item
+            if isinstance(name, str) and name:
+                denied.setdefault(name, set()).add(label)
+
+    s_path = home / ".claude" / "settings.json"
+    sdoc, serr = _read_json(s_path)
+    if serr:
+        errors.append(serr)
+    if s_path.is_file():
+        sources.append(str(s_path))
+    if isinstance(sdoc, dict):
+        _take_denied(sdoc, "~/.claude/settings.json")
+        so = sdoc.get("skillOverrides")
+        if isinstance(so, dict):
+            for k, v in so.items():
+                if isinstance(k, str) and str(v).strip().lower() in _OFF_VALUES:
+                    overrides_off[k] = str(v)
+
+    c_path = home / ".claude.json"
+    cdoc, _cerr = _read_json(c_path)   # 坏 JSON 已由 _mcp_sources 如实记录，不重复
+    if isinstance(cdoc, dict):
+        _take_denied(cdoc, "~/.claude.json")
+
+    return {"denied_mcp": {k: sorted(v) for k, v in sorted(denied.items())},
+            "skill_overrides_off": overrides_off,
+            "sources": sources, "errors": errors}
+
+
 # ── MCP ─────────────────────────────────────────────────────────────
-def _mcp_sources(workspace: os.PathLike | str, home: Path) -> dict:
+def _mcp_sources(workspace: os.PathLike | str, home: Path, policy: dict) -> dict:
     names: dict[str, set] = {}
     errors: list[str] = []
     config_files: list[str] = []
@@ -111,7 +161,11 @@ def _mcp_sources(workspace: os.PathLike | str, home: Path) -> dict:
 
     def _entry(n: str) -> dict:
         srcs = sorted(names.get(n, ()))
-        return {"status": "available" if srcs else "missing", "sources": srcs}
+        d = {"status": "available" if srcs else "missing", "sources": srcs}
+        if n in policy["denied_mcp"]:
+            d["status"] = "denied"
+            d["denied_by"] = policy["denied_mcp"][n]
+        return d
 
     required = {n: _entry(n) for n in REQUIRED_MCP}
     optional = {n: _entry(n) for n in OPTIONAL_MCP}
@@ -144,7 +198,7 @@ def _skill_files(home: Path, workspace: os.PathLike | str) -> list[Path]:
     return found
 
 
-def _skills(home: Path, workspace: os.PathLike | str) -> dict:
+def _skills(home: Path, workspace: os.PathLike | str, policy: dict) -> dict:
     by_name: dict[str, list[Path]] = {}
     for md in _skill_files(home, workspace):
         by_name.setdefault(_skill_name(md), []).append(md)
@@ -175,6 +229,17 @@ def _skills(home: Path, workspace: os.PathLike | str) -> dict:
         cands = by_name.get(n, [])
         related[n] = {"status": "available" if cands else "missing",
                       "path": str(cands[0].parent) if cands else None}
+
+    # 策略层：被 skillOverrides 关闭的 skill 一律 disabled（即使磁盘上存在）
+    off = policy["skill_overrides_off"]
+    for n, d in required.items():
+        if n in off:
+            d["status"] = "disabled"
+            d["override"] = off[n]
+    for n, d in related.items():
+        if n in off:
+            d["status"] = "disabled"
+            d["override"] = off[n]
 
     return {"required": required, "related": related,
             "discovered_count": len(by_name)}
@@ -238,8 +303,9 @@ def probe(workspace, home=None, pkg_root=None) -> dict:
     home_p = Path(home).expanduser() if home is not None else Path.home()
     pkg_p = Path(pkg_root).expanduser() if pkg_root is not None else Path(__file__).resolve().parent.parent
 
-    mcp = _mcp_sources(ws, home_p)
-    skills = _skills(home_p, ws)
+    policy = _policy(home_p)
+    mcp = _mcp_sources(ws, home_p, policy)
+    skills = _skills(home_p, ws, policy)
     subs = _subagents(home_p, ws, pkg_p)
 
     blockers: list[dict] = []
@@ -247,14 +313,24 @@ def probe(workspace, home=None, pkg_root=None) -> dict:
     notices: list[str] = []
 
     for n in REQUIRED_MCP:
-        if mcp["required"][n]["status"] != "available":
+        ent = mcp["required"][n]
+        if ent["status"] == "denied":
+            blockers.append({
+                "capability": f"mcp:{n}",
+                "message": f"必需 MCP '{n}' 已被策略拒绝（deniedMcpServers："
+                           f"{', '.join(ent.get('denied_by') or [])}）—— 必需能力不可用"})
+        elif ent["status"] != "available":
             blockers.append({
                 "capability": f"mcp:{n}",
                 "message": f"Claude Code MCP 配置中未找到必需服务 '{n}'"
                            f"（已查 ~/.claude.json、projects[ws]、.mcp.json）—— 必需能力缺失"})
     for n in REQUIRED_SKILLS:
         st = skills["required"][n]
-        if st["status"] == "missing":
+        if st["status"] == "disabled":
+            blockers.append({"capability": f"skill:{n}",
+                             "message": f"必需 skill '{n}' 已被策略关闭（skillOverrides="
+                                        f"{st.get('override')}）—— 必需能力不可用"})
+        elif st["status"] == "missing":
             blockers.append({"capability": f"skill:{n}",
                              "message": f"未找到必需 skill '{n}'（~/.claude/skills、工作区 .claude/skills、插件缓存）"})
         elif st["status"] == "incomplete":
@@ -271,9 +347,26 @@ def probe(workspace, home=None, pkg_root=None) -> dict:
             "assembler": AGENT_ASSEMBLER,
             "disclosure": f"子代理 '{n}' 未安装（{info['status']}）→ 用 general-purpose + 装配人设执行"})
 
-    miss_opt = [n for n in OPTIONAL_MCP if mcp["optional"][n]["status"] != "available"]
+    denied_opt = [n for n in OPTIONAL_MCP if mcp["optional"][n]["status"] == "denied"]
+    for n in denied_opt:
+        degradations.append({
+            "capability": f"mcp:{n}",
+            "fallback": "无（策略拒绝；不得改用等价服务绕过）",
+            "disclosure": f"可选 MCP '{n}' 已被策略拒绝（deniedMcpServers："
+                          f"{', '.join(mcp['optional'][n].get('denied_by') or [])}）→ 本次不做该能力"})
+    for n, info in skills["related"].items():
+        if info["status"] == "disabled":
+            degradations.append({
+                "capability": f"skill:{n}",
+                "fallback": "直接读 references/ 下对应文档",
+                "disclosure": f"相关 skill '{n}' 已被策略关闭（skillOverrides="
+                              f"{info.get('override')}）→ 改读包内文档"})
+
+    miss_opt = [n for n in OPTIONAL_MCP if mcp["optional"][n]["status"] == "missing"]
     if miss_opt:
         notices.append("可选 MCP 未配置（不影响主流程）：" + ", ".join(miss_opt))
+    for e in policy["errors"]:
+        notices.append(f"策略层读取失败（{e}）：按『未拒绝』处理，会话层实探仍须执行")
 
     if blockers:
         verdict, code = "blocked", EXIT_BLOCKED
@@ -281,8 +374,21 @@ def probe(workspace, home=None, pkg_root=None) -> dict:
                       + "）。请向上级/用户输出阻塞报告并停止，不得假装完成。")
     elif degradations:
         verdict, code = "degraded", EXIT_DEGRADED
-        disclosure = (f"本次为降级执行：{len(degradations)} 个子代理未安装 → general-purpose+persona"
-                      f"（{AGENT_ASSEMBLER} 装配）；须在交付报告首行披露。")
+        parts = []
+        sub_names = [d["capability"].split(":", 1)[1] for d in degradations
+                     if d["capability"].startswith("subagent:")]
+        mcp_names = [d["capability"].split(":", 1)[1] for d in degradations
+                     if d["capability"].startswith("mcp:")]
+        sk_names = [d["capability"].split(":", 1)[1] for d in degradations
+                    if d["capability"].startswith("skill:")]
+        if sub_names:
+            parts.append(f"{len(sub_names)} 个子代理未安装 → general-purpose+persona"
+                         f"（{AGENT_ASSEMBLER} 装配）")
+        if mcp_names:
+            parts.append(f"{len(mcp_names)} 个可选 MCP 被策略拒绝（{', '.join(mcp_names)}）")
+        if sk_names:
+            parts.append(f"{len(sk_names)} 个相关 skill 被策略关闭（{', '.join(sk_names)}）")
+        disclosure = "本次为降级执行：" + "；".join(parts) + "；须在交付报告首行披露。"
     else:
         verdict, code = "ready", EXIT_READY
         disclosure = ""
@@ -302,7 +408,8 @@ def probe(workspace, home=None, pkg_root=None) -> dict:
         "probe_level": "declarative",
         "verdict": verdict,
         "exit_code": code,
-        "capabilities": {"mcp": mcp, "skills": skills, "subagents": subs},
+        "capabilities": {"mcp": mcp, "skills": skills, "subagents": subs,
+                         "policy": policy},
         "blockers": blockers,
         "degradations": degradations,
         "notices": notices,

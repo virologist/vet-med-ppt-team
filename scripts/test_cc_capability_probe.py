@@ -49,7 +49,8 @@ def _agent_md(name: str) -> str:
 def _make_env(root: Path, *, mcp=None, skill=True, skill_scripts=True,
               plugin_agents=True, home_agents=False, workspace_agents=False,
               package_agents=True, ws_mcp=None, project_mcp=None,
-              raw_config=None, secret_env=False):
+              raw_config=None, secret_env=False,
+              settings=None, raw_settings=None, claude_json_denied=None):
     """构造一个假 Claude Code 环境；返回 (home, workspace, pkg)。"""
     home = root / "home"
     ws = root / "ws"
@@ -70,6 +71,18 @@ def _make_env(root: Path, *, mcp=None, skill=True, skill_scripts=True,
             cfg["projects"] = {str(ws): {"mcpServers": {
                 n: {"command": "x"} for n in project_mcp}}}
         _w(home / ".claude.json", json.dumps(cfg, ensure_ascii=False))
+
+    if claude_json_denied is not None:
+        cfg_p = home / ".claude.json"
+        cfg = json.loads(cfg_p.read_text(encoding="utf-8"))
+        cfg["deniedMcpServers"] = list(claude_json_denied)
+        _w(cfg_p, json.dumps(cfg, ensure_ascii=False))
+
+    if raw_settings is not None:
+        _w(home / ".claude" / "settings.json", raw_settings)
+    elif settings is not None:
+        _w(home / ".claude" / "settings.json",
+           json.dumps(settings, ensure_ascii=False))
 
     if ws_mcp is not None:
         _w(ws / ".mcp.json", json.dumps(
@@ -117,7 +130,8 @@ class Base(unittest.TestCase):
         env_kw = {k: kw.pop(k) for k in list(kw)
                   if k in ("mcp", "skill", "skill_scripts", "plugin_agents",
                            "home_agents", "workspace_agents", "package_agents",
-                           "ws_mcp", "project_mcp", "raw_config", "secret_env")}
+                           "ws_mcp", "project_mcp", "raw_config", "secret_env",
+                           "settings", "raw_settings", "claude_json_denied")}
         home, ws, pkg = _make_env(self.root, **env_kw)
         return self.mod.probe(ws, home=home, pkg_root=pkg), home, ws, pkg
 
@@ -223,6 +237,84 @@ class TestDiscovery(Base):
         self.assertNotIn("sk-test-DO-NOT-LEAK", blob)
         self.assertNotIn("LEAKME-123", blob)
         self.assertNotIn("Authorization", blob)
+
+
+class TestPolicy(Base):
+    """策略层（~/.claude/settings.json 的 deniedMcpServers / skillOverrides）必须参与判定。
+
+    病灶（2026-12-25 实测）：本机 settings.json 的 deniedMcpServers 拒绝 fetch / markitdown /
+    context7，而探针只读 ~/.claude.json 的 mcpServers ⇒ 把被策略拒绝的服务报成 available（假绿）。
+    必需能力若被策略拒绝，阻塞规则会失效。
+    """
+
+    def test_denied_required_mcp_blocks(self):
+        r, *_ = self._probe(settings={"deniedMcpServers": [{"serverName": "powerpoint"}]})
+        self.assertEqual(r["verdict"], "blocked")
+        self.assertEqual(r["exit_code"], 3)
+        caps = [b["capability"] for b in r["blockers"]]
+        self.assertIn("mcp:powerpoint", caps)
+        self.assertIn("策略", r["blockers"][0]["message"])
+        self.assertEqual(r["capabilities"]["mcp"]["required"]["powerpoint"]["status"],
+                         "denied")
+
+    def test_denied_optional_mcp_degrades_with_disclosure(self):
+        r, *_ = self._probe(mcp=("powerpoint", "fetch"),
+                            settings={"deniedMcpServers": [{"serverName": "fetch"}]})
+        self.assertEqual(r["verdict"], "degraded")
+        self.assertEqual(r["exit_code"], 1)
+        caps = [d["capability"] for d in r["degradations"]]
+        self.assertIn("mcp:fetch", caps)
+        self.assertTrue(r["disclosure"].startswith("本次为降级执行"))
+        self.assertIn("fetch", r["disclosure"])
+        self.assertEqual(r["capabilities"]["mcp"]["optional"]["fetch"]["status"], "denied")
+
+    def test_denied_mcp_string_form_in_claude_json(self):
+        r, *_ = self._probe(mcp=("powerpoint", "fetch"),
+                            claude_json_denied=["fetch"])
+        self.assertEqual(r["verdict"], "degraded")
+        self.assertEqual(r["capabilities"]["mcp"]["optional"]["fetch"]["status"], "denied")
+
+    def test_skill_override_off_blocks_required(self):
+        r, *_ = self._probe(settings={"skillOverrides": {"teaching-pptx-architect": "off"}})
+        self.assertEqual(r["verdict"], "blocked")
+        self.assertEqual(r["exit_code"], 3)
+        caps = [b["capability"] for b in r["blockers"]]
+        self.assertIn("skill:teaching-pptx-architect", caps)
+        self.assertEqual(r["capabilities"]["skills"]["required"]
+                         ["teaching-pptx-architect"]["status"], "disabled")
+
+    def test_skill_override_off_degrades_related(self):
+        r, *_ = self._probe(settings={"skillOverrides": {"vet-ppt-pipeline": "off"}})
+        self.assertEqual(r["verdict"], "degraded")
+        caps = [d["capability"] for d in r["degradations"]]
+        self.assertIn("skill:vet-ppt-pipeline", caps)
+
+    def test_skill_override_on_or_absent_keeps_ready(self):
+        r, *_ = self._probe(settings={"skillOverrides": {"teaching-pptx-architect": "on"}})
+        self.assertEqual(r["verdict"], "ready")
+        r2, *_ = self._probe(settings={"skillOverrides": {}})
+        self.assertEqual(r2["verdict"], "ready")
+
+    def test_bad_settings_json_does_not_crash(self):
+        r, *_ = self._probe(raw_settings="{not json")
+        self.assertEqual(r["verdict"], "ready", "策略层读不出时不得崩溃，也不得凭空阻断")
+        self.assertTrue(any("策略" in n for n in r["notices"]),
+                        "策略层读取失败须进 notices")
+
+    def test_policy_values_never_leak_secrets(self):
+        r, *_ = self._probe(settings={
+            "deniedMcpServers": [{"serverName": "fetch"}],
+            "env": {"SECRET_TOKEN": "sk-test-DO-NOT-LEAK"},
+            "skillOverrides": {"teaching-pptx-architect": "on"}})
+        blob = json.dumps(r, ensure_ascii=False)
+        self.assertNotIn("sk-test-DO-NOT-LEAK", blob)
+        self.assertNotIn("Authorization", blob)
+
+    def test_policy_reported_in_capabilities(self):
+        r, *_ = self._probe(settings={"deniedMcpServers": [{"serverName": "fetch"}]})
+        pol = r["capabilities"]["policy"]
+        self.assertIn("fetch", pol["denied_mcp"])
+        self.assertTrue(pol["sources"])
 
 
 class TestCli(Base):
