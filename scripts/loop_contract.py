@@ -71,10 +71,12 @@ _FALLBACK = [
     ("confirm_before_each_batch", True),
     # ⚠ v3.31.3 B1.4：必须与 config/harness.yaml#loop_a.regression_required 逐项一致。
     #   yaml 读失败时回落到本表；此前仅 3 项 ⇒ 降级态静默少跑 5 套守卫。
+    #   2026-12-25（r1）：yaml 侧新增两套件后本表漏同步（评审 MICRO-06）⇒ 一并补上。
     ("regression_required", ["ensure_settings", "test_harness", "test_five_gates",
                              "test_dead_config_disposition", "test_inspection_zone_registry_red",
                              "test_arch_drift", "test_domain_pack",
-                             "test_host_broker_resilience"]),
+                             "test_host_broker_resilience",
+                             "test_deck_surgery", "test_cc_capability_probe"]),
     ("baseline_fields", ["p0", "p1", "p2", "pages_physical", "pages_visible", "md5"]),
     ("report_format", "P0=6（基线 6，自引入 0）"),
     ("enabled", True),
