@@ -9,7 +9,9 @@ deck_surgery.py — 通用课件手术工具（v3.28.6 · B25⑥ · 第五轮诊
   六件高度可复用的事：
       ① 上标规范化（数字/单位上标：mL、min、h、℃、×10ⁿ）
       ② 国标/规范编号前缀规范化（"GB 30000" 与 "GB30000" 混用）
-      ③ 正文字号抬升（低于 visual-rules.yaml#font.body_min_pt 的正文 run）
+      ③ 正文字号抬升（低于 visual-rules.yaml#font.body_min_pt 的正文 run；
+         标题占位符 run 按 font.title_min_pt；页脚/页码框与图注/来源不动，
+         判定与字号解析均与裁判 verify_deck 同源）
       ③' 备注/页脚字号抬升（低于 font.note_min_pt / font.footer_min_pt）
       ④ 配色收敛（单页颜色数超 density.max_colors_per_slide 时归一到主题令牌）
       ④' 页面密度体检（超 density.max_body_chars_per_slide ⇒ 给收敛顺序）
@@ -122,15 +124,21 @@ def load_rules():
                 "overlap_ratio": 0.15, "offcanvas_tolerance_in": 0.25, "shrink_order": []}
 
 
-def _iter_runs(prs):
-    """遍历 (slide_idx, shape, para, run) —— 中文文本按 run 拆分，故逐 run 处理。"""
+def _iter_runs_ex(prs):
+    """遍历 (slide_idx, slide, shape, para, run) —— 带 slide，供裁判同源的字号解析链使用。"""
     for si, slide in enumerate(prs.slides, 1):
         for shape in slide.shapes:
             if not getattr(shape, "has_text_frame", False):
                 continue
             for para in shape.text_frame.paragraphs:
                 for run in para.runs:
-                    yield si, shape, para, run
+                    yield si, slide, shape, para, run
+
+
+def _iter_runs(prs):
+    """遍历 (slide_idx, shape, para, run) —— 中文文本按 run 拆分，故逐 run 处理。"""
+    for si, _slide, shape, para, run in _iter_runs_ex(prs):
+        yield si, shape, para, run
 
 
 # ─────────────────────────── 修复项实现 ───────────────────────────
@@ -195,33 +203,74 @@ def fix_normid(prs, rules, pages=None):
 
 
 def fix_font(prs, rules, pages=None):
-    """正文字号抬升：低于 body_min_pt 的正文 run 抬到下限（**不降字号**）。
+    """字号抬升：正文 run 抬到 body_min_pt、标题占位符 run 抬到 title_min_pt（**不降字号**）。
 
-    ⚠ 只抬升**正文 run**（不含图注/页脚）——抬图注/页脚会破坏版式；
-      run 归属判断交 verify_deck 复验，此处只按 run 所在形状的文本长度粗判。
+    ⚠ 只抬升**正文 / 标题 run**——图注/来源与页脚/页码框不动（页脚归 ③' fix_note）。
+      run 归属与字号取值**复用唯一裁判** `verify_deck`：`_shape_is_title_ph()`、
+      `_is_footer_frame_for_font()`、`_is_note_candidate()`、`_resolve_run_sz()`、
+      `_rect()`（单一数据源），判定顺序与裁判一致（标题 > 页脚 > 图注 > 正文）。
+      裁判剔除的空 run 同样不动；整条解析链都取不到字号的 run 记 font_unresolved，
+      不再静默跳过——否则裁判判红而修复器报「无事可做」。
+
+    2026-12-25 真实课件实测（可复现）：此前此处用旧判据「≤40 字且含来源标记」，
+    与 verify_deck 自 v3.5.1 起的新判据（来源关键词 + ≤80 字）漂移 ⇒ 裁判判为图注的
+    59 个 9pt run 被当正文抬到 12pt，审计 text_overflow 29→31（新增 2 条溢出）。
+    修复器与裁判口径必须同源，否则修复器会**引入**新缺陷。
+
+    2026-12-25 补：标题占位符按 title_min_pt 抬升（只抬不降）。注意裁判把标题违规
+    记进 stats.small_title 与 issues，但 red 只有「字号过小(正文)/(图注)」两键 ⇒
+    标题违规**不进 P0/P1 门禁计数**；抬升后仍须人工看图（真实课件 s44/s87 抬到 28pt
+    后标题尾句压在照片上，门禁与 MCP check_layout 均不报）。
+
+    2026-12-25 r1 评审补：补页脚档（此前合规 8pt 页脚会被当正文抬到 12pt）、空 run
+    不抬、字号改走裁判的继承解析链（run → 段落 defRPr → 版式占位符 → 母版 txStyles）。
     """
     from pptx.util import Pt
+    from verify_deck import (_is_footer_frame_for_font, _is_note_candidate,   # 同目录；裁判判定
+                             _rect, _resolve_run_sz, _shape_is_title_ph)
     stats = {"changed": 0, "unresolved": 0}
     details = []
-    floor = rules["body_min_pt"]
-    for si, shape, para, run in _iter_runs(prs):
+    body_floor = rules["body_min_pt"]
+    title_floor = float(rules.get("title_min_pt", 28.0))
+    footer_floor = float(rules.get("footer_min_pt", 8.0))
+    footer_max = int(rules.get("footer_max_chars", 40) or 40)
+    slide_h = prs.slide_height
+    for si, slide, shape, para, run in _iter_runs_ex(prs):
         if pages and si not in pages:
             continue
-        sz = run.font.size
-        if sz is None:
-            continue
-        pt = round(sz.pt, 1)
-        if pt >= floor:
-            continue
         txt = (run.text or "").strip()
-        # 图注/来源/页脚类：文本短且含来源标记 ⇒ 不动（由 ooxml_lint 的 note_min_pt 管）
-        if len(txt) <= 40 and re.search(r"(图\s*\d|图注|来源|Source|资料|注：)", txt):
-            details.append({"slide": si, "action": "font_skipped_note",
-                            "pt": pt, "text": txt[:40]})
+        if not txt:
+            continue                      # 空 run：裁判 empty_runs_skipped，修复器同样不动
+        try:
+            pt = _resolve_run_sz(para, run, shape, slide)
+        except Exception:
+            pt = None
+        if pt is None:
+            details.append({"slide": si, "action": "font_unresolved", "text": txt[:40]})
             stats["unresolved"] += 1
             continue
+        pt = round(pt, 1)
+        is_title = _shape_is_title_ph(shape)
+        floor = title_floor if is_title else body_floor
+        if pt >= floor:
+            continue
+        if not is_title:
+            # 页脚/页码框：与裁判同源判定 ⇒ 不动（由 footer_min_pt 管，归 ③' fix_note）
+            if _is_footer_frame_for_font(shape.text_frame.text.strip(), _rect(shape),
+                                         slide_h, footer_max):
+                details.append({"slide": si, "action": "font_skipped_footer", "pt": pt,
+                                "below_floor": pt < footer_floor, "text": txt[:40]})
+                stats["unresolved"] += 1
+                continue
+            # 图注/来源类：与 verify_deck 同源判定 ⇒ 不动（由 note_min_pt 管）
+            if _is_note_candidate(txt):
+                details.append({"slide": si, "action": "font_skipped_note",
+                                "pt": pt, "text": txt[:40]})
+                stats["unresolved"] += 1
+                continue
         run.font.size = Pt(floor)
-        details.append({"slide": si, "action": "font_raised",
+        details.append({"slide": si,
+                        "action": "font_raised_title" if is_title else "font_raised",
                         "from_pt": pt, "to_pt": floor, "text": txt[:40]})
         stats["changed"] += 1
     return stats, details
