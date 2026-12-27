@@ -32,7 +32,7 @@ EXIT_READY, EXIT_DEGRADED, EXIT_USAGE, EXIT_BLOCKED = 0, 1, 2, 3
 REQUIRED_MCP = ("powerpoint",)
 OPTIONAL_MCP = ("pubmed", "firecrawl", "fetch", "markitdown", "context7")
 REQUIRED_SKILLS = ("teaching-pptx-architect",)
-SKILL_CORE_SCRIPTS = ("inspect_pptx.py", "audit_pptx.py", "workspace_mgr.py", "build_pptx.py")
+SKILL_CORE_SCRIPTS = ("inspect_pptx.py", "audit_pptx.py", "workspace_mgr.py", "build_pptx.py", "find_sources.py")
 RELATED_SKILLS = ("teaching-pptx-architect", "vet-ppt-pipeline",
                   "pedagogical-design-requirements")
 AGENT_ASSEMBLER = "scripts/assemble_domain_prompt.py"
@@ -65,51 +65,151 @@ def _read_json(path: Path):
 
 
 # ── 策略层（deniedMcpServers / skillOverrides）──────────────────────
-_OFF_VALUES = {"off", "false", "disabled", "0", "no"}
+# r7 考证（ATOM-POL-05）：官方合法值仅四枚（settings-reference）——disabled/
+# false/0/no 不是合法值，CC 忽略之；宽松匹配会把无效值误判 off。
+_OFF_VALUES = {"off"}
+# r9 评审（POL-F2）：官方合法值全集——非此集的值 CC 忽略（既非 on 也非 off），
+# 该条目不得定案（低层合法值仍适用）。旧实现无效值定案为「非 off」⇒ 屏蔽
+# 低层合法 off＝假绿（与 L68-69 考证注释自相矛盾）。
+_OFFICIAL_OVERRIDE_VALUES = {"on", "name-only", "user-invocable-only", "off"}
+# r7 考证（ATOM-POL-05）：skillOverrides 跨层冲突取最高层——
+# managed > local(ws-local / $CONFIG_DIR 层) > project(ws) > user。
+_OFFICIAL_PRECEDENCE_NOTE = ("managed > local > project > user "
+                             "(code.claude.com/docs/en/settings-reference)")
+# r7 评审（ATOM-POL-03）：managed 路径补 Linux/WSL 与 Windows 形态——
+# 只写 macOS ⇒ 非 macOS 托管机的 managed 拒绝被静默无视。
+# r8 评审（ATOM-TST-07）：抽模块级常量——测试可 monkeypatch 注入受控
+# managed 文件（系统绝对路径硬编码在函数体内时夹具不密闭，managed 层
+# 优先序无法单测）。
+_MANAGED_CANDIDATES = (
+    (Path("/Library/Application Support/ClaudeCode/managed-settings.json"),
+     "managed-settings.json (macOS)"),
+    (Path("/etc/claude-code/managed-settings.json"),
+     "/etc/claude-code/managed-settings.json"),
+    (Path("C:/Program Files/ClaudeCode/managed-settings.json"),
+     "managed-settings.json (Windows)"),
+)
 
 
-def _policy(home: Path) -> dict:
+def _policy(home: Path, workspace: os.PathLike | str | None = None) -> dict:
     """读策略层：被拒绝的 MCP 与被关闭的 skill。
 
     2026-12-25 实测病灶：本机 `~/.claude/settings.json` 的 deniedMcpServers 拒绝
     fetch / markitdown / context7，而探针此前只读 `~/.claude.json` 的 mcpServers
     ⇒ 把被策略拒绝的服务报成 available（假绿）；必需能力若被拒绝，阻塞规则会失效。
+
+    r5 评审（A8）：策略层五级（managed → local → project → user），漏读任何一层
+    ⇒ 该层的拒绝被无视（假绿复发）。
+
+    r7 考证（ATOM-POL-05，官方 settings-reference）：skillOverrides 跨层冲突取
+    **最高层**该 skill 条目的值——本实现按官方优先序自高向低遍历，每 skill
+    **首次出现的条目即定案**（先 off 后见 on 不翻转）。
+
+    r7 考证（ATOM-POL-04，官方 managed-mcp 文档）：建模 managed 白名单——
+    `allowManagedMcpServersOnly`（仅 Managed 层有效）+ `allowedMcpServers`；
+    deny 优先于 allow（白名单内但被 deny 仍 blocked）。
     """
     denied: dict[str, set] = {}
     overrides_off: dict[str, str] = {}
+    overrides_decided: set = set()      # 已被更高层定案的 skill（低层不再影响）
+    allowed_mcp: list = []
+    managed_allow_only = False
     sources: list[str] = []
     errors: list[str] = []
 
     def _take_denied(doc, label: str) -> None:
         v = doc.get("deniedMcpServers")
-        if not isinstance(v, list):
-            return
-        for item in v:
-            name = item.get("serverName") if isinstance(item, dict) else item
-            if isinstance(name, str) and name:
-                denied.setdefault(name, set()).add(label)
+        if isinstance(v, list):
+            for item in v:
+                name = item.get("serverName") if isinstance(item, dict) else item
+                if isinstance(name, str) and name:
+                    denied.setdefault(name, set()).add(label)
 
-    s_path = home / ".claude" / "settings.json"
-    sdoc, serr = _read_json(s_path)
-    if serr:
-        errors.append(serr)
-    if s_path.is_file():
-        sources.append(str(s_path))
-    if isinstance(sdoc, dict):
-        _take_denied(sdoc, "~/.claude/settings.json")
-        so = sdoc.get("skillOverrides")
+    def _take_skill_overrides(doc, label: str) -> None:
+        """最高层定案语义：本层未定案的 skill 由本层定案（off 与非 off 都算定案；
+        无效值不定案——CC 忽略之，低层合法值仍适用）。"""
+        so = doc.get("skillOverrides")
         if isinstance(so, dict):
-            for k, v in so.items():
-                if isinstance(k, str) and str(v).strip().lower() in _OFF_VALUES:
-                    overrides_off[k] = str(v)
+            for k, v2 in so.items():
+                if not isinstance(k, str) or k in overrides_decided:
+                    continue
+                val = str(v2).strip().lower()
+                if val not in _OFFICIAL_OVERRIDE_VALUES:
+                    continue   # r9 评审（POL-F2）：无效值不定案（假绿防线）
+                overrides_decided.add(k)
+                if val in _OFF_VALUES:
+                    overrides_off[k] = f"{v2}（{label}）"
 
-    c_path = home / ".claude.json"
+    def _take_user_layer(doc, label: str) -> None:
+        """非 managed 层：deniedMcpServers（跨层并集）+ skillOverrides（定案语义）。"""
+        _take_denied(doc, label)
+        _take_skill_overrides(doc, label)
+
+    def _take_managed(doc, label: str) -> None:
+        nonlocal managed_allow_only, allowed_mcp
+        _take_denied(doc, label)
+        _take_skill_overrides(doc, label)
+        # ATOM-POL-04：白名单两键仅 Managed 层有效
+        if doc.get("allowManagedMcpServersOnly") is True:
+            managed_allow_only = True
+            av = doc.get("allowedMcpServers")
+            if isinstance(av, list):
+                allowed_mcp = [
+                    it.get("serverName") if isinstance(it, dict) else it
+                    for it in av if (isinstance(it, str) and it)
+                    or (isinstance(it, dict) and isinstance(it.get("serverName"), str))
+                ]
+
+    # 官方优先序自高向低：managed → ws-local → ws → $CONFIG_DIR → user-local → user
+    layers: list[tuple[Path, str, object]] = []
+    for mp, mlabel in _MANAGED_CANDIDATES:
+        if mp.is_file():
+            layers.append((mp, mlabel, _take_managed))
+    # r6 评审（ATOM-POL-01）：用户层感知 CLAUDE_CONFIG_DIR（迁移布局：直接挂其下）
+    cdir_env = os.environ.get("CLAUDE_CONFIG_DIR")
+    w = Path(workspace) if workspace else None
+    if w is not None:
+        layers.append((w / ".claude" / "settings.local.json",
+                       "<ws>/.claude/settings.local.json", _take_user_layer))
+        layers.append((w / ".claude" / "settings.json",
+                       "<ws>/.claude/settings.json", _take_user_layer))
+    # r9 评审（POL-F1）：settings 两层按文件名配对 first-existing——cdir 存在该
+    # 文件即不读 home 同名层。官方迁移语义：settings 与 .claude.json 一并迁入，
+    # CC 不再读 home；旧实现无条件 append home 两层 ⇒ 陈旧拒绝注入真实 CC 不
+    # 存在的 deny/off（假红通道，required 误阻塞 exit 3）。
+    cd = Path(cdir_env).expanduser() if cdir_env else None
+    for fname in ("settings.local.json", "settings.json"):
+        cands = []
+        if cd is not None:
+            cands.append((cd / fname, f"$CLAUDE_CONFIG_DIR/{fname}"))
+        cands.append((home / ".claude" / fname, f"~/.claude/{fname}"))
+        picked = next((p for p, _ in cands if p.is_file()), cands[-1][0])
+        picked_label = next((lb for p2, lb in cands if p2 == picked),
+                            cands[-1][1])
+        layers.append((picked, picked_label, _take_user_layer))
+
+    for path, label, take in layers:
+        doc, err = _read_json(path)
+        if err:
+            errors.append(err)
+        if path.is_file():
+            sources.append(str(path))
+        if isinstance(doc, dict):
+            take(doc, label)
+
+    c_candidates: list[Path] = []
+    if cdir_env:
+        c_candidates.append(Path(cdir_env).expanduser() / ".claude.json")
+    c_candidates.append(home / ".claude.json")
+    c_path = next((p for p in c_candidates if p.is_file()), c_candidates[-1])
     cdoc, _cerr = _read_json(c_path)   # 坏 JSON 已由 _mcp_sources 如实记录，不重复
     if isinstance(cdoc, dict):
-        _take_denied(cdoc, "~/.claude.json")
+        _take_denied(cdoc, str(c_path))
 
     return {"denied_mcp": {k: sorted(v) for k, v in sorted(denied.items())},
             "skill_overrides_off": overrides_off,
+            "managed_allow_only": managed_allow_only,
+            "allowed_mcp": allowed_mcp,
             "sources": sources, "errors": errors}
 
 
@@ -165,12 +265,29 @@ def _mcp_sources(workspace: os.PathLike | str, home: Path, policy: dict) -> dict
         if n in policy["denied_mcp"]:
             d["status"] = "denied"
             d["denied_by"] = policy["denied_mcp"][n]
+        elif policy.get("managed_allow_only") and n not in (policy.get("allowed_mcp") or []):
+            # r7 考证（ATOM-POL-04）：managed-only 白名单外的服务器全部被阻；
+            # deny 优先于 allow——deny 分支已在上面处理，此处只拦白名单外。
+            d["status"] = "denied"
+            d["denied_by"] = ["managed allowlist (allowManagedMcpServersOnly)"]
         return d
 
     required = {n: _entry(n) for n in REQUIRED_MCP}
     optional = {n: _entry(n) for n in OPTIONAL_MCP}
+    # r5 评审（MICRO-01）：configured 不得裸列被策略拒绝的 MCP——裸列会诱读为
+    # 「可用」（与 2026-12-25 修掉的假绿同型）。被拒项在 configured_denied 留名，
+    # 全量规模在 configured_total，诊断信息一个不少、误读面归零。
+    denied_all = set(policy["denied_mcp"])
+    # r9 评审（POL-F3）：白名单拒绝纳入摘要口径——allowManagedMcpServersOnly
+    # 拒绝的已配置服务器同样不得裸列 configured（MICRO-01 同型假绿）
+    if policy.get("managed_allow_only"):
+        _allowed = set(policy.get("allowed_mcp") or [])
+        denied_all |= {n for n in names if n not in _allowed}
     return {"config_files": config_files, "errors": errors,
-            "configured": sorted(names), "required": required, "optional": optional}
+            "configured": sorted(set(names) - denied_all),
+            "configured_denied": sorted(denied_all & set(names)),
+            "configured_total": len(names),
+            "required": required, "optional": optional}
 
 
 # ── Skills ──────────────────────────────────────────────────────────
@@ -303,7 +420,7 @@ def probe(workspace, home=None, pkg_root=None) -> dict:
     home_p = Path(home).expanduser() if home is not None else Path.home()
     pkg_p = Path(pkg_root).expanduser() if pkg_root is not None else Path(__file__).resolve().parent.parent
 
-    policy = _policy(home_p)
+    policy = _policy(home_p, ws)
     mcp = _mcp_sources(ws, home_p, policy)
     skills = _skills(home_p, ws, policy)
     subs = _subagents(home_p, ws, pkg_p)
@@ -420,7 +537,9 @@ def probe(workspace, home=None, pkg_root=None) -> dict:
 
 def _write_json(path: Path, obj: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    # r6 评审（ATOM-CLI-06）：tmp 名含 pid——两进程同秒并发写同一目标时
+    # 共用 tmp 会互相截断半成文件（final os.replace 只保证单进程正确）。
+    tmp = path.with_suffix(f"{path.suffix}.{os.getpid()}.tmp")
     with tmp.open("w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=2)
         f.write("\n")

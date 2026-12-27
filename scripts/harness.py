@@ -2247,6 +2247,29 @@ def _insight_carrier_state(w, cfg, args=None):
                    "--target <id> --kind page|module`（或纯诊断单加 --allow-no-carrier 显式豁免）")
 
 
+def _scan_collapse_dirs(dirs, collapse_state):
+    """在给定的一批 _collapse/ 目录里找 confirmed+effective 的坍缩产物（r6 · M-02 抽出）。"""
+    for sub in dirs:
+        for fn in sorted(os.listdir(sub)):
+            if not (fn.startswith("collapse_") and fn.endswith(".json")):
+                continue
+            fp = os.path.join(sub, fn)
+            try:
+                with open(fp, encoding="utf-8") as f:
+                    o = json.load(f)
+            except Exception:
+                continue
+            if o.get("status") == "confirmed" and o.get("effective") is True:
+                sel = o.get("selected_experts") or []
+                collapse_state.update({
+                    "ready": True,
+                    "detail": f"已确认（域 {o.get('domain_id')}，"
+                              f"选中专家 {len(sel)} 位）",
+                    "artifact": fp,
+                })
+                return
+
+
 def cmd_gate1_check(args):
     """闸1 冻结清单的**机器校验**（v3.18.0 新增）。
 
@@ -2320,33 +2343,29 @@ def cmd_gate1_check(args):
                                     "请用 template_migrate.py register 登记后再进闸2"}
 
     # 坍缩确认态
+    # r6 · M-02：--task-id 指定 ⇒ 只认该任务的坍缩产物（多任务工作区里，
+    #   别的任务的确认不得替本任务放行闸1——串批假绿）。未指定 ⇒ 保持既有
+    #   全扫（向后兼容），但 detail 明示「未按 task_id 过滤」，不得静默。
+    _tid = str(getattr(args, "task_id", "") or "").strip()
     collapse_state = {"ready": False, "detail": "未找到坍缩产物（先 route --domain ...）"}
-    cdir = os.path.join(os.path.abspath(w), ".harness-runs")
-    if os.path.isdir(cdir):
-        for tid in sorted(os.listdir(cdir)):
-            sub = os.path.join(cdir, tid, "_collapse")
-            if not os.path.isdir(sub):
-                continue
-            for fn in sorted(os.listdir(sub)):
-                if not (fn.startswith("collapse_") and fn.endswith(".json")):
-                    continue
-                fp = os.path.join(sub, fn)
-                try:
-                    with open(fp, encoding="utf-8") as f:
-                        o = json.load(f)
-                except Exception:
-                    continue
-                if o.get("status") == "confirmed" and o.get("effective") is True:
-                    sel = o.get("selected_experts") or []
-                    collapse_state = {
-                        "ready": True,
-                        "detail": f"已确认（域 {o.get('domain_id')}，"
-                                  f"选中专家 {len(sel)} 位）",
-                        "artifact": fp,
-                    }
-                    break
+    if _tid:
+        cdir = os.path.join(os.path.abspath(w), ".harness-runs", _tid, "_collapse")
+        if os.path.isdir(cdir):
+            _scan_collapse_dirs([cdir], collapse_state)
+        else:
+            collapse_state = {"ready": False,
+                              "detail": f"任务 {_tid} 无坍缩产物"
+                                        f"（.harness-runs/{_tid}/_collapse/ 不存在）"}
+    else:
+        cdir = os.path.join(os.path.abspath(w), ".harness-runs")
+        if os.path.isdir(cdir):
+            subs = [os.path.join(cdir, tid, "_collapse")
+                    for tid in sorted(os.listdir(cdir))
+                    if os.path.isdir(os.path.join(cdir, tid, "_collapse"))]
+            _scan_collapse_dirs(subs, collapse_state)
             if collapse_state.get("ready"):
-                break
+                collapse_state["detail"] += ("（⚠ 未按 task_id 过滤——多任务工作区"
+                                             "可能串批，建议 gate1-check --task-id <id>）")
 
     checks = {
         "audience": _intake_ready("audience"),
@@ -3029,7 +3048,7 @@ def _trace(w, cfg, event, actor, detail, channel="auto"):
 TRACE_EVENTS_DECLARED = ("team_create", "preflight", "spawn", "spawn_failed", "degrade",
                          "member_return", "gate", "stage_enter", "stage_exit",
                          "budget_exceeded", "error", "no_progress",
-                         "batch_open", "batch_close", "reflow", "member_write_check",
+                         "batch_open", "batch_close", "batch_extend", "reflow", "member_write_check",
                          "verify_tier", "sediment", "trend", "domain_pack_check",
                          "compaction",
                          # ── v3.28.9（C1-a / R9）：补齐此前逃逸的 10 类 ──
@@ -5880,6 +5899,32 @@ def _git_changed_files(scope=None):
     return uniq, ""
 
 
+def _pre_edit_snapshot(declared):
+    """MESO-03：开工快照——逐声明文件记录「开批时刻是否已有未提交改动」。
+
+    病灶：patch_discipline 只对账「收批时刻改动集合 ⊆ 声明集合」；若声明文件
+    在**开批前**就已是 dirty（上一批没收干净 / 外部进程改过），收批时这些旧账
+    会被算进本批 actual ⇒ 纪律误判。快照留痕后 close 浮出，归因有客观依据
+    （不改纪律判定，只补可回放证据层）。
+    git 不可得时 dirty=None + error 留痕——**不得静默当 clean**（同型病：
+    「拿不到证据」冒充「证据显示干净」）。
+    """
+    snap = {}
+    for ap in declared:
+        rel = os.path.relpath(ap, PKG)
+        out, why = _git_pkg(["status", "--porcelain", "--", rel])
+        if out is None:
+            snap[rel] = {"dirty": None, "worktree_blob": None, "error": why}
+            continue
+        dirty = bool(out.strip())
+        ent = {"dirty": dirty, "worktree_blob": None}
+        if dirty:
+            h, _w = _git_pkg(["hash-object", ap])
+            ent["worktree_blob"] = (h or "").strip() or None
+        snap[rel] = ent
+    return snap
+
+
 def _resolve_declared_file(f):
     """声明文件解析：绝对路径原样；相对路径优先按 cwd，其次按**包根**（Loop A 改的是包内文件）。"""
     if os.path.isabs(f):
@@ -6194,7 +6239,7 @@ def _evidence_failures(suites):
     return [s for s in (suites or []) if int(s.get("rc") or 0) != 0]
 
 
-def _regression_evidence_verdict(args, ran):
+def _regression_evidence_verdict(args, ran, batch=None):
     """回归实测证据裁决（batch-close 用）——**声明**与**实测**分列的判定层。
 
     返回一个 dict：
@@ -6278,7 +6323,10 @@ def _regression_evidence_verdict(args, ran):
     #   run_regression 已升级为写批次归属；缺失即旧格式证据，fail-closed。
     ev_batch = _EVIDENCE_LAST_PAYLOAD.get("batch_id", "")
     ev_start = _EVIDENCE_LAST_PAYLOAD.get("start_commit", "")
-    want_batch = str(getattr(args, "batch", "") or "").strip()
+    # r6 评审（F1）：优先用**已解析**的批次 id——免 --batch 的单开批路径上
+    # args.batch 是空串，拿它对账必假阳性拒收（closing_batch=""）。
+    want_batch = str((batch or {}).get("id")
+                     or getattr(args, "batch", "") or "").strip()
     if not ev_batch or not ev_start:
         return {"ok": False, "rc": 2, "reason": "evidence_missing_batch_binding",
                 "confirmed": False, "verified": [],
@@ -6293,6 +6341,23 @@ def _regression_evidence_verdict(args, ran):
                            "closing_batch": want_batch,
                            "hint": "证据属于批次 " + ev_batch + "，不能用来收批次 "
                                    + want_batch + "（张冠李戴防护，B1.2）"}}
+
+    # ── 情形 B-2d（r5 · M-06）：证据 start_commit 须等于批次 start_commit ──
+    #   病灶：B1.2 只对 batch_id，start_commit 只判非空 ⇒ 旧批次的证据改个
+    #   batch_id 就能收新批（张冠李戴的第二条通道）。
+    #   r6 评审（F2）：比较用**互相前缀**（任一方是另一方的前缀即同基线）——
+    #   [:12] 截断对 <12 位输入（git 默认短格式 7 位）必假阳性；批次无
+    #   start_commit（非 git 环境）时跳过不校验。
+    _want_start = str((batch or {}).get("start_commit") or "").strip()
+    if _want_start and ev_start:
+        if not (ev_start.startswith(_want_start) or _want_start.startswith(ev_start)):
+            return {"ok": False, "rc": 2, "reason": "evidence_start_commit_mismatch",
+                    "confirmed": False, "verified": [],
+                    "detail": {"evidence": abs_path,
+                               "evidence_start_commit": ev_start[:12],
+                               "batch_start_commit": _want_start[:12],
+                               "hint": "证据产生于另一基线（start_commit 不符）⇒ 不能证明"
+                                       "它属于本批 ⇒ 不得收批（M-06）"}}
 
     # ── 情形 B-3：证据齐备且全绿 ⇒ confirmed=true（正常收批）───────────
     return {"ok": True, "rc": 0, "reason": "evidence_ok",
@@ -6435,6 +6500,17 @@ def _loop_batch(args, cfg, w, actor=""):
         bcfg = lc.loop_a_batch_cfg(cfg, notes)
         _lc_note(notes)
         bid = (getattr(args, "batch", "") or "").strip() or f"b{int(time.time())}"
+        # r6 评审（F3）：同 id 重开 ⇒ 拒绝（rc=2），既有批次原样保留——
+        # 旧实现静默整体替换字典（declared_files / pre_edit_snapshot 一并丢失，
+        # 无告警）；同秒双开（自动 id 撞车）同此护栏。
+        if bid in batches:
+            print(json.dumps({"ok": False, "reason": "batch_id_already_exists",
+                              "batch": bid,
+                              "hint": "该 id 已登记（显式重复 --batch 或同秒自动 id 撞车）"
+                                      "——请换 id 或用 batch-gc 清理误开批次"},
+                             ensure_ascii=False, indent=2))
+            print(f"⛔ 批次 {bid} 已存在 → 开批被拒，既有批次未动", file=sys.stderr)
+            return 2
         commit, why = _git_pkg(["rev-parse", "HEAD"])
         if commit is None:
             print(f"⚠ 取 start_commit 失败：{why}——本批**无起始 commit**，"
@@ -6444,6 +6520,7 @@ def _loop_batch(args, cfg, w, actor=""):
             "id": bid,
             "theme": getattr(args, "note", "") or "",
             "declared_files": declared,
+            "pre_edit_snapshot": _pre_edit_snapshot(declared),
             "patch_discipline": bcfg["patch_discipline"],
             "regression_required": list(bcfg["regression_required"]),
             "opened_at": now_iso(),
@@ -6455,10 +6532,13 @@ def _loop_batch(args, cfg, w, actor=""):
                                       "theme": getattr(args, "note", "") or ""})
         # ── B13：批次动作入 trace（P-断3——batch 动作此前只在 state.history，
         #    不在统一 trace 账本 ⇒ 产出链路端到端不可回放）────────────────
+        _pre_edited = [k for k, v in batches[bid]["pre_edit_snapshot"].items()
+                       if v.get("dirty")]
         _trace(w, cfg, "batch_open", actor,
                {"batch": bid, "loop": getattr(args, "loop", "a"),
                 "theme": getattr(args, "note", "") or "",
-                "files": [str(f) for f in declared]})
+                "files": [str(f) for f in declared],
+                "pre_edited": _pre_edited})
         # ── B21②：批次生命周期接入 gate 事件面（第四轮诊断 F3 可行子集）─────
         # 病灶：gate/verify_tier/trend/sediment 全 0 条——B16 质量闭环三机制
         #   建好后**零生产数据**（Loop A 不产课件，事件面等 Loop B）。
@@ -6543,6 +6623,14 @@ def _loop_batch(args, cfg, w, actor=""):
         skipped = [p for p in declared if os.path.abspath(p) in before_set]
         b["declared_files"] = before + added
         b["declared_extended_at"] = now_iso()
+        # MESO-03：追加文件同样要留「追加时刻是否已 dirty」快照（既有条目不丢）
+        if added:
+            snap_old = dict(b.get("pre_edit_snapshot") or {})
+            snap_old.update(_pre_edit_snapshot(added))
+            b["pre_edit_snapshot"] = snap_old
+        _pre_edited = [os.path.relpath(p, PKG) for p in added
+                       if (b.get("pre_edit_snapshot") or {})
+                       .get(os.path.relpath(p, PKG), {}).get("dirty")]
         _loop_mark_writer(st, actor)
         _loop_hist(st, "batch_extend",
                    {"batch": bid, "added": added, "skipped_already_declared": skipped,
@@ -6550,7 +6638,8 @@ def _loop_batch(args, cfg, w, actor=""):
         _trace(w, cfg, "batch_extend", actor,
                {"batch": bid, "loop": "a", "added": [str(x) for x in added],
                 "skipped": [str(x) for x in skipped],
-                "declared_before": len(before), "declared_after": len(b["declared_files"])})
+                "declared_before": len(before), "declared_after": len(b["declared_files"]),
+                "pre_edited": _pre_edited})
         _atomic_write_json(path, st)
         print(json.dumps({"ok": True, "batch": bid, "added": added,
                           "skipped_already_declared": skipped,
@@ -6678,7 +6767,9 @@ def _loop_batch(args, cfg, w, actor=""):
     if not okp:
         print(json.dumps({"ok": False, "batch": bid, "reason": "patch_discipline_violation",
                           "problems": [{"kind": k, "detail": d} for k, d in problems],
-                          "declared": declared, "actual": actual, "notes": notes_all},
+                          "declared": declared, "actual": actual,
+                          "pre_edit_snapshot": b.get("pre_edit_snapshot"),
+                          "notes": notes_all},
                          ensure_ascii=False, indent=2))
         print(f"⛔ 最小补丁纪律不通过（loop_a.patch_discipline="
               f"{bcfg['patch_discipline']}）：{[d for _k, d in problems]}", file=sys.stderr)
@@ -6690,7 +6781,7 @@ def _loop_batch(args, cfg, w, actor=""):
     # 判据：--regression-evidence 提供实测证据（rc 逐项）。
     #   有证据且全绿 ⇒ confirmed=true；某项 rc≠0 ⇒ rc=1；名对不上 ⇒ rc=2；
     #   无证据 ⇒ 放行但 confirmed 降级为 false（向后兼容，漏洞不留后门）。
-    _ev = _regression_evidence_verdict(args, ran)
+    _ev = _regression_evidence_verdict(args, ran, batch=b)
     if not _ev["ok"]:
         _trace(w, cfg, "batch_close", actor,
                {"batch": bid, "loop": "a", "ok": False,
@@ -9710,6 +9801,8 @@ def main():
     p.add_argument("--json", action="store_true", help="以 JSON 输出")
     p.add_argument("--allow-no-carrier", dest="allow_no_carrier", action="store_true",
                    help="v3.22.0 G3：纯诊断单不落洞察载体时的显式豁免（输出标注降级，非静默）")
+    p.add_argument("--task-id", dest="task_id", default="",
+                   help="r6 · M-02：只认该任务的坍缩确认产物（多任务工作区防串批；缺省全扫并明示风险）")
     _ws(p)
     p.set_defaults(func=cmd_gate1_check)
 

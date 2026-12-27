@@ -81,6 +81,68 @@ OK_ENV = {"agent_id": "verifier", "task_id": "T1", "phase": "3", "status": "succ
 
 
 # ══════════════════════════ 用例 ══════════════════════════
+def _mk_collapse_artifact(w, task_id, confirmed=True):
+    """落一份坍缩产物（gate1-check 的 collapsed_team_config 数据源）。"""
+    sub = os.path.join(w, ".harness-runs", task_id, "_collapse")
+    os.makedirs(sub, exist_ok=True)
+    obj = {"status": "confirmed" if confirmed else "proposed",
+           "effective": confirmed, "domain_id": "animal-medicine",
+           "selected_experts": ["dvm-content-expert", "pedagogy-architect"]}
+    p = os.path.join(sub, "collapse_20261226.json")
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False)
+    return p
+
+
+def test_gate1_坍缩确认按task_id过滤():
+    """r6 · M-02：--task-id 指向的任务无确认坍缩 ⇒ 不得被其他任务的产物放行。
+
+    病灶：全目录扫任意任务的 collapse_* ⇒ 多任务工作区里任务 A 的确认替
+    任务 B 放行闸1（串批假绿）。
+    """
+    with _ws() as w:
+        _mk_collapse_artifact(w, "taskA", confirmed=True)   # 只有 A 有产物
+        rc, out, _ = run(["gate1-check", "--workspace", w, "--json",
+                          "--task-id", "taskB"])
+        ok = False
+        try:
+            data = json.loads(out)
+            item = next(i for i in data["items"]
+                        if i["id"] == "collapsed_team_config")
+            ok = item["ready"] is False
+        except Exception:
+            pass
+        check("gate1 --task-id taskB 不被 taskA 的确认放行", ok, out[:300])
+        # 反向：指向 taskA 时该项就绪
+        rc2, out2, _ = run(["gate1-check", "--workspace", w, "--json",
+                            "--task-id", "taskA"])
+        try:
+            data2 = json.loads(out2)
+            item2 = next(i for i in data2["items"]
+                         if i["id"] == "collapsed_team_config")
+            ok2 = item2["ready"] is True
+        except Exception:
+            ok2 = False
+        check("gate1 --task-id taskA 命中自己的确认产物", ok2, out2[:300])
+
+
+def test_gate1_无task_id保持全扫兼容():
+    """r6 · M-02：不指定 --task-id ⇒ 保持既有全扫行为（向后兼容），且明示风险。"""
+    with _ws() as w:
+        _mk_collapse_artifact(w, "taskLegacy", confirmed=True)
+        rc, out, _ = run(["gate1-check", "--workspace", w, "--json"])
+        ok = False
+        try:
+            data = json.loads(out)
+            item = next(i for i in data["items"]
+                        if i["id"] == "collapsed_team_config")
+            ok = (item["ready"] is True
+                  and "task_id" in item["detail"])
+        except Exception:
+            pass
+        check("gate1 无 --task-id 全扫放行且 detail 明示未过滤", ok, out[:300])
+
+
 def test_route_L2_输出4成员且带预算():
     rc, out, _ = run(["route", "--level", "L2"])
     try:

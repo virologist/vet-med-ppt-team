@@ -90,6 +90,10 @@ EXCLUDE_PATTERNS = (
     ".harness-kb",
     ".omc",
     ".remember",
+    # ── 2026-12-26（r2）：Ralph loop / 桌面端运行时目录 ──
+    # `.claude/ralph-loop.local.md`（loop 自指状态）与 `logs/`——本机运行状态，
+    #   不是分发内容。与 `.gitignore` 的 `.claude/` 同口径（两边都排，防漂移）。
+    ".claude",
     "receipts",
 )
 
