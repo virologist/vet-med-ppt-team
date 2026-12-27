@@ -6,7 +6,7 @@
 
 ---
 
-## [Unreleased] - 2026-12-26（r1 闭环：deck_surgery 与裁判全链路同源 + 能力探针策略层 + 门禁扩至 10 套件）
+## [Unreleased] - 2026-12-26（r1+r2 闭环：裁判同源与备份安全 + tpa 集成契约）
 
 ### Fixed（修复）
 - **deck_surgery.fix_font 与裁判 verify_deck 同源**：图注判定复用 `_is_note_candidate`、标题占位符按
@@ -29,15 +29,214 @@
 - **Ralph r1 进化台账** `outputs/verify/ralph_evolution_ledger.md` 与任务书 `ralph_team_evolution.md` 入库。
 
 ### Known issues（挂账，未修）
-- **P0**：deck_surgery 备份名只到分钟且静默覆盖（同分钟两次 apply 冲掉改前快照）；
-  `_is_note_candidate` 关键词表漏 CC BY（空格）/DOI/PMID/许可/出处/小写 source。
+- ~~P0 备份名只到分钟且静默覆盖~~ → **r2 已修**（见下 Fixed）。
+- ~~P0 图注关键词表漏 CC BY（空格）/DOI/PMID/许可/出处~~ → **r2 已修**（见下 Fixed）。
 - **P1**：共享层 team-lead 调度断言与适配层相反、受众层级轴机器零消费、成员名册 6/7/8 不一致、
-  收批门禁覆盖 10/67 套件、批次门只写不读、镜像不在 loop_a.scope 等 19 项——全清单见
+  收批门禁覆盖 10/67 套件、批次门只写不读、镜像不在 loop_a.scope 等 19 项（r2 评审后再更新）——全清单见
   `outputs/verify/ralph_evolution_ledger.md`「进化队列」。
 
-## [v3.31.5] - 2026-11-30（C19 跨包根治：vendor 兜底副本未知技能 fail-loud + 提版收口）
+### r2（2026-12-26 下午，Ralph 第 2 轮）
 
-> 本条覆盖 v3.31.5 批次（原先候选，2026-11-30 正式提版）。以下 3 项此前已推送但未写日志，
+#### Fixed（修复）
+- **P0·备份静默覆盖（A1/M-01/MICRO-07）**：`deck_surgery.make_backup()` 秒级时间戳
+  （`%Y%m%d_%H%M%S`）+ 同名已存在即拒绝覆盖（rc=2 / 批量跳过计失败）；`surgery_deck.py`
+  弃自有分钟级副本改共用该函数；apply 报告新增 `backup_sha256`（改前指纹，杜绝假溯源）。
+  真实样本复算：两个 apply 产生两个不同备份，备份₁ sha=原稿 sha（改前态）、备份₂=font
+  中间态，报告指纹与实测逐一相等。
+- **P0·图注关键词漏判（A2）**：关键词表外置 `visual-rules.yaml#font.note_keywords`
+  （14 键，单一数据源），匹配大小写不敏感；补 `CC BY`（空格形）/`DOI`/`PMID`/`许可`/`出处`。
+  真实样本基线变化：一个 11pt 来源类 run 由「正文 P0」改判「图注」（p0 4→3），属预期收紧。
+- **P1·fix_note 与裁判交接断裂（MICRO-03）**：弃自有双正则，note 档复用裁判
+  `_is_note_candidate`、footer 档复用 `_is_footer_frame_for_font`（位置+长度），档序同裁判。
+
+#### Added（新增）
+- **tpa 集成契约**（外部 skill 按需挂载，不进内核）：`references/tpa-integration.md`
+  （脚本清单与七步映射、红线对齐表、受众五级阈值表、audit 消费契约、版本漂移防护）；
+  `scripts/audit_evidence_gate.py` + 6 例测试——audit JSON 作废判据（integrity 失败 ∨
+  sha256 空 ∨ slide_count=0 ⇒ 13 项预注册 ok=true 均未执行，不得读作通过，降为两源诊断）；
+  SKILL.md §3 与 adapter 降级矩阵同步增行。真实样本复算：r2 audit JSON 被正确判作废（rc=1）。
+
+#### Changed（变更）
+- 运行时目录治理：`.gitignore` 与 `scripts/mirror_sync.py` 同步排除 `.claude/`
+  （Ralph loop / 桌面端运行时，与 .harness-kb/.omc/.remember 同口径）。
+- `scripts/test_deck_surgery.py` 扩至 31 例（备份安全 3 + 关键词配置 5 + fix_note 同源 4）。
+
+### r3（2026-12-26 傍晚，Ralph 第 3 轮）
+
+#### Added（新增）
+- **MESO-03 批次开工快照**：`harness._pre_edit_snapshot()` 在 batch-open / batch-extend
+  时逐声明文件留痕「开批时刻是否已 dirty」（`pre_edit_snapshot`，dirty 文件附
+  `worktree_blob` 指纹；git 不可得记 `dirty=None` 不冒充 clean）；batch_open/batch_extend
+  trace 事件带 `pre_edited` 列表；close 成功输出整批字典自动浮出，纪律裁决失败输出显式
+  带快照——收批归因不再靠猜（顺序偏差三轮复现的病灶收口）。
+  `scripts/test_batch_pre_edit.py` 5 例（T_p1–T_p5）。
+- **MACRO-R2-02 tpa 契约机器校验**：`scripts/test_tpa_contract.py` 3 例——T1 锁
+  tpa `audit_pptx.py` 预注册 REQUIRED 项数 == 消费门 `REQUIRED_MIN_CHECKS`；
+  T2 锁 `standards_fallback.json` 五级 params 与 `tpa-integration.md` §4 表一致（实测无漂移）；
+  T3 锁探针 `SKILL_CORE_SCRIPTS` ⊇ 契约 §1 消费脚本。tpa 缺失 fail-skip。
+  探针清单补 `find_sources.py`（契约 §1 列了、r2 清单漏了），测试夹具同步。
+
+#### Fixed（修复）
+- **M-04 shared-core 探测（裸跑回归免手工 export）**：`test_pkg_isolation._find_shared_core()`
+  回落链补包内 `vendor/shared-core` 布局（原先只找包根同级 ⇒ 裸跑必抛 RuntimeError ⇒
+  `test_dead_config_disposition` errors=5，r2 实测）；裸跑复验 36/36 OK。
+- **存量红三例（r2 收尾遗留的第 11 套件失败，本轮顺带闭环）**：
+  ① T11 `batch_extend` 事件逃逸——yaml#observability.trace_events 与
+  `TRACE_EVENTS_DECLARED` 同步登记；② TEV1/TEV7 b19 夹具证据文件补 v3.31.4 B1.2
+  批次绑定键（`batch_id`/`start_commit`，旧格式在 B-2c 被 fail-closed 拒收）。
+
+#### Changed（变更）
+- **回归门禁 11→13 套件**：`regression_required` / `regression_required_pre_commit` /
+  `loop_contract._FALLBACK` / `run_regression.SUITES` 四处同步纳入
+  `test_batch_pre_edit`、`test_tpa_contract`；免检区登记表刷新（loop_a/observability 段）。
+- Loop A 批次 `b1798276243` 经**新版 batch-extend** 实跑追加本轮 10 文件（15→25 项），
+  开工快照 10 条全 `dirty=true` + blob 指纹落账——MESO-03 真实冒烟即用例。
+
+### r4（2026-12-26 晚，Ralph 第 4 轮）
+
+#### Fixed（修复）
+- **MICRO-R2-03 指纹互证（P1）**：`deck_surgery` 报告新增 `sha256_after`（改后 sha256，
+  与 `backup_sha256` 同算法——此前只有改后 md5 vs 改前 sha256 异构不可互证，「备份 ≠
+  改后件」无法机判）；`surgery_deck.py` 批量路径补 `backup_sha256`（假溯源防线贯穿批量）。
+- **MESO-05 撞名跳过语义三尾巴（P2）**：批量撞名报告从裸 error 升为三件套——
+  `error` + 当前态 `md5`（重跑后机判「文件未被冲掉」）+ 处置 `hint`。
+- **MESO-06 语义消歧（P2）**：SKILL.md 闸 4 更名「案例三源核验」与 Loop B「三源诊断」
+  区分（前者=案例内容源核验，后者=verify_deck+audit_pptx+MCP 诊断三源）；SKILL.md 与
+  adapter 的「13 项预注册」去数字化（项数以契约 §3 为准，随 tpa 版本变化不硬编码）；
+  契约 §3 的 13 标注时点属性（漂移由 `test_tpa_contract.T1` 机器锁定）。
+
+#### Changed（变更）
+- `scripts/test_deck_surgery.py` 扩至 36 例（+T27 sha256_after 互证 +T24–T26 批量路径
+  首覆盖：backup_sha256 / 撞名三件套 / 缺文件 fail-closed——批量此前零测试）。
+
+### r5（2026-12-26 晚，Ralph 第 5 轮）
+
+#### Fixed（修复）
+- **A8 探针策略层五级读取（P1）**：`_policy()` 从只读用户层一层扩为五级候选
+  （managed → user → user-local → project → project-local，managed 仅存在才读）——
+  漏读任何一层 ⇒ 该层拒绝被无视（2026-12-25 假绿同型复发通道）。测试 +3 例
+  （工作区共享层 / 用户本地层 / 工作区本地层各一）。
+- **M-06 增量：证据 start_commit 归属校验（B1.2 补强）**：batch-close 时证据的
+  `start_commit` 须等于批次 `start_commit`（前 12 位，容忍长短 sha；批次无基线时跳过）
+  ——旧批证据改个 batch_id 即可收新批的第二条张冠李戴通道封死。TEV8 先 RED 后 GREEN；
+  b19 夹具 `_evidence` 默认 start_commit 改为自动读批次真值（存量例零扰动）。
+
+#### Changed（变更）
+- **MICRO-01 configured 语义修正**：探针报告 `configured` 不再裸列被策略拒绝的 MCP
+  （裸列会诱读为可用＝假绿同型）；被拒项移入 `configured_denied` 留名，全量规模入
+  `configured_total`。测试 +1 例。
+- `scripts/test_cc_capability_probe.py` 22→26 例；`test_batch_gate_b19.py` 26→27 例。
+
+### r6（2026-12-26 深夜，Ralph 第 6 轮；限额重置后原子化层评审补跑）
+
+#### Fixed（修复）
+- **M-02 代码部分（gate1-check 串批假绿）**：`--task-id` 指定 ⇒ 只认该任务的坍缩确认
+  产物（`.harness-runs/<task_id>/_collapse/`）；未指定保持全扫兼容但 detail 明示
+  「未按 task_id 过滤」风险（不得静默）。旧实现全目录扫任意任务的产物 ⇒ 多任务
+  工作区里任务 A 的确认替任务 B 放行闸 1。测试 +2 例（过滤/兼容各一，
+  `test_harness.py` 23→25 例）。
+- **MACRO-05 成员名册三处漂移**：两个 plugin.json 的 agents 注册 6 → 8
+  （code-auditor / code-wright 补注册，真包探针实跑 installed 8/8）；新增
+  `TestRealPkgRoster` 一致性测试（plugin.json 注册 == agents/ 目录，防再漂移；
+  探针测试 26→27 例）。注：新成员派单生效需 `/reload-plugins` 或新会话。
+
+#### Changed（变更）
+- SKILL.md 闸 0 行补**域确认**步骤（route → 用户裁定 → collapse confirm，未确认
+  dvm 无生效域——M-02 文档部分）与 gate1-check `--task-id` 用法。
+
+#### 评审（原子化层补跑，r2 顺延欠账闭环）
+- Workflow 6 代理（3 分片评审 + 逐片对抗复核）：**16 条发现全部 confirmed**（零
+  refuted）。当场 TDD 闭环 8 条：F1（P1·收批 want_batch 读原始参数，免 --batch
+  路径假阳性拒收——既有代码缺陷）、ATOM-POL-01（P1·策略层不感知 CLAUDE_CONFIG_DIR）、
+  F2（P2·start_commit 短 sha 假阳性，r5 新增）、ATOM-POL-03（P2·managed 层缺
+  Linux/Windows 路径）、S3-01（P2·批量报告缺改后 sha256）、S3-02（P2·批量循环无
+  异常防御）、F3（P3·batch-open 无防重护栏）、ATOM-ROST-02（P1·镜像名册漂移——
+  已由镜像同步消解）。挂账 7 条（P2×2 需先考证 CC 优先序语义；P3×5 低危）。
+- 测试计数：`test_batch_gate_b19.py` 27→30（TEV8b/TEV9/TEV10）、
+  `test_cc_capability_probe.py` 27→29（TestPolicyConfigDir）。
+
+### r7（2026-12-27，Ralph 第 7 轮：官方语义考证 + 挂账 P2 修复）
+
+#### Fixed（修复，全部经官方文档考证后落地）
+- **ATOM-POL-05 skillOverrides 优先序颠倒**：官方语义为跨层冲突取**最高层**该 skill
+  条目（managed > local > project > user，settings-reference）；旧实现顺序遍历先到
+  先得（user 层 off 盖掉 ws 层 on）。改为官方优先序自高向低遍历 + 每 skill 首次
+  定案语义；`_OFF_VALUES` 收紧为官方合法值（off/on/name-only/user-invocable-only，
+  旧集合含 disabled/0/no 等无效值）。TestPolicyPrecedence 3 例（1 例 managed 硬编码
+  路径 skip）。
+- **ATOM-POL-04 managed 白名单建模**：`allowManagedMcpServersOnly`（仅 Managed 层
+  有效）+ `allowedMcpServers` 建模——白名单外服务器判 denied（denied_by 标 managed
+  allowlist）；官方语义 **deny 优先于 allow**（白名单内但被 deny 仍 blocked）。
+  非 managed 层写该键 ⇒ 忽略。TestManagedAllowlist 3 例。
+- **ATOM-CLI-06**（P3）：探针 `_write_json` 临时文件名加 pid（两进程同秒并发写
+  同一 --json 目标时共用 tmp 互相截断）。
+- **S3-03**（P3）：deck_surgery 撞名文案不再重取时间戳拼文件名（跨秒时打印的是
+  不存在的名字），改为描述性占位。
+- 顺带：r6 重构时 `_policy` 非 managed 层的 deniedMcpServers 消化一度丢失（自建
+  测试当场暴露）——`_take_user_layer` 回调修复；探针测试 29→35。
+
+#### 考证来源（官方文档，2026-12-27 拉取）
+- skillOverrides 值集与优先序：code.claude.com/docs/en/settings-reference.md
+- 白名单与 deny 优先：code.claude.com/docs/en/managed-mcp.md
+- CLAUDE_CONFIG_DIR 布局：code.claude.com/docs/en/settings.md
+
+### r8（2026-12-27，Ralph 第 8 轮：P3 挂账清零 + 共享层平台分表）
+
+#### Fixed（修复）
+- **S3-04**（P3）：`make_backup` 改 O_EXCL 独占创建——`os.open(O_WRONLY|O_CREAT|
+  O_EXCL)` 占位后 copy2，FileExistsError → 返回 None；消灭同秒并发下「检查-再写入」
+  TOCTOU 竞态（此前后写者会静默覆盖先写者的备份）。T28。
+- **MACRO-02**：`agents/vet-med-ppt-team-team-lead.md` 调度断言与适配层相反——
+  铁律第 1 条加**平台分表**（WorkBuddy：TeamCreate→spawn general-purpose→
+  SendMessage + 三步装配，保留为默认语境；Claude Code：`Agent(subagent_type=
+  "vet-med-ppt-team:<name>")` 直 spawn 人设自动注入，三步装配降级 fallback，权威
+  映射=SKILL.md §1）；「平台事实」引言同步加平台限定（"传成员 ID 实测报错"仅
+  WorkBuddy 成立）。
+
+#### Changed（变更，测试覆盖）
+- **TST-07**（P3）：探针 managed 候选抽模块级常量 `_MANAGED_CANDIDATES`（三平台
+  (Path, label) 对）供测试注入；skipTest 用例复活为真测试（受控 managed 文件压过
+  ws-local on + 空候选集反向对照证明非恒真）。探针 35/35，skip 清零。
+- **S3-06**（P3）：批量版面外科夹具补两完全重叠文本框（inter_ratio=1.0），T29
+  断言 overlap_moved——surgery_deck 的 P1 卡位迁移分支（len(texts)>=2 守卫内）
+  首获覆盖。deck_surgery 38/38。
+
+### r9（2026-12-27，Ralph 第 9 轮：四层评审 r7+r8 改动面 + 11 条 TDD 闭环）
+
+#### Fixed（修复，全部经 Workflow 四层评审发现 + 对抗验证 confirmed + TDD 闭环）
+- **POL-F1**（P1）：探针设 CLAUDE_CONFIG_DIR 后仍无条件读 `~/.claude/settings{,.local}.json`
+  ——陈旧 home 拒绝注入真实 CC 不存在的 deny/off（假红，required 误阻塞 exit 3），
+  且与 .claude.json 的迁移语义自相矛盾。改按文件名配对 first-existing。
+- **BKP-F1**（P1）：surgery_deck 批量路径 make_backup 在 try 外——备份 OSError
+  （ENOSPC/OneDrive 锁）击穿整批、已处理课件的报告不落盘（违反 S3-02 契约）。
+  备份段单独 try/except 计 failed 留报告（T30）。
+- **DOC-F1**（P1）：r8 平台分表把三步装配整体降级 fallback——但 P0 域上下文注入
+  不会被插件人设替代（SKILL.md §1 主路径无投递机制），CC 照表直 spawn 内容专家
+  = 无域上下文的通用内容权威。分表与 SKILL.md §1 改为：成员 MD 自动注入但**域
+  上下文仍须投递**（装配产物附 prompt）。
+- **POL-F2**（P2）：skillOverrides 无效值（disabled/0/no）定案为「非 off」屏蔽
+  低层合法 off（假绿，与官方「CC 忽略无效值」考证结论矛盾）。新增四枚合法值
+  全集，无效值不定案。
+- **POL-F3**（P2）：managed 白名单拒绝未纳入 configured/configured_denied 口径
+  （MICRO-01 假绿同型，摘要与条目互相矛盾）。
+- **BKP-F2**（P2）：make_backup copy2 失败不清理 O_EXCL 占位——0 字节假备份残留
+  + 同秒重试误判撞名。except OSError 清理后返回 None（T31）。
+- **BKP-F3**（P2）：单件撞名只 print+return 2——MESO-05 三件套（error/md5/hint）
+  与 report 落盘在单件路径断档。补齐（T32）。
+- **TEST-F1/F3**（P2）：managed 层 deny 消化零正向覆盖（守卫例补）+ 三个策略测试
+  类未隔离宿主 CLAUDE_CONFIG_DIR（环境依赖 flaky，setUp patch.dict 修复）。
+
+#### Changed（变更，测试覆盖）
+- **TEST-F2**（P3）：T28b spy 锁定 os.open 参数含 O_CREAT|O_EXCL——T28 只锁失败
+  契约锁不住参数退化（变异实测退成 exists 预检照样过）。探针 35→39、
+  deck_surgery 38→42。
+
+#### Known issues（挂账）
+- **BKP-F4**（P3·设计边界）：O_EXCL 只串行化备份命名，deck 本体 prs.save 原地
+  直写无互斥——跨秒并发 --apply 后写者覆盖前写者。修法（临时文件+os.replace）
+  单独轮次处置，非本轮回归。
+
+## [v3.31.5] - 2026-11-30（C19 跨包根治：vendor 兜底副本未知技能 fail-loud + 提版收口）> 本条覆盖 v3.31.5 批次（原先候选，2026-11-30 正式提版）。以下 3 项此前已推送但未写日志，
 > 此处按 commit 补记溯源，不改写历史条目。
 
 ### Fixed（修复）
