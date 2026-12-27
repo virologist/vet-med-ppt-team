@@ -268,24 +268,65 @@ class _TmpLoopA(unittest.TestCase):
         finally:
             harness._git_changed_files = orig
 
+    def _close_raw(self, regression, evidence=""):
+        """r6（评审 F1）：收批**不带 --batch** ⇒ 走「唯一开批自动解析」路径。
+
+        改动集隔离仍按声明集（取唯一开批的 declared_files），但 args.batch 留空。
+        """
+        declared = None
+        p = self.cfg["loop_a"]["state_file"]
+        if os.path.isfile(p):
+            with open(p, encoding="utf-8") as f:
+                st0 = json.load(f)
+            opened = [k for k, v in (st0.get("batches") or {}).items()
+                      if isinstance(v, dict) and not v.get("closed")
+                      and not v.get("abandoned")]
+            if len(opened) == 1:
+                declared = list((st0["batches"][opened[0]]
+                                 .get("declared_files") or []))
+        orig = harness._git_changed_files
+        harness._git_changed_files = lambda scope=None: (declared, "")
+        try:
+            return _run(_args(action="batch-close", loop="a", workspace=self.w,
+                              confirmed=True, regression=regression,
+                              regression_evidence=evidence))
+        finally:
+            harness._git_changed_files = orig
+
     def _state(self):
         p = self.cfg["loop_a"]["state_file"]
         with open(p, encoding="utf-8") as f:
             return json.load(f)
 
     # ── 辅助：写一份实测证据文件（任务F·病灶②）───────────────────────────
-    def _evidence(self, suites, name="ev.json", raw=None):
+    def _evidence(self, suites, name="ev.json", raw=None, batch="b1000000000",
+                  start_commit=None):
         """在临时工作区写证据文件，返回绝对路径。
 
         suites: [{"suite": ..., "rc": 0, "duration_s": ...}, ...]
         raw:    直接写原始文本（用于「JSON 非法」场景）
+        batch/start_commit: v3.31.4 B1.2 批次归属键——生产证据由升级后的
+           run_regression.py 写入；夹具同写，否则正常收批路径在 B-2c 被
+           fail-closed 拒收（TEV1 即栽在这里）。
+           ⚠ r5（M-06）：start_commit=None ⇒ 自动读**该批次**在 state 里的
+           真实 start_commit（显式传别的值即可构造「证据不属于本批」用例）。
         """
+        if start_commit is None:
+            start_commit = "c" * 40
+            p0 = self.cfg["loop_a"]["state_file"]
+            if os.path.isfile(p0):
+                with open(p0, encoding="utf-8") as f:
+                    b0 = (json.load(f).get("batches") or {}).get(batch) or {}
+                sc = str(b0.get("start_commit") or "").strip()
+                if sc:
+                    start_commit = sc
         p = os.path.join(self.w, name)
         with open(p, "w", encoding="utf-8") as f:
             if raw is not None:
                 f.write(raw)
             else:
-                json.dump({"suites": suites}, f, ensure_ascii=False)
+                json.dump({"suites": suites, "batch_id": batch,
+                           "start_commit": start_commit}, f, ensure_ascii=False)
         return p
 
     def _req(self):
@@ -724,6 +765,71 @@ class TestRegressionEvidence(_TmpLoopA):
         self.assertEqual(sorted(b.get("regression_ran") or []), sorted(req),
                          "regression_ran（声明）被改写——既有字段语义被破坏")
 
+    def test_TEV8_evidence_start_commit_mismatch_rejected(self):
+        """T-EV-8（r5 · M-06）：证据 start_commit ≠ 批次 start_commit ⇒ rc=2 拒收。
+
+        病灶：B1.2 只校验 batch_id 相等，start_commit 只判非空 ⇒ 旧批次的证据
+        改个 batch_id 就能收新批（张冠李戴的第二条通道）。
+        """
+        req, suites = self._open_and_prepare()
+        ev = self._evidence([{**s, "rc": 0} for s in suites],
+                            start_commit="d" * 40)
+        rc, so, se = self._close("b1000000000", ",".join(req), evidence=ev)
+        self.assertEqual(rc, 2, f"start_commit 不匹配竟放行：{so[:300]}")
+        out = _jout(so)
+        self.assertEqual(out.get("reason"), "evidence_start_commit_mismatch")
+        st = self._state()
+        self.assertFalse(st["batches"]["b1000000000"].get("closed"),
+                         "拒收时批次必须保持 open")
+
+    def test_TEV8b_short_sha_prefix_is_tolerated(self):
+        """T-EV-8b（r6 · 评审 F2）：git 默认 7 位短 sha 与同基线全量 sha 须互认。
+
+        r6 原子化层评审实测：[:12] 截断对 <12 位输入必假阳性拒收
+        （git log --oneline 复制的 7 位 sha 是现实输入路径）。
+        """
+        req, suites = self._open_and_prepare()
+        st = self._state()
+        real = str(st["batches"]["b1000000000"].get("start_commit") or "")
+        self.assertTrue(real, "前置失效：批次无 start_commit")
+        ev = self._evidence([{**s, "rc": 0} for s in suites],
+                            start_commit=real[:7])
+        rc, so, se = self._close("b1000000000", ",".join(req), evidence=ev)
+        self.assertEqual(rc, 0, f"同基线 7 位短 sha 被拒：{so[:300]}{se[:300]}")
+        b = self._state()["batches"]["b1000000000"]
+        self.assertTrue(b.get("closed") and b.get("confirmed"),
+                        f"短 sha 互认后应正常收批：{b.get('confirmed_reason')}")
+
+    def test_TEV9_close_without_batch_uses_resolved_bid(self):
+        """T-EV-9（r6 · 评审 F1）：单开批次不带 --batch 收批 ⇒ 用解析后的 bid 对账。
+
+        病灶：B-2c 的 want_batch 读原始 args.batch（空串）而非已解析的 bid ⇒
+        免 --batch 的受支持路径被 evidence_batch_mismatch 无端阻断。
+        """
+        req, suites = self._open_and_prepare(batch="b1000000000")
+        ev = self._evidence([{**s, "rc": 0} for s in suites])
+        # ⚠ 不传 batch ⇒ 走「唯一开批自动解析」路径
+        rc, so, se = self._close_raw(regression=",".join(req), evidence=ev)
+        self.assertEqual(rc, 0, f"免 --batch 收批被误拒：{so[:300]}{se[:300]}")
+        b = self._state()["batches"]["b1000000000"]
+        self.assertTrue(b.get("closed"), "批次未闭合")
+
+    def test_TEV10_reopen_existing_bid_refused(self):
+        """T-EV-10（r6 · 评审 F3）：同 id 重开批次 ⇒ rc=2 拒绝，既有批次不丢。
+
+        病灶：batches[bid] = {...} 无防重护栏 ⇒ 显式重复 --batch 或同秒双开
+        静默整体替换字典（declared_files 与 pre_edit_snapshot 一并丢失，无告警）。
+        """
+        self._open(files=os.path.join(PKG, "scripts", "harness.py"),
+                   batch="b1000000000", note="第一批")
+        rc, so, se = self._open(files=os.path.join(PKG, "scripts", "loop_contract.py"),
+                                batch="b1000000000", note="重复开批")
+        self.assertEqual(rc, 2, f"重复 bid 竟被接受：{so[:300]}{se[:300]}")
+        b = self._state()["batches"]["b1000000000"]
+        self.assertEqual(b.get("theme"), "第一批", "既有批次被静默覆盖")
+        files = [os.path.basename(f) for f in (b.get("declared_files") or [])]
+        self.assertEqual(files, ["harness.py"], "既有声明集被覆盖")
+
     # ── T-EV-2：不给 evidence ⇒ 放行但 confirmed 降级 ───────────────────
     def test_TEV2_no_evidence_downgrades_confirmed(self):
         """T-EV-2：**不带** evidence ⇒ 收批成功但 confirmed=false。
@@ -914,10 +1020,21 @@ class TestRegressionEvidenceMutant(_TmpLoopA):
                                  f"变异体开批失败：{proc.stderr[:300]}")
                 bid = str((json.loads(proc.stdout) or {}).get("batch", {}).get("id") or "")
                 # 把证据里的一项改成 rc=1
+                # ⚠ 绑定键必须带上（v3.31.4 B1.2）：缺了会被 B-2c 拒收，
+                #   变异体"放行失败"就成了 B-2c 的功劳而非判据失效 ⇒ 对照失真。
+                # ⚠ r5（M-06）：start_commit 须取变异体 state 里该批次的真值，
+                #   否则会被 start_commit 归属校验拒收（同上，归因错层）。
+                _st_p = os.path.join(ws, ".workbuddy", "loopA_state.json")
+                _sc = "c" * 40
+                if os.path.isfile(_st_p):
+                    with open(_st_p, encoding="utf-8") as _f:
+                        _b0 = (json.load(_f).get("batches") or {}).get(bid) or {}
+                    _sc = str(_b0.get("start_commit") or "").strip() or _sc
                 with open(ev, "w", encoding="utf-8") as f:
                     bad = [{"suite": s, "rc": 0, "duration_s": 1.0} for s in req]
                     bad[1]["rc"] = 1
-                    json.dump({"suites": bad}, f)
+                    json.dump({"suites": bad, "batch_id": bid,
+                               "start_commit": _sc}, f)
                 proc2 = subprocess.run(
                     [PY, h, "loop", "batch-close", "--loop", "a", "--actor", "team-lead",
                      "--batch", bid, "--confirmed", "--regression", ",".join(req),

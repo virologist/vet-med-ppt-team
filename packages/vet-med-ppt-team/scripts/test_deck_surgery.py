@@ -29,10 +29,12 @@ T11 标题字号继承（run.font.size=None）→ 不动且不抛异常
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -70,6 +72,18 @@ def _deck_with_runs(items):
         run = para.add_run()
         run.text = text
         run.font.size = Pt(pt)
+    return prs
+
+
+def _deck_with_two_overlapping_boxes():
+    """两个完全重叠的正文文本框（inter_ratio=1.0 > 0.15）⇒ 触发 P1 卡位迁移。"""
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    for _ in range(2):
+        box = slide.shapes.add_textbox(Pt(50), Pt(50), Pt(600), Pt(100))
+        run = box.text_frame.paragraphs[0].add_run()
+        run.text = BODY_TEXT
+        run.font.size = Pt(10)
     return prs
 
 
@@ -322,6 +336,325 @@ class TestFixFontJudgeParity(unittest.TestCase):
         self.assertEqual(flagged, raised, "裁判判红的 run 集合必须等于修复器抬升的 run 集合")
         self.assertEqual(flagged, {BODY_TEXT[:30], "继承字号正文"},
                          "图注/来源、空 run、页脚都不该出现在两边")
+
+
+@unittest.skipUnless(PPTX_AVAILABLE, "python-pptx 不可用")
+class TestBackupSafety(unittest.TestCase):
+    """r2 P0（A1/M-01）：备份名秒级 + 拒绝覆盖——同分钟两次 apply 不再冲掉改前态。"""
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.deck = os.path.join(self._td.name, "sample.pptx")
+        _deck_with_runs([(BODY_TEXT, 10.0)]).save(self.deck)
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def test_T20_backup_created_seconds_and_identical(self):
+        p = ds.make_backup(self.deck)
+        self.assertIsNotNone(p)
+        self.assertRegex(os.path.basename(p), r"_\d{8}_\d{6}\.pptx$",
+                         "备份名须含秒级时间戳（YYYYMMDD_HHMMSS）")
+        with open(p, "rb") as f1, open(self.deck, "rb") as f2:
+            self.assertEqual(f1.read(), f2.read(), "备份内容须与改前逐字节一致")
+
+    def test_T21_refuse_overwrite_existing_backup(self):
+        with unittest.mock.patch.object(ds.time, "strftime", return_value="20261226_101010"):
+            p1 = ds.make_backup(self.deck)
+            self.assertIsNotNone(p1)
+            with open(p1, "wb") as f:
+                f.write(b"SENTINEL-BEFORE-STATE")
+            p2 = ds.make_backup(self.deck)
+            self.assertIsNone(p2, "同名备份已存在 ⇒ 拒绝覆盖（返回 None），不得静默冲掉改前态")
+            with open(p1, "rb") as f:
+                self.assertEqual(f.read(), b"SENTINEL-BEFORE-STATE")
+
+    def test_T28_backup_creation_is_exclusive(self):
+        """r7 评审 S3-04：备份创建走 O_EXCL 独占——存在性检查与写入不再有竞态窗口。
+
+        旧实现 check-then-act（exists → copy2）非原子：同秒并发两进程双双通过
+        检查后后者静默覆盖前者。新实现 os.open(O_CREAT|O_EXCL) 占位，撞名即拒。
+        """
+        with unittest.mock.patch.object(ds.time, "strftime",
+                                        return_value="20261226_101011"):
+            with unittest.mock.patch.object(
+                    ds.os, "open",
+                    side_effect=FileExistsError(13, "File exists")):
+                p = ds.make_backup(self.deck)
+        self.assertIsNone(p, "O_EXCL 撞名（并发窗口）⇒ 必须返回 None，不得覆盖")
+
+    def test_T28b_open_flags_locked_exclusive(self):
+        """r9 评审（TEST-F2）：锁定 O_CREAT|O_EXCL 调用参数——把 make_backup 退化
+        成 exists 预检 + O_CREAT（独占创建被移除、S3-04 竞态复活）的改动必须让
+        本例红。T28 只锁失败契约，锁不住参数退化（变异实测）。"""
+        seen = {}
+        real_open = ds.os.open
+
+        def _spy(path, flags, *a, **kw):
+            seen["flags"] = flags
+            return real_open(path, flags, *a, **kw)
+
+        with unittest.mock.patch.object(ds.os, "open", side_effect=_spy):
+            p = ds.make_backup(self.deck)
+        self.assertIsNotNone(p)
+        self.assertTrue(seen["flags"] & os.O_EXCL,
+                        "必须以 O_EXCL 独占创建（TEST-F2 参数锁定）")
+        self.assertTrue(seen["flags"] & os.O_CREAT, "必须以 O_CREAT 创建占位")
+
+    def test_T31_copy2_failure_cleans_placeholder(self):
+        """r9 评审（BKP-F2）：copy2 失败 ⇒ 返回 None（不抛）+ 清理 O_EXCL 占位——
+        0 字节假备份残留会让同秒重试被误判撞名（且撞名文案谎称「已备份过」）。"""
+        with unittest.mock.patch.object(
+                ds.shutil, "copy2",
+                side_effect=OSError(28, "simulated disk full")):
+            p = ds.make_backup(self.deck)
+        self.assertIsNone(p, "copy2 失败 ⇒ 返回 None（备份未成功），不得上抛")
+        leftovers = [f for f in os.listdir(self._td.name) if "_备份_" in f]
+        self.assertEqual(leftovers, [], "占位文件必须清理（0 字节假备份不得残留）")
+
+    def test_T32_single_collision_writes_report_with_md5(self):
+        """r9 评审（BKP-F3）：单件路径撞名三件套（error/md5/hint）+ report 落盘——
+        与批量路径（MESO-05）同防线，重跑后可机判「文件未被冲掉」。"""
+        with unittest.mock.patch.object(ds.time, "strftime",
+                                        return_value="20261226_101012"):
+            ds.make_backup(self.deck)   # 预置同名秒级备份 → 制造撞名
+        report_path = os.path.join(self._td.name, "rep32.json")
+        argv = ["deck_surgery", "--deck", self.deck, "--fix", "superscript",
+                "--apply", "--report", report_path]
+        with unittest.mock.patch.object(sys, "argv", argv):
+            with unittest.mock.patch.object(ds.time, "strftime",
+                                            return_value="20261226_101012"):
+                rc = ds.main()
+        self.assertEqual(rc, 2, "撞名 ⇒ rc=2 拒绝施工")
+        self.assertTrue(os.path.exists(report_path), "单件撞名也必须落盘 report")
+        rep = json.load(open(report_path))
+        self.assertEqual(rep.get("error"), "backup_name_collision_refused")
+        self.assertIn("md5", rep, "撞名时必须留当前态 md5（机判文件未被冲掉）")
+        self.assertTrue(rep.get("hint"), "撞名报告必须带处置 hint")
+
+    def test_T23_apply_report_records_backup_sha256(self):
+        report_path = os.path.join(self._td.name, "rep.json")
+        argv = ["deck_surgery", "--deck", self.deck, "--fix", "superscript",
+                "--apply", "--report", report_path]
+        with unittest.mock.patch.object(sys, "argv", argv):
+            rc = ds.main()
+        self.assertEqual(rc, 0)
+        rep = json.load(open(report_path))
+        self.assertTrue(rep["apply"])
+        self.assertIsNotNone(rep.get("backup_sha256"), "报告必须记录改前备份的 sha256（假溯源防线）")
+        self.assertTrue(os.path.exists(os.path.join(self._td.name, os.path.basename(rep["backup"]))))
+
+    def test_T27_apply_report_records_sha256_after(self):
+        """r4 评审 MICRO-R2-03：报告须含改后 sha256，与 backup_sha256 同算法可互证。"""
+        report_path = os.path.join(self._td.name, "rep27.json")
+        argv = ["deck_surgery", "--deck", self.deck, "--fix", "superscript",
+                "--apply", "--report", report_path]
+        with unittest.mock.patch.object(sys, "argv", argv):
+            rc = ds.main()
+        self.assertEqual(rc, 0)
+        rep = json.load(open(report_path))
+        self.assertIsNotNone(rep.get("sha256_after"), "报告须记录改后 sha256")
+        self.assertEqual(rep["sha256_after"], ds._sha256(self.deck),
+                         "sha256_after 必须等于实际改后文件指纹（可机器复核）")
+        self.assertNotEqual(rep["sha256_after"], rep.get("backup_sha256"),
+                            "apply 确实改了文件 ⇒ 改后指纹 ≠ 改前备份指纹")
+
+
+@unittest.skipUnless(PPTX_AVAILABLE, "python-pptx 不可用")
+class TestNoteKeywordsConfigured(unittest.TestCase):
+    """r2 P0（A2）：关键词表外置 visual-rules.yaml#font.note_keywords，裁判与修复器同源。"""
+
+    def test_N1_keywords_loaded_from_yaml(self):
+        import yaml
+        cfg = yaml.safe_load(open(HERE.parent / "config" / "visual-rules.yaml", encoding="utf-8"))
+        expected = tuple(str(k) for k in cfg["font"]["note_keywords"])
+        self.assertEqual(tuple(vd.NOTE_KEYWORDS), expected,
+                         "裁判关键词表必须来自 yaml（外置单一数据源），不得硬编码")
+
+    def _cand(self, text):
+        return vd._is_note_candidate(text)
+
+    def test_N2_new_license_keys(self):
+        for t in ("CC BY 4.0", "DOI: 10.1038/x", "PMID: 1234567",
+                  "许可：CC BY 4.0", "出处：《禽病学》p.88", "source: WHO weekly"):
+            with self.subTest(text=t):
+                self.assertTrue(self._cand(t), f"合规许可/来源行被漏判为正文：{t}")
+
+    def test_N3_case_insensitive_and_old_keys(self):
+        for t in ("SOURCE: WHO", "来源：WHO 周报", "图注：H9N2", "PMId 12345"):
+            with self.subTest(text=t):
+                self.assertTrue(self._cand(t), f"大小写不敏感匹配失败：{t}")
+
+    def test_N4_body_without_keyword_stays_body(self):
+        self.assertFalse(self._cand(BODY_TEXT),
+                         "纯正文（无任何来源关键词）不得被降级为图注")
+
+    def test_N5_length_gate_unchanged(self):
+        long_doi = "DOI 说明：" + "正文长句。" * 20      # >80 且含 DOI
+        self.assertFalse(self._cand(long_doi), ">80 字含关键词仍按正文判定（长度门不变）")
+
+
+@unittest.skipUnless(PPTX_AVAILABLE, "python-pptx 不可用")
+class TestFixNoteJudgeParity(unittest.TestCase):
+    """r2（MICRO-03）：fix_note 弃旧正则，note/footer 两档均与裁判同源。"""
+
+    def _run_fix(self, items, footer_items=()):
+        prs = Presentation()
+        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        for i, (text, pt) in enumerate(items):
+            box = slide.shapes.add_textbox(Pt(50), Pt(60 + i * 40), Pt(600), Pt(30))
+            run = box.text_frame.paragraphs[0].add_run()
+            run.text = text
+            run.font.size = Pt(pt)
+        for text, pt in footer_items:
+            box = slide.shapes.add_textbox(Pt(50), int(prs.slide_height * 0.95), Pt(600), Pt(20))
+            run = box.text_frame.paragraphs[0].add_run()
+            run.text = text
+            run.font.size = Pt(pt)
+        stats, details = ds.fix_note(prs, RULES)
+        sizes = [round(r.font.size.pt, 1) for s in prs.slides for sh in s.shapes
+                 if getattr(sh, "has_text_frame", False)
+                 for p in sh.text_frame.paragraphs for r in p.runs]
+        return stats, details, sizes
+
+    def test_F1_new_license_key_raised_to_note_floor(self):
+        stats, details, sizes = self._run_fix([("CC BY 4.0", 8.0)])
+        self.assertEqual(sizes, [9.0], "裁判判为图注的 CC BY 行须由 fix_note 接手抬到 note_min_pt")
+        self.assertEqual(details[0]["action"], "note_raised")
+        self.assertEqual(details[0]["kind"], "note")
+
+    def test_F2_position_footer_raised_to_footer_floor(self):
+        stats, details, sizes = self._run_fix([], footer_items=[("第 3 页", 7.0)])
+        self.assertEqual(sizes, [8.0], "底部页码框须按位置+长度判定抬到 footer_min_pt")
+        self.assertEqual(details[0]["kind"], "footer")
+
+    def test_F3_body_untouched(self):
+        stats, details, sizes = self._run_fix([(BODY_TEXT, 10.0)])
+        self.assertEqual(sizes, [10.0], "正文 run 不归 fix_note 管")
+        self.assertEqual(stats["changed"], 0)
+
+    def test_F4_font_note_handoff_closed(self):
+        prs = Presentation()
+        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        box = slide.shapes.add_textbox(Pt(50), Pt(60), Pt(600), Pt(30))
+        run = box.text_frame.paragraphs[0].add_run()
+        run.text = "DOI: 10.1038/example"
+        run.font.size = Pt(8.0)
+        fstats, fdetails = ds.fix_font(prs, RULES)
+        self.assertEqual(fdetails[0]["action"], "font_skipped_note",
+                         "fix_font 跳过并声明归 note_min_pt 管")
+        nstats, ndetails = ds.fix_note(prs, RULES)
+        self.assertEqual(ndetails[0]["action"], "note_raised",
+                         "被跳过的图注 run 必须被 fix_note 接手（交接不得断裂）")
+
+    def test_F5_inherited_size_via_resolution_chain(self):
+        """r2 评审 MICRO-R2-01：sz=None 的图注 run 须走裁判继承解析链，不得静默跳过。"""
+        prs = Presentation()
+        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        box = slide.shapes.add_textbox(Pt(50), Pt(60), Pt(600), Pt(30))
+        para = box.text_frame.paragraphs[0]
+        para.font.size = Pt(8.0)                 # 段落 defRPr（裁判解析链第 2 级）
+        run = para.add_run()
+        run.text = "DOI: 10.1038/example"        # run 自身无 sz
+        self.assertIsNone(run.font.size)
+        stats, details = ds.fix_note(prs, RULES)
+        self.assertEqual(round(run.font.size.pt, 1), 9.0,
+                         "继承 8pt 的图注 run 须解析后抬到 note_min_pt（旧实现 sz=None 直接跳过）")
+        self.assertEqual(stats["changed"], 1)
+        self.assertEqual(details[0]["action"], "note_raised")
+
+
+@unittest.skipUnless(PPTX_AVAILABLE, "python-pptx 不可用")
+class TestBatchSurgeryDeck(unittest.TestCase):
+    """r4 评审 MESO-05 + MICRO-R2-03：批量版面外科（surgery_deck.py）此前零测试覆盖。"""
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.base = self._td.name
+        deck = os.path.join(self.base, "sample.pptx")
+        _deck_with_runs([(BODY_TEXT, 10.0)]).save(deck)
+        self.listfile = os.path.join(self.base, "decks.txt")
+        with open(self.listfile, "w", encoding="utf-8") as f:
+            f.write("sample.pptx\n")
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def _run_main(self, extra_argv=()):
+        import surgery_deck as sd
+        report_path = os.path.join(self.base, "rep.json")
+        argv = ["surgery_deck", "--base", self.base, "--decks", self.listfile,
+                "--report", report_path, *extra_argv]
+        with unittest.mock.patch.object(sys, "argv", argv):
+            rc = sd.main()
+        rep = json.load(open(report_path))
+        return rc, rep
+
+    def test_T24_batch_report_records_backup_sha256(self):
+        """T24：批量成功路径报告须含 backup_sha256（=改前备份实际指纹）。"""
+        rc, rep = self._run_main()
+        self.assertEqual(rc, 0)
+        d = rep["decks"]["sample.pptx"]
+        self.assertIsNotNone(d.get("backup"))
+        self.assertEqual(d.get("backup_sha256"),
+                         ds._sha256(os.path.join(self.base, d["backup"])),
+                         "backup_sha256 必须等于备份文件实际 sha256（假溯源防线贯穿批量路径）")
+        # r6 评审 S3-01：改后 sha256 须与 backup_sha256 同算法可互证
+        self.assertEqual(d.get("sha256"), ds._sha256(os.path.join(self.base, "sample.pptx")),
+                         "批量报告须记录改后 sha256（与 backup_sha256 互证「备份≠改后件」）")
+        self.assertNotEqual(d.get("sha256"), d.get("backup_sha256"),
+                            "批量修改生效 ⇒ 改后指纹 ≠ 改前备份指纹")
+
+    def test_T25_collision_report_has_evidence_and_hint(self):
+        """T25（MESO-05）：撞名跳过须留三件套——error + 当前态 md5（未被冲的机判证据）+ 处置 hint。"""
+        import surgery_deck as sd
+        with unittest.mock.patch.object(sd, "make_backup", return_value=None):
+            rc, rep = self._run_main()
+        self.assertEqual(rc, 1, "撞名失败须计失败 ⇒ rc=1")
+        d = rep["decks"]["sample.pptx"]
+        self.assertEqual(d.get("error"), "backup_name_collision_refused")
+        self.assertIn("md5", d, "撞名时必须留当前态 md5——重跑后可机判「文件未被冲掉」")
+        self.assertTrue(d.get("hint"), "撞名报告必须带处置 hint（如何解除撞名）")
+
+    def test_T26_missing_file_counted_as_failure(self):
+        """T26：清单含不存在文件 ⇒ 报 error 且 rc=1（失败不静默）。"""
+        with open(self.listfile, "w", encoding="utf-8") as f:
+            f.write("sample.pptx\nno_such.pptx\n")
+        rc, rep = self._run_main()
+        self.assertEqual(rc, 1)
+        self.assertEqual(rep["decks"]["no_such.pptx"].get("error"), "文件不存在")
+
+    def test_T30_backup_error_counted_as_failure(self):
+        """r9 评审（BKP-F1）：备份阶段异常（EACCES/ENOSPC/OneDrive 锁）不得击穿
+        整批——make_backup 只捕 FileExistsError，其余 OSError 会从批量循环的
+        try（只包 surgery_deck()）外漏出 ⇒ main 抛异常、已处理课件的报告不落盘。
+        与 S3-02 同口径：计入 failed、rc=1、report 照常落盘。"""
+        import surgery_deck as sd
+        with unittest.mock.patch.object(
+                sd, "make_backup",
+                side_effect=OSError(28, "simulated disk full")):
+            rc, rep = self._run_main()
+        self.assertEqual(rc, 1, "备份失败计 failed ⇒ rc=1")
+        d = rep["decks"]["sample.pptx"]
+        self.assertIn("备份失败", d.get("error", ""),
+                      "备份异常须留 error 记录（不静默、不击穿整批）")
+
+    def test_T29_overlapping_boxes_trigger_relocation(self):
+        """T29（S3-06）：两重叠文本框 ⇒ overlap_moved（P1 卡位迁移分支首覆盖，
+        此前批量夹具只有单文本框页，len(texts)>=2 守卫内的迁移逻辑零覆盖）。"""
+        deck = os.path.join(self.base, "sample.pptx")
+        _deck_with_two_overlapping_boxes().save(deck)
+        rc, rep = self._run_main()
+        self.assertEqual(rc, 0)
+        d = rep["decks"]["sample.pptx"]
+        self.assertGreaterEqual(d.get("moved", 0), 1,
+                                "完全重叠的两框必须触发卡位迁移")
+        moved_items = [x for x in d.get("details", [])
+                       if x.get("type") == "overlap_moved"]
+        self.assertTrue(moved_items,
+                        "details 须留 overlap_moved 记录（含 quality 与 mover 片段）")
+        self.assertGreaterEqual(moved_items[0].get("ratio", 0), 0.15,
+                                "记录的重叠比须超阈值（证明走的是 P1 迁移而非他途）")
 
 
 if __name__ == "__main__":

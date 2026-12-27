@@ -280,34 +280,52 @@ def fix_note(prs, rules, pages=None):
     """图注/页脚字号抬升：低于 note_min_pt / footer_min_pt 的备注类 run 抬到下限。
 
     ⚠ **只抬不降**（同 fix_font 纪律）：降字号是把问题藏起来。
-      备注类 run 的判定与 fix_font 一致（短文本 + 来源标记）——
-      两者互为补充：fix_font 管正文、fix_note 管备注。
+    r2（评审 MICRO-03 闭环）：判定**弃自有正则**，与唯一裁判同源——
+      note 档 = verify_deck._is_note_candidate（关键词表外置 yaml，含 CC BY/DOI/PMID），
+      footer 档 = verify_deck._is_footer_frame_for_font（位置 ≥0.92×页高 ∧ ≤footer_max_chars，
+      与裁判字号检查同一判据），档位顺序同裁判（footer 先于 note）。
+    r1 实证旧正则接不住 CC BY/DOI 行（fix_font 按裁判跳过、fix_note 旧正则不认
+      ⇒ 交接断裂，run 卡死在原字号）；本函数是 fix_font 跳过项的唯一接手者。
     """
     from pptx.util import Pt
+    from verify_deck import (_is_footer_frame_for_font, _is_note_candidate,
+                             _rect, _resolve_run_sz)   # 同目录；裁判判定
     stats = {"changed": 0, "unresolved": 0}
     details = []
     note_floor = rules["note_min_pt"]
     footer_floor = rules["footer_min_pt"]
-    for si, shape, para, run in _iter_runs(prs):
+    footer_max = int(rules.get("footer_max_chars", 40) or 40)
+    slide_h = prs.slide_height
+    for si, slide, shape, para, run in _iter_runs_ex(prs):
         if pages and si not in pages:
             continue
-        sz = run.font.size
-        if sz is None:
-            continue
-        pt = round(sz.pt, 1)
         txt = (run.text or "").strip()
         if not txt:
             continue
-        is_note = bool(re.search(r"(图\s*\d|图注|来源|Source|资料|注：|数据来源)", txt))
-        is_footer = bool(re.search(r"(^\s*\d+\s*$|版权|©|课件|兽医|章节)", txt)) and len(txt) <= 60
-        if not (is_note or is_footer):
+        # r2 评审 MICRO-R2-01：字号必须走裁判解析链——sz=None（继承）的图注/页脚 run
+        #   此前被静默跳过 ⇒ 裁判判红而修复器报「无事可做」（同 fix_font 的 r1 教训）。
+        try:
+            pt = _resolve_run_sz(para, run, shape, slide)
+        except Exception:
+            pt = None
+        if pt is None:
+            details.append({"slide": si, "action": "note_unresolved", "text": txt[:40]})
+            stats["unresolved"] += 1
             continue
-        floor = note_floor if is_note else footer_floor
+        pt = round(pt, 1)
+        # 档位顺序与裁判一致：页脚（位置+长度）→ 图注（关键词+长度）
+        if _is_footer_frame_for_font(shape.text_frame.text.strip(), _rect(shape),
+                                     slide_h, footer_max):
+            floor, kind = footer_floor, "footer"
+        elif _is_note_candidate(txt):
+            floor, kind = note_floor, "note"
+        else:
+            continue
         if pt >= floor:
             continue
         run.font.size = Pt(floor)
         details.append({"slide": si, "action": "note_raised",
-                        "kind": "note" if is_note else "footer",
+                        "kind": kind,
                         "from_pt": pt, "to_pt": floor, "text": txt[:40]})
         stats["changed"] += 1
     return stats, details
@@ -459,6 +477,49 @@ FIXERS = {
 }
 
 
+def make_backup(deck_path):
+    """改前备份：**秒级**时间戳命名 + 已存在即拒绝覆盖（返回 None）。
+
+    r2 P0（评审 A1/M-01/MICRO-07，r1 真实课件实证）：旧名 `%Y%m%d_%H%M` 只到分钟，
+      同一分钟两次 --apply 时第二次 copy2 静默覆盖第一次备份 ⇒ 「改前备份」
+      与改后文件逐字节相同、报告 backup 字段指向假溯源（22:58 字号与 geometry
+      两次 apply 共用 `…_备份_20261225_2258.pptx`，改前快照丢失，无法复算）。
+    拒绝优于覆盖：撞名 = 1 秒内已备过 ⇒ 直接失败让人处理，不赌运气。
+    surgery_deck.py 与本函数共用（此前两处各自持有分钟级副本）。
+    """
+    stem, ext = os.path.splitext(deck_path)
+    backup = f"{stem}_备份_{time.strftime('%Y%m%d_%H%M%S')}{ext}"
+    # r7 评审（S3-04）：O_EXCL 独占创建占位——消灭 check-then-act 竞态窗口
+    # （同秒并发两进程双双通过 exists 检查后后者覆盖前者）。撞名（并发或已存在）
+    # 一律 FileExistsError ⇒ 返回 None 拒绝。
+    try:
+        fd = os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    except FileExistsError:
+        return None
+    try:
+        shutil.copy2(deck_path, backup)
+    except OSError:
+        # r9 评审（BKP-F2）：copy2 失败必须清理 O_EXCL 占位——0 字节假备份残留
+        # 会让同秒重试被误判撞名（且撞名文案谎称「1 秒内已备份过」）。
+        os.close(fd)
+        try:
+            os.remove(backup)
+        except OSError:
+            pass
+        return None
+    os.close(fd)
+    return backup
+
+
+def _sha256(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 20):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def main():
     ap = argparse.ArgumentParser(
         description="通用课件手术工具 v3.28.6（修复项参数化；默认 dry-run）")
@@ -504,9 +565,28 @@ def main():
 
     backup = None
     if a.apply:
-        stem, ext = os.path.splitext(a.deck)
-        backup = f"{stem}_备份_{time.strftime('%Y%m%d_%H%M')}{ext}"
-        shutil.copy2(a.deck, backup)
+        backup = make_backup(a.deck)
+        if backup is None:
+            # r6 评审（S3-03）：不得在此重取时间戳拼文件名——make_backup 拒绝
+            # 时刻与文案生成时刻跨秒时，打印的是并不存在的名字。
+            stem, ext = os.path.splitext(a.deck)
+            print(f"⛔ 备份撞名，拒绝覆盖：{stem}_备份_<秒级时间戳>{ext} 的同名文件"
+                  f"已存在（1 秒内已备份过）。请先处理既有备份再 apply。", file=sys.stderr)
+            # r9 评审（BKP-F3）：撞名三件套贯穿单件路径——批量路径（surgery_deck）
+            # 有 error/md5/hint，单件此前只 print + return 2 且不写 report ⇒
+            # MESO-05「重跑后机判文件未被冲掉」防线在单件路径断档。
+            report["backup"] = None
+            report["error"] = "backup_name_collision_refused"
+            report["md5"] = _md5(a.deck)
+            report["hint"] = (f"同名秒级备份已存在于课件同目录（_备份_*.pptx）——"
+                              f"确认旧备份可弃后删除，或稍候 1 秒重跑")
+            if a.report:
+                op = os.path.abspath(a.report)
+                os.makedirs(os.path.dirname(op), exist_ok=True)
+                with open(op, "w", encoding="utf-8") as f:
+                    json.dump(report, f, ensure_ascii=False, indent=2)
+                print(f"报告已存：{op}")
+            return 2
         print(f"已备份：{backup}")
 
     for k in kinds:
@@ -526,7 +606,14 @@ def main():
         print("（dry-run：未改盘。确认后加 --apply）")
 
     report["backup"] = os.path.basename(backup) if backup else None
+    # r2 P0（A1）：记录改前备份指纹——报告的 backup 字段此前只报名字，
+    #   撞名覆盖后指向的其实是改后态（假溯源）。有了 sha256 便可机器复核
+    #   「备份 ≠ 改后件」。
+    report["backup_sha256"] = _sha256(backup) if backup else None
     report["md5_after"] = _md5(a.deck) if a.apply else None
+    # r4 评审（MICRO-R2-03）：改后 sha256 与 backup_sha256 **同算法**，两态可互证
+    # （此前只有改后 md5 vs 改前 sha256——异构不可互证，「备份 ≠ 改后件」无法机判）。
+    report["sha256_after"] = _sha256(a.deck) if a.apply else None
     if a.report:
         op = os.path.abspath(a.report)
         os.makedirs(os.path.dirname(op), exist_ok=True)

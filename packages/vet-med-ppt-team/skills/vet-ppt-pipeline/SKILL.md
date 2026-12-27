@@ -29,7 +29,7 @@ python3 scripts/cc_capability_probe.py --workspace "<工作区>" \
 
 | 需要 | Claude Code 原生用法 | 缺失时降级（须披露） |
 |---|---|---|
-| 专家成员 | `Agent(subagent_type="vet-med-ppt-team:<name>")`（插件 agent，人设自动注入） | `general-purpose` + 先用 `python3 scripts/assemble_domain_prompt.py --member <name> ...` 装配任务包全文作 prompt |
+| 专家成员 | `Agent(subagent_type="vet-med-ppt-team:<name>")`（插件 agent，人设自动注入）。**域上下文不随人设注入**（v3.31.5+ r9 补：域人格/专家面板/证据端点等只存于坍缩产物）——内容专家（dvm/verifier）派单时须把 `assemble_domain_prompt.py` 装配产物（或坍缩产物八段）附进 prompt，缺投递＝无域上下文的通用内容权威，禁止直接 spawn | `general-purpose` + 先用 `python3 scripts/assemble_domain_prompt.py --member <name> ...` 装配任务包全文作 prompt |
 | 成员回传 | subagent 最终文本即回传；要求「绝对路径 + ≤800 字摘要」 | — |
 | 教学设计判据 | `Skill("vet-med-ppt-team:pedagogical-design-requirements")` | 直接读 `references/pedagogical-rubric.md` |
 | 课件诊断/重构 | `Skill("teaching-pptx-architect")` 七步法 | 直接调其 scripts（inspect / audit / workspace_mgr） |
@@ -43,11 +43,11 @@ python3 scripts/cc_capability_probe.py --workspace "<工作区>" \
 
 | 闸 | 动作 | 验收 |
 |---|---|---|
-| 0 冻结 | 接单九项 + `harness.py gate1-check --workspace <ws>` + 用户确认 | exit 0 |
+| 0 冻结 | 接单九项 + **域确认**（`harness.py route --domain` → 用户裁定 → `harness.py collapse confirm`，域档案未确认 dvm 无生效域）+ `harness.py gate1-check --workspace <ws> --task-id <id>` + 用户确认 | exit 0 |
 | 1 设计 | Agent dvm → Agent pedagogy（串行） | 产出落盘 + 用户确认 |
 | 2 成稿 | Agent pedagogy ∥ Agent visual（并行） | 页表/版式落盘 |
 | 3 交付 | `harness.py gate --deck <wip副本> --hours <N> --level all` + Agent verifier 独立复算 | 门禁 exit 0（P0=0） |
-| 4 三源 | `verify_deck.py --three-source-check`（如启用） | 达标 |
+| 4 案例三源核验 | `verify_deck.py --three-source-check`（如启用） | 达标 |
 
 每闸产物写 `<run_dir>/<task_id>__<member>.md`；跨成员信息只经主理人中转。
 参数、确认门与预算：`references/dual-loop-governance.md`、`config/harness.yaml#stages`。
@@ -60,11 +60,13 @@ python3 scripts/harness.py loop start --deck "<原稿.pptx>" --workspace "<ws>" 
 python3 <tpa>/scripts/inspect_pptx.py <wip副本> --out <wip>/outputs/verify/inspect.json
 python3 scripts/verify_deck.py <wip副本> --json <wip>/outputs/verify/verify.json
 python3 <tpa>/scripts/audit_pptx.py <wip副本> --strict --json <wip>/outputs/verify/audit.json
+python3 scripts/audit_evidence_gate.py <wip>/outputs/verify/audit.json --json <wip>/outputs/verify/audit_gate.json   # audit 证据消费门（必跑；rc=1=作废；判定产物落盘备查）
 python3 scripts/deck_surgery.py --deck <wip副本> --fix <项> --pages <页> --report <wip>/outputs/verify/surgery.json  # 先 dry-run，再 --apply
 python3 scripts/harness.py gate --deck <wip副本> --hours <N> --level all
 ```
 
-- 细颗粒诊断：`verify_deck` 分级（P0–P3）+ `audit_pptx` 语义/几何 + MCP `ppt_check_layout` 第二意见，三源并列报告。
+- 细颗粒诊断：`verify_deck` 分级（P0–P3）+ `audit_pptx` 语义/几何 + MCP `ppt_check_layout` 第二意见，三源**诊断**并列报告（区别于闸 4 的案例内容源核验）。
+  **audit 源的作废判据**（契约见 `references/tpa-integration.md`）：integrity 检查 ok≠true ∨ sha256 缺失 ∨ slide_count=0 ⇒ 该报告**全部其余预注册项**（项数见契约 §3）的 ok=true 均**未执行**，不得读作通过——消费门 `audit_evidence_gate.py` rc=1 ⇒ 披露「tpa audit 证据作废」并降为两源诊断，禁止直接引用 audit JSON 的检查计数。
 - 精细修改：一次一项、改前备份、改后复跑 gate；每轮 `loop add-item / verify / delta / continue`，用户确认后才进位。
 - 交付：`outputs/verify/` 报告 + `<wip>/deliverables/` 版本化 PPTX + `loop freeze` / `make-gate`。
 

@@ -62,6 +62,11 @@ SUITES = [
     # 2026-12-25（r1）：修复器与裁判同源 / 能力探针策略层——与 harness.yaml#loop_a.regression_required 同步
     "test_deck_surgery",
     "test_cc_capability_probe",
+    # 2026-12-26（r2）：tpa audit 消费门（评审 MACRO-R2-01：新安全门须受收批门禁保护）
+    "test_audit_evidence_gate",
+    # 2026-12-26（r3）：批次开工快照 + tpa 契约机器校验
+    "test_batch_pre_edit",
+    "test_tpa_contract",
 ]
 
 #: 体检脚本（慢，放最后；rc 单独看，不混入 7 套件结论）

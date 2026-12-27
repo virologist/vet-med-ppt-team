@@ -8,7 +8,8 @@ surgery_deck.py — 批量版面外科工具（v2.1.0 · 屠明熙出判据 / �
 
 范围与克制（不可违反）：
   ① 阈值只读 config/visual-rules.yaml（geometry.overlap_ratio / offcanvas_tolerance_in）
-  ② 修改前强制备份（偏好 C：<原名>_备份_YYYYMMDD_HHMM.pptx 同目录）
+  ② 修改前强制备份（偏好 C：<原名>_备份_YYYYMMDD_HHMMSS.pptx 同目录，秒级时间戳；
+     r2 起共用 deck_surgery.make_backup，同名已存在即拒绝覆盖）
   ③ 迁移优先级：注入型卡片（❓/✅/【任务/【A轨/【B轨/【口径统一 等标记开头）> 面积较小一方
   ④ 空位检测：候选位置与页内全部其他文本框交面积/较小面积 ≤ overlap_ratio；
      尽量避开图片（与图交面积/卡片面积 > 30% 的候选位弃用，除非整页无图位可选）
@@ -29,6 +30,9 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RULES_YAML = os.path.join(HERE, "..", "config", "visual-rules.yaml")
+
+sys.path.insert(0, HERE)
+from deck_surgery import make_backup, _sha256  # noqa: E402  # r2：备份统一秒级+拒绝覆盖；r4：指纹同源
 
 from pptx import Presentation  # noqa: E402
 
@@ -259,14 +263,48 @@ def main():
             print(f"  {rel}: 文件不存在，跳过", file=sys.stderr)
             continue
         if not a.dry_run:
-            stem, ext = os.path.splitext(path)
-            backup = f"{stem}_备份_{time.strftime('%Y%m%d_%H%M')}{ext}"
-            shutil.copy2(path, backup)
+            try:
+                backup = make_backup(path)
+            except Exception as e:
+                # r9 评审（BKP-F1）：make_backup 只捕 FileExistsError，其余
+                # OSError（EACCES/ENOSPC/OneDrive 锁）会从下方 try（只包
+                # surgery_deck()）外漏出击穿整批——与 S3-02 同口径：计入
+                # failed 并留报告，其余课件继续。
+                report["decks"][rel] = {"error": f"备份失败：{type(e).__name__}: {e}"}
+                failed += 1
+                print(f"  {rel}: ⛔ 备份失败 {type(e).__name__}: {e}，跳过", file=sys.stderr)
+                continue
+            if backup is None:
+                # r2 P0（A1）：秒级撞名 ⇒ 拒绝覆盖，跳过该 deck 并计失败（不静默冲掉改前态）
+                # r4 评审（MESO-05）：跳过不得是裸 error——留当前态 md5（重跑后机判
+                #   「文件未被冲掉」）+ 处置 hint（如何解除撞名）。
+                print(f"  {rel}: ⛔ 备份撞名，拒绝覆盖，跳过", file=sys.stderr)
+                report["decks"][rel] = {
+                    "error": "backup_name_collision_refused",
+                    "md5": md5_of(path),
+                    "hint": f"同名秒级备份已存在（{os.path.basename(path)} 同目录 "
+                            f"_备份_*.pptx）——确认旧备份可弃后删除，或稍候 1 秒重跑",
+                }
+                failed += 1
+                continue
         else:
             backup = None
-        r = surgery_deck(path, orate, tol, a.dry_run)
+        try:
+            r = surgery_deck(path, orate, tol, a.dry_run)
+        except Exception as e:
+            # r6 评审（S3-02）：单件异常不得中断整批——计入 failed 并留报告，
+            # 让其余课件继续走完（部分失败 ≠ 全批静默失败）。
+            report["decks"][rel] = {"error": f"处理异常：{type(e).__name__}: {e}"}
+            failed += 1
+            print(f"  {rel}: ⛔ 处理异常 {type(e).__name__}: {e}，跳过", file=sys.stderr)
+            continue
         r["backup"] = os.path.basename(backup) if backup else None
+        # r4 评审（MICRO-R2-03）：批量路径同样留改前备份指纹（假溯源防线贯穿）
+        r["backup_sha256"] = _sha256(backup) if backup else None
         r["md5"] = md5_of(path)
+        # r6 评审（S3-01）：改后 sha256 与 backup_sha256 同算法互证
+        # （r4 只给单课件工具加了 sha256_after，批量漏配——补齐）
+        r["sha256"] = _sha256(path)
         report["decks"][rel] = r
         print(f"  {rel}: 迁移 {r['moved']} / 越界修复 {r['offcanvas_fixed']} / 未解 {r['unresolved']}")
 

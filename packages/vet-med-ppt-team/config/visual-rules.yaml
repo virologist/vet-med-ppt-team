@@ -24,6 +24,12 @@ font:
   #     密度检查的 20 字上限**一字不改**。
   footer_min_pt: 8.0       # 页脚/页码最小字号（装饰性信息，不承载教学内容）
   footer_max_chars: 40     # 判定"这是页脚"的最大文本长度（课程名·专业名这类；超过则按正文判）
+  # r2（2026-12-26，评审原子层 A2）：图注/来源判定关键词表——**外置单一数据源**。
+  #   消费者：verify_deck._is_note_candidate（唯一裁判）与 deck_surgery.fix_font/fix_note
+  #   （import 裁判函数 ⇒ 自动同源）。判据 = 命中任一关键词 ∧ len≤80，大小写不敏感。
+  #   扩键实证（r1 评审 A2 confirmed）：'CC BY 4.0'（空格形）/DOI/PMID/许可/出处/小写
+  #   source 此前不命中 ⇒ 合规许可行被当正文判 P0 并被 fix_font 抬到 12pt。
+  note_keywords: [来源, Source, 图注, PMC, CC-BY, CC BY, 参考文献, 数据来, 引自, http, DOI, PMID, 许可, 出处]
 
 # ── 单页容量红线 ──
 density:

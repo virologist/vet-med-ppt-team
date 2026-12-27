@@ -1753,7 +1753,14 @@ def check_dangling_script_ref(expert_dir):
                       #   `assemble_spawn_prompt.py` 由 shared-core/ 提供，本包 scripts/ 下只有
                       #   同名 shim（转发到 shared-core）⇒ 文档里引用 shared-core/ 下的真实文件
                       #   是正确的，不是悬空引用。
-                      "assemble_spawn_prompt.py"}
+                      "assemble_spawn_prompt.py",
+                      # r2（2026-12-26）补：teaching-pptx-architect（tpa）外部 skill 的脚本——
+                      #   引用出自 references/tpa-integration.md 的调用契约（§1 脚本清单），
+                      #   源码在 tpa skill 目录（<tpa>/scripts/），按任务书 §1 解耦原则
+                      #   **不进本包分发** ⇒ 属外部依赖，与 shared-core 同口径登记。
+                      "inspect_pptx.py", "pptx_common.py", "find_sources.py",
+                      "fetch_images.py", "render_diagram.py", "workspace_mgr.py",
+                      "build_pptx.py", "audit_pptx.py", "mcp_probe.py"}
 
     import re as _re
     # v3.17.0 补强（两轮，共三个盲区——**这个检查连自己的同类缺陷都抓不住，

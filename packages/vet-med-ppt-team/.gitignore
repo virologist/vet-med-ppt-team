@@ -132,4 +132,5 @@ packages/.mirror_backups/
 .harness-kb/
 .omc/
 .remember/
+.claude/
 receipts/

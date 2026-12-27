@@ -121,9 +121,14 @@ def _find_shared_core() -> Path:
     cand = PKG.parent / "shared-core"
     if cand.is_dir():
         return cand
+    # M-04（r3）：包内 vendor 布局（本仓库实际形态）——回归裸跑不再依赖手工 export
+    cand = PKG / "vendor" / "shared-core"
+    if cand.is_dir():
+        return cand
     raise RuntimeError(
         "找不到联邦共享件 shared-core/（预期位置："
-        f"{cand}；或用 VETMED_SHARED_CORE 指定）。\n"
+        f"{PKG.parent / 'shared-core'} 或 {PKG / 'vendor' / 'shared-core'}；"
+        "或用 VETMED_SHARED_CORE 指定）。\n"
         "  共享件不随包分发（仅安装态/仓库结构下存在）⇒ 端到端用例无法在隔离副本里跑。"
     )
 
@@ -540,6 +545,42 @@ class TestIsolatedPkgBuildError(unittest.TestCase):
         """
         with self.assertRaises(AssertionError):
             self._assert_diagnosable(ValueError("普通异常，无任何诊断信息"))
+
+
+class TestFindSharedCore(unittest.TestCase):
+    """【M-04 · r3】`_find_shared_core` 探测顺序须含**包内 vendor 布局**。
+
+    病灶：回落候选只有 `PKG.parent / "shared-core"`（marketplace 同级布局），
+    本仓库实际布局是 `PKG/vendor/shared-core` ⇒ 裸跑（不 export
+    VETMED_SHARED_CORE）必抛 RuntimeError ⇒ test_dead_config_disposition
+    连带 errors=5（r2 实测）。修复：回落链加包内 vendor 候选。
+    """
+
+    def setUp(self):
+        from unittest import mock
+        self._mock = mock
+        self._orig_env = os.environ.pop("VETMED_SHARED_CORE", None)
+
+    def tearDown(self):
+        if self._orig_env is not None:
+            os.environ["VETMED_SHARED_CORE"] = self._orig_env
+        else:
+            os.environ.pop("VETMED_SHARED_CORE", None)
+
+    def test_M1_vendor_layout_found_without_env(self):
+        """M1（当前仓库布局）：无 env ⇒ 应定位到 PKG/vendor/shared-core。"""
+        self.assertTrue((PKG / "vendor" / "shared-core").is_dir(),
+                        "前置失效：本仓库缺 vendor/shared-core（布局变更须同步本测试）")
+        self.assertEqual(_find_shared_core(), PKG / "vendor" / "shared-core")
+
+    def test_M2_env_takes_priority_and_bad_env_fails_closed(self):
+        """M2：env 优先且必须真实存在（指向不存在目录 ⇒ RuntimeError）。"""
+        with self._mock.patch.dict(os.environ, {"VETMED_SHARED_CORE": str(PKG)}):
+            self.assertEqual(_find_shared_core(), PKG)
+        with self._mock.patch.dict(
+                os.environ, {"VETMED_SHARED_CORE": str(PKG / "no_such_dir")}):
+            with self.assertRaises(RuntimeError):
+                _find_shared_core()
 
 
 if __name__ == "__main__":

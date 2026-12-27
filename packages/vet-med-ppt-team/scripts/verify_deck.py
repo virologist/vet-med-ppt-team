@@ -146,18 +146,38 @@ def _resolve_caliber(caliber=None):
     return d if d in CALIBERS else CALIBER_COURSE
 
 
+# r2（A2）：图注/来源关键词表模块级默认（v3.5.1 的 9 键）；_load_threshold 成功后
+#   被 config/visual-rules.yaml#font.note_keywords 覆盖（单一数据源）。
+NOTE_KEYWORDS = ("来源", "Source", "图注", "PMC", "CC-BY", "参考文献", "数据来", "引自", "http")
+
+
 def _load_threshold():
     """优先读 config/visual-rules.yaml；失败回退内置值并告警（不中断裁判）。
 
+    r2（A2）：成功路径会把模块级 NOTE_KEYWORDS（默认 v3.5.1 的 9 键）覆盖为
+      yaml#font.note_keywords —— 图注判定的外置单一数据源。
     v3.16.0：页数标准一次性加载**两张表**（口径 A/B），并存互不覆盖；
     运行时由 caliber 决定用哪张（见 `_resolve_caliber` 的注释）。
     """
+    global NOTE_KEYWORDS
     try:
         import yaml
         with open(_RULES_PATH, encoding="utf-8") as f:
             rules = yaml.safe_load(f)
         hpr = _hpr_table(rules["hours_page_range"])
         hpr_single = _hpr_table(rules.get("hours_page_range_single_ppt"))
+        # r2（A2，评审原子层）：图注/来源关键词表**外置**到 yaml——裁判与 deck_surgery
+        #   经同一个 NOTE_KEYWORDS 消费（修复器 import 裁判函数即自动同源）。
+        #   2026-12-26 扩键实证：'CC BY 4.0'（空格）/DOI/PMID/许可/出处/小写 source
+        #   此前被当正文判 P0 并被 fix_font 抬到 12pt（r1 评审 A2 confirmed）。
+        #   匹配大小写不敏感；缺键 = 旧版配置 ⇒ 保持 9 键默认（不硬失败）。
+        #   r2 评审 MICRO-R2-04：类型守卫——误配为字符串会逐字符爆键 ⇒ 非 list 回退默认并告警。
+        _nk = rules["font"].get("note_keywords", NOTE_KEYWORDS)
+        if isinstance(_nk, (list, tuple)):
+            NOTE_KEYWORDS = tuple(str(k) for k in _nk)
+        else:
+            print(f"⚠ visual-rules.yaml#font.note_keywords 类型异常（{type(_nk).__name__}，"
+                  f"须为列表）——回退默认 {len(NOTE_KEYWORDS)} 键", file=sys.stderr)
         th = {
             "body_min_pt": float(rules["font"]["body_min_pt"]),
             "note_min_pt": float(rules["font"]["note_min_pt"]),
@@ -475,9 +495,11 @@ def _is_note_candidate(text):
     误判为"正文字号过小"，单份课件凭空造出 32 条 P0。
     新判据改为语义优先：必须命中来源/图注关键词，且长度 ≤80（图注上限）。
     纯正文不含关键词 → 永不降级；含"来源"的超长正文（>80）→ 仍按正文判定。
+    r2（A2）：关键词表外置 visual-rules.yaml#font.note_keywords（NOTE_KEYWORDS），
+    匹配**大小写不敏感**（Source/source、DOI/doi、PMID/pmid 同判）。
     """
-    keys = ("来源", "Source", "图注", "PMC", "CC-BY", "参考文献", "数据来", "引自", "http")
-    if not any(k in text for k in keys):
+    low = text.lower()
+    if not any(str(k).lower() in low for k in NOTE_KEYWORDS):
         return False
     return len(text) <= 80
 
