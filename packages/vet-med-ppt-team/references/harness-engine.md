@@ -102,7 +102,7 @@ $H gate --deck <课件.pptx> --hours <N> --level P0|all
 <!-- GATE_EXIT_MIRROR_BEGIN -->
 exit 0 | 通过
 exit 1 | P0 硬阻断——禁止写回，先组织修复
-exit 2 | P1 阻断——可带修复计划写回，交付前清零
+exit 2 | P1 阻断——可带修复计划写回，交付前清零（⚠ r11 评审 JD-F3：2 兼作 argparse 用法错误退出码——上游收 rc=2 先查 stderr 是否 usage error，再按 P1 解读）
 exit 3 | P2 阻断——备注覆盖率未达标
 exit 4 | 运行错误——脚本/文件问题，非课件质量；必须报 traceback 并走缺陷回流，不得当作红灯打回成员
 <!-- GATE_EXIT_MIRROR_END -->

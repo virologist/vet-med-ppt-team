@@ -40,6 +40,10 @@ verify_deck.py — 教学课件机械验证器（70% 机械验证的裁判）
   --level all  交付门禁（默认）：P0+P1+P2(覆盖率) 阻断
 
 退出码：0=通过(所请求 level) / 1=P0阻断 / 2=P1阻断 / 3=P2阻断 / 4=运行错误
+  ⚠ r11 评审（JD-F3）：2 兼作 argparse 用法错误退出码（缺 deck / 缺 --hours
+  即 exit 2）——上游收到 rc=2 时先查 stderr 是否 usage error，再按 P1 阻断解读。
+  另：标题字号违规只记 stats.small_title 与 issues，不进 red ⇒ 不参与 gate
+  P0/P1 计数（r3 决策，见 _title 字号段注释；升级为阻断需用户裁定）。
 v2.0.0 起：单页/单形状解析异常不再崩溃退出（XML 兜底继续判，异常计入 P3 明示）。
 
 依赖：pip install python-pptx pyyaml
@@ -1272,6 +1276,11 @@ def verify(path, hours=3, strict=False, caliber=None):
                         kind = "正文"
                     if pt < limit:
                         if is_title:
+                            # r11 评审（JD-F1）：标题字号违规只记 stats/issues、
+                            # 不进 red ⇒ 不参与 gate P0/P1 计数（r3 决策：标题
+                            # 违规经 fix_font title_min_pt 抬升即可，且 red 字典
+                            # 无标题键是既有口径）。是否升级为阻断＝门禁口径变更，
+                            # 需用户裁定（台账 r11 挂账）。
                             stats["small_title"] = stats.get("small_title", 0) + 1
                         elif is_note:
                             stats["small_note"] += 1
@@ -1286,6 +1295,9 @@ def verify(path, hours=3, strict=False, caliber=None):
                     # 按形状记一次 P3「未知」，与旧口径可比（旧口径整框只记一次）
                     stats["unknown_font"] += 1
                     if strict:
+                        # r11 评审（JD-F2）如实化：strict 只追加 issues 供人工
+                        # 复核，**不判 P0 不阻断**（实际落 stats.unknown_font →
+                        # gate.p3）。旧 help/注释「也判 P0」是虚假宣称。
                         issues.append({
                             "slide": idx, "type": "字号过小",
                             "detail": f"{unresolved} 个 run 字号未解析（strict）",
@@ -1841,7 +1853,9 @@ def main():
                          "数值同源 references/course-profile-defaults.md#2）。"
                          "不加此参数时不改变任何历史复验结论。")
     ap.add_argument("--json", help="输出 JSON 报告路径")
-    ap.add_argument("--strict", action="store_true", help="严格模式：未解析字号也判 P0")
+    ap.add_argument("--strict", action="store_true",
+                    help="严格模式：未解析字号额外计入 issues 供人工复核"
+                         "（不判 P0 不阻断——落 gate.p3；r11 评审 JD-F2 如实化）")
     ap.add_argument("--limit", type=int, default=25, help="终端最多打印多少条问题")
     # v3.3.0：闸4.5 案例三源核验模式
     ap.add_argument("--three-source-check", action="store_true",
