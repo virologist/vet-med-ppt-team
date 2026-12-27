@@ -24,7 +24,7 @@
   来源 = `~/.claude.json#mcpServers` + `~/.claude.json#projects[<workspace>].mcpServers` + `<workspace>/.mcp.json`。
 - **Skills**（必需：`teaching-pptx-architect`，并校验核心 scripts：inspect_pptx / audit_pptx / workspace_mgr / build_pptx）
   来源 = `~/.claude/skills/*/SKILL.md` + `<workspace>/.claude/skills/*/SKILL.md` + `~/.claude/plugins/cache/**/skills/*/SKILL.md`。
-- **Subagents**（期望名单来自包内 `.claude-plugin/plugin.json#agents`，共 6 名）
+- **Subagents**（期望名单来自包内 `.claude-plugin/plugin.json#agents`，条数以该文件为准——探针动态读取比对，勿在文档写死数字；r9 评审 DOC-F2：「共 6 名」注释自 v3.31.3 增补起即过期）
   来源优先级：插件缓存 `plugins/cache/*/*/*/agents/<名>.md`（`subagent_type=vet-med-ppt-team:<名>`）
   → `~/.claude/agents/<名>.md` → `<workspace>/.claude/agents/<名>.md`（后两者 `subagent_type=<名>`）
   → 仅包内 `agents/<名>.md`（`package-only`，须降级）。
@@ -61,6 +61,7 @@
 | 相关 skill 被策略关闭（skillOverrides=off） | 改读包内 `references/` 对应文档 | `本次为降级执行：N 个相关 skill 被策略关闭（…）` |
 | 必需 MCP/skill 被策略拒绝或关闭 | **不降级 → 阻塞** | `⛔ 阻塞：必需能力缺失（mcp:… / skill:…）…` |
 | 版面 MCP 不可用（实探失败） | 仅跑本地 `verify_deck.py` + teaching-pptx-architect 审计 | `未做 MCP 第二意见（powerpoint 不可用）` |
+| tpa audit 证据作废（integrity 失败 / sha256 空 / slide_count=0） | `audit_evidence_gate.py` 判 rc=1 ⇒ 该源弃用，降为两源诊断（verify_deck + MCP）；不得引用其未执行预注册项的 ok=true（项数以契约 §3 为准，随 tpa 版本变化，**不硬编码**） | `tpa audit 证据作废：integrity 失败，其余预注册项未执行 ⇒ 降为两源诊断` |
 
 **红线**：不得编造工具返回；不得把「降级执行」写成「正常完成」；不得宣称「归零 / 100%」，只引用原始计数。
 

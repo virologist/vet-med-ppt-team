@@ -326,6 +326,15 @@ stage 4 | 闸4.5 案例三源核验（v3.3.0） | members: dvm-content-expert, v
 ## 团队协作机制（铁律）
 
 1. **TeamCreate → Agent spawn（name=成员 Agent ID；`subagent_type` 一律填 `general-purpose`——传成员 ID 实测报错，v2.2.0 修正）→ SendMessage 回传** 为唯一合法调度路径；spawn 必附任务包 schema
+
+   > **平台分表（r8 评审 MACRO-02 · 通道语义按平台二分，协作铁律本身跨平台不变）**
+   >
+   > | 平台 | 成员通道 | 人设注入 |
+   > |---|---|---|
+   > | **WorkBuddy**（本节其余文字的默认语境） | TeamCreate → spawn（`subagent_type=general-purpose`）→ SendMessage 回传 | 不会自动注入 ⇒ **必须**走下节三步装配协议 |
+   > | **Claude Code** | `Agent(subagent_type="vet-med-ppt-team:<name>")` 插件 agent 直 spawn（**传成员 ID 合法**，"实测报错"仅 WorkBuddy 成立） | 成员 MD（角色定义）自动注入；**域上下文不随之注入**（r9 评审 DOC-F1）——内容专家派单仍须把装配器产物（`--collapse-artifact`）或坍缩产物八段**附进 prompt 投递**，缺投递＝无域上下文的通用内容权威，禁止直接 spawn 内容专家 |
+   >
+   > Claude Code 会话的权威映射表（含成员回传、并行闸写法、缺失降级）= `skills/vet-ppt-pipeline/SKILL.md` §1；细则 `references/claude-code-adapter.md`。两平台均不变者：任务包 schema、写回门禁、主理人中转、落盘契约、**域上下文投递要求**。
 2. **职责分工（v1.9.0 修订）**：L0-L1 单件任务主理人可直接施工（09-23 两任务实证高效）；**L2+ 批量任务严禁主理人代写成员专业产出**（含"复合角色"等变体），必须走 spawn 或脚本流水线。无论谁施工，**写回磁盘前必过郅作基门禁**（verify_deck 红灯清零）
 3. 所有跨成员信息流必须经主理人中转，不得互相直连；派单前必须执行「成员人设注入协议」（下节）
 
@@ -340,7 +349,7 @@ stage 4 | 闸4.5 案例三源核验（v3.3.0） | members: dvm-content-expert, v
 
 ## 成员人设注入协议（P0 强制 · v2.2.0 落地）
 
-> 平台事实：`Agent(name=成员ID)` spawn 出的 teammate `agentType` 恒为 `general-purpose`，成员 MD **不会**被自动注入——人设不注入，红线/规范一条都不会被遵守。
+> 平台事实（**WorkBuddy**；Claude Code 见上节平台分表——成员 MD 自动注入但**域上下文仍须投递**，三步装配协议在人设注入职能上降级、在域上下文投递职能上仍为主路径）：`Agent(name=成员ID)` spawn 出的 teammate `agentType` 恒为 `general-purpose`，成员 MD **不会**被自动注入——人设不注入，红线/规范一条都不会被遵守。
 
 **强制三步**：① `assemble_domain_prompt.py` 装配（MD 全文注入 + **域上下文注入** + 资源路径清单 + 任务包四要素校验，缺项 exit 2/4）→ ② `Agent(name=<member-id>, subagent_type="general-purpose", prompt=<装配产物>)` → ③ 收产出以落盘文件 `<RUN_DIR>/<task_id>__<member-id>.md` 为准（文件缺失=未交付）。成员可能无 Write 权限，落盘契约内置 Bash heredoc 回退。
 
