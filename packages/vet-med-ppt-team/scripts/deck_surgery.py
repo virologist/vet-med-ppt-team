@@ -520,6 +520,24 @@ def _sha256(path):
     return h.hexdigest()
 
 
+def _atomic_save(prs, deck_path):
+    """r10 评审闭环（BKP-F4）：写盘走「临时文件 + os.replace 原子替换」——
+    O_EXCL（make_backup）只串行化了备份命名，原地 prs.save 直写仍有 deck 级
+    并发窗口（跨秒并发 --apply 后写者覆盖前写者）与中断损坏窗口（写到一半
+    挂掉原件即损）。临时名带 pid 防撞，失败清理临时件后原样上抛。"""
+    tmp = f"{deck_path}.tmp{os.getpid()}"
+    try:
+        prs.save(tmp)
+        os.replace(tmp, deck_path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+    return deck_path
+
+
 def main():
     ap = argparse.ArgumentParser(
         description="通用课件手术工具 v3.28.6（修复项参数化；默认 dry-run）")
@@ -600,7 +618,7 @@ def main():
         print(f"  {k}: 改 {stats.get('changed', 0)} / 未解 {stats.get('unresolved', 0)}")
 
     if a.apply:
-        prs.save(a.deck)
+        _atomic_save(prs, a.deck)
         print(f"已写盘：{a.deck}")
     else:
         print("（dry-run：未改盘。确认后加 --apply）")

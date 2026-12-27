@@ -432,6 +432,31 @@ class TestBackupSafety(unittest.TestCase):
         self.assertIn("md5", rep, "撞名时必须留当前态 md5（机判文件未被冲掉）")
         self.assertTrue(rep.get("hint"), "撞名报告必须带处置 hint")
 
+    def test_T33_apply_saves_atomically_via_replace(self):
+        """r10 评审闭环（BKP-F4）：单件 apply 写盘走「临时文件 + os.replace 原子
+        替换」——原地 prs.save 直写有中断损坏窗口（写一半挂掉原件即损）与 deck
+        级并发窗口（跨秒并发 --apply 后写者覆盖前写者）。锁定 os.replace 调用。"""
+        seen = []
+        real_replace = ds.os.replace
+
+        def _spy(src, dst):
+            seen.append((src, dst))
+            return real_replace(src, dst)
+
+        report_path = os.path.join(self._td.name, "rep33.json")
+        argv = ["deck_surgery", "--deck", self.deck, "--fix", "superscript",
+                "--apply", "--report", report_path]
+        with unittest.mock.patch.object(sys, "argv", argv):
+            with unittest.mock.patch.object(ds.os, "replace", side_effect=_spy):
+                rc = ds.main()
+        self.assertEqual(rc, 0)
+        self.assertTrue(
+            any(dst == self.deck for _, dst in seen),
+            "apply 写盘必须经 os.replace 原子替换到 deck（BKP-F4；原地直写=RED）")
+        self.assertEqual(
+            [f for f in os.listdir(self._td.name) if ".tmp" in f], [],
+            "原子写盘的临时文件不得残留")
+
     def test_T23_apply_report_records_backup_sha256(self):
         report_path = os.path.join(self._td.name, "rep.json")
         argv = ["deck_surgery", "--deck", self.deck, "--fix", "superscript",
@@ -638,6 +663,25 @@ class TestBatchSurgeryDeck(unittest.TestCase):
         d = rep["decks"]["sample.pptx"]
         self.assertIn("备份失败", d.get("error", ""),
                       "备份异常须留 error 记录（不静默、不击穿整批）")
+
+    def test_T34_batch_apply_saves_atomically(self):
+        """r10 评审闭环（BKP-F4）：批量路径写盘同样走原子替换（与单件 T33 同源
+        帮助函数），临时文件不得残留。"""
+        seen = []
+        real_replace = ds.os.replace
+
+        def _spy(src, dst):
+            seen.append(dst)
+            return real_replace(src, dst)
+
+        with unittest.mock.patch.object(ds.os, "replace", side_effect=_spy):
+            rc, rep = self._run_main()
+        self.assertEqual(rc, 0)
+        self.assertIn(os.path.join(self.base, "sample.pptx"), seen,
+                      "批量写盘必须经 os.replace 原子替换（BKP-F4）")
+        self.assertEqual(
+            [f for f in os.listdir(self.base) if ".tmp" in f], [],
+            "批量原子写盘的临时文件不得残留")
 
     def test_T29_overlapping_boxes_trigger_relocation(self):
         """T29（S3-06）：两重叠文本框 ⇒ overlap_moved（P1 卡位迁移分支首覆盖，

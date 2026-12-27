@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RULES_YAML = os.path.join(HERE, "..", "config", "visual-rules.yaml")
 
 sys.path.insert(0, HERE)
-from deck_surgery import make_backup, _sha256  # noqa: E402  # r2：备份统一秒级+拒绝覆盖；r4：指纹同源
+from deck_surgery import make_backup, _sha256, _atomic_save  # noqa: E402  # r2：备份统一秒级+拒绝覆盖；r4：指纹同源；r10：BKP-F4 原子写盘
 
 from pptx import Presentation  # noqa: E402
 
@@ -213,9 +213,11 @@ def surgery_deck(path, orate, tol_in, dry_run):
                 offcanvas_fixed += 1
                 details.append({"slide": idx, "type": "offcanvas_fixed", "snippet": t["text"][:20]})
 
-    # ── 写回磁盘（v2.1.0 修复：首版漏 save 导致空转，verify_deck 复验当场逮住）──
+    # ── 写回磁盘（v2.1.0 修复：首版漏 save 导致空转，verify_deck 复验当场逮住；
+    #    r10 BKP-F4：原地直写改「临时文件 + os.replace」原子替换，消中断损坏与
+    #    deck 级并发窗口）──
     if not dry_run:
-        prs.save(path)
+        _atomic_save(prs, path)
 
     return {"moved": moved, "offcanvas_fixed": offcanvas_fixed, "unresolved": skipped,
             "details": details}
