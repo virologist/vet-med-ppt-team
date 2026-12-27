@@ -256,6 +256,34 @@
 - 循环侧自修队列**归零**。剩余全部为用户裁定项：r10 改动 commit 授权、
   MACRO-03/04 受众分层（层名与阈值）、hooks 安装、插件提版、标题口径、A4。
 
+### r11（2026-12-27，Ralph 第 11 轮：未覆盖脚本面评审——裁判本体等）
+
+#### Fixed（修复，judge 维 8 条发现全 confirmed 后闭环 4 + 自查 1）
+- **MIR-F0**（P2·自查）：`.snapshots/`（tpa workspace_mgr 课件快照）不在
+  mirror_sync EXCLUDE_PATTERNS ⇒ r10 实战泄漏进镜像包。EXCLUDE 加 `.snapshots`
+  + .gitignore 口径同步（D9 双面守卫）+ D10 能红用例。mirror 29→30。
+- **JD-F4**（P1）：harness gate/sweep/eval 给 verify_deck 传 `--hours default=2`
+  ——不声明课时的 gate 调用按未申报 2 课时档凭空判 P0（裁判 v3.0.0 点名消灭
+  的病灶在包装层复活）。gate 改 `--hours required`（交付门禁必须显式）；
+  sweep/eval 保留批量统一档并注明非交付口径。harness 25→26。
+- **JD-F2**（P2）：`--strict`「未解析字号也判 P0」虚假宣称如实化（实际落
+  gate.p3 不阻断——实现真 P0 会误伤继承字号合法形态，不采）。
+- **JD-F3**（P2）：退出码 2 双语义（用法错误 vs P1 阻断）在 verify_deck 头注
+  与 harness.yaml gate_exit_codes 双面澄清。
+- **JD-F1**（P1·文档化）：标题字号违规不进 red/gate 计数系 r3 有意决策——
+  判定处与头注补豁免说明；**是否升级为阻断挂账待用户裁定**（门禁口径变更）。
+
+#### Known issues（挂账）
+- JD-F5/F6（P2/P3）：越界容差 0.25 与图注 80/页脚 0.92/密度 20 硬编码、不在
+  yaml/_FALLBACK（裁判与修复器阈值层的数据源二分）——修法牵动 ensure 19 项
+  比对链，单独轮次。
+- JD-F7（P3）：_resolve_run_sz 每 run 双遍无 memo（verify 耗时 ~52% 可省）——
+  单独轮次带性能基准。
+- JD-F8（P3）：verify_deck 导入期拉起 harness（违反自身惰性声明）——三源核验
+  消费链单独轮次。
+- 用户裁定项：r11 commit 授权、JD-F1 升级案、MACRO-03/04、hooks、提版、
+  标题口径、A4。
+
 ## [v3.31.5] - 2026-11-30（C19 跨包根治：vendor 兜底副本未知技能 fail-loud + 提版收口）> 本条覆盖 v3.31.5 批次（原先候选，2026-11-30 正式提版）。以下 3 项此前已推送但未写日志，
 > 此处按 commit 补记溯源，不改写历史条目。
 

@@ -834,3 +834,134 @@ outputs/verify/ 不在 Loop A scope 白名单而**不可声明**，历轮一致�
 **结论**：BKP-F4 闭环后循环侧自修队列**归零**——剩余全部为用户裁定项
 （MACRO-03/04 受众分层、hooks、提版、标题口径、A4、以及本轮 commit 授权）。
 **不输出 promise**（全局 P1 未清 + 用户裁定项依赖），第 11 轮待用户指令。
+
+## 第 11 轮｜2026-12-27
+
+**范围裁定**：守备巡检轮。自修队列已归零（r10），本轮扫**从未被评审覆盖的脚本
+面**：裁判本体 verify_deck.py（2012 行·历次 P0 病灶源头）、ensure_settings.py
+（4776 行）、mirror_sync.py + loop_contract.py、harness.py 非批次门段。r10 改动
+（BKP-F4）已经用户授权提交推送（6876336/b4f9748），本轮新改动未获 commit 授权。
+
+### Phase 1-2｜四层评审（Workflow wf_033ade8c-f99）
+
+首轮 4 个 find 代理全部被账户限额 429 打断（16:41，19:23 重置）——resume 重跑。
+二轮 judge 维 8 条发现**全部 confirmed**（对抗验证含隔离沙箱实测）；mirror 维
+产 1 条 confirmed；ensure/harness 维与 verify:mirror 再遭短时限速 429
+（19:53-19:55，非 5 小时限额）——**三派**继续（judge/mirror 走缓存）。
+
+### 已闭环（自查 1 + judge 维 4）
+
+| 编号 | 级 | 病灶 | 处置 |
+|---|---|---|---|
+| MIR-F0 | P2 | `.snapshots/`（tpa workspace_mgr 课件快照）不在 EXCLUDE_PATTERNS ⇒ r10 实战泄漏进镜像包（**自查发现于评审前**，与评审 mirror 维结论互证） | EXCLUDE_PATTERNS 加 `.snapshots` + .gitignore 口径同步（D9 双面守卫）；D10 RED（沙箱注入快照 ⇒ 进镜像判红）→ GREEN；mirror 套件 30/30。且实测 verify/inspect 每跑必再生 ⇒ 修复必要性坐实 |
+| JD-F4 | P1 | harness gate/sweep/eval 给 verify_deck 传 `--hours default=2` ⇒ 不声明课时的 gate 调用按未申报 2 课时档凭空判 P0（裁判 v3.0.0 点名消灭的病灶在包装层复活；sweep 还写 deck_registry） | gate 子命令 `--hours` 改 **required=True**（交付门禁必须显式；r3-r10 全部 gate 调用均显式传，不破现有用法）；sweep/eval 保留批量统一档 default=2 但 help 注明「非交付口径」。RED test_gate_hours_必填无默认 → GREEN；harness 25→26 |
+| JD-F2 | P2 | `--strict`「未解析字号也判 P0」是虚假宣称（实际落 stats.unknown_font → gate.p3 不阻断；argparse help 与分支注释双双失真） | help 与注释如实化（「额外计入 issues 供人工复核，不判 P0 不阻断」）。实现真 P0 会误伤继承字号合法形态，不采 |
+| JD-F3 | P2 | 退出码 2 语义冲突：缺 deck/缺 --hours 的用法错误与「P1 阻断」共用码 2，config/harness.yaml gate_exit_codes 按该表解读会把参数错当课件 P1 | verify_deck 头注 + harness.yaml gate_exit_codes[2] 双补「2 兼作 argparse 用法错误退出码——上游收 rc=2 先查 stderr」 |
+| JD-F1 | P1 | 标题字号红线（title_min_pt=28）只进 stats/issues 不进 red ⇒ 标题违规对 gate **零影响**（「计数了但不阻断」） | **行为维持现状 + 文档化豁免**：判定处与头注补「不进 red/gate 计数系 r3 决策」。是否升级为阻断＝门禁口径变更，**挂账待用户裁定**（r3 台账 L63 与 deck_surgery:220-223 均为有意决策，不可单方面推翻） |
+
+### 挂账（judge 维余，处置理由在案）
+
+| 编号 | 级 | 病灶 | 处置理由 |
+|---|---|---|---|
+| JD-F1升级 | P1 | 标题违规是否纳入 gate 阻断 | 门禁口径变更，需用户裁定（现口径文档化） |
+| JD-F5 | P2 | 越界容差裁判硬编码 0.25，yaml offcanvas_tolerance_in 裁判侧零读取（数据源二分，当前数值同无行为分歧——r2 口径漂移 P0 的活通道） | 修法牵动 ensure 19 项体检比对链，单独轮次 |
+| JD-F6 | P3 | 图注 80 / 页脚 0.92 / 密度 20 三参数硬编码且不在 yaml/_FALLBACK（体检不可见） | 同 JD-F5 口径 |
+| JD-F7 | P3 | _resolve_run_sz 每 run 跑两遍无 memo（占 verify 耗时 ~52%，103 页课件裁判耗时约翻倍可省） | 加 memo 有跨页占位符解析正确性风险，单独轮次带性能基准做 |
+| JD-F8 | P3 | verify_deck 模块导入期经 THREE_SOURCE 拉起 harness（违反自身 250-256 行惰性声明；deck_surgery import 裁判即连带 1 万行内核） | THREE_SOURCE 惰性化牵动三源核验消费链，单独轮次 |
+| MIR-F1 | P2 | r10 `.snapshots` 修复曾只在未提交工作区（HEAD 无）——台账与已提交实现脱节风险 | 本轮 commit 即解（与 JD 修复同批入库） |
+
+### 过程异常（如实记录）
+
+- **JD-F3 三层一致性守卫链实战拦截**：改 yaml gate_exit_codes[2] 文本后全量回归
+  3 套件红——①test_arch_drift G4（yaml vs harness-engine.md 镜像块逐字相等）
+  ②test_inspection_zone_registry_red R4/R7/R8 突变（zone 哈希过期）③anti 反例
+  三连。对照 HEAD 干净 worktree 二分定位后逐层修复：sync_zone_registry --confirm
+  刷哈希（13dbd143→8c3303fb）+ harness-engine.md 镜像块同步——**历轮惯例「改
+  yaml 后必须刷登记」被我漏跑，被守卫链逮住**（守卫价值再次实证）；修后三套件
+  103 全绿。
+- 评审 Workflow 两遭 429（首轮 4 find 全灭 16:41；二轮 ensure/harness 维 + 1
+  verify 19:53 短时限速）——三派继续，如实分批记录。
+
+### ensure/harness 维评审状态
+
+两维 find 代理两遭 429（16:41 限额 + 19:53 限速）——三派进行中（完成与否见
+收官附记；若再断，未扫面顺延下轮，不影响本轮 judge/mirror 维结论有效性）。
+
+### 测试基线变化
+
+- mirror_sync 29→**30**（+D10）；harness 25→**26**（+gate hours 必填）；
+  邻接 4 套件 **139 passed**。
+
+### Phase 4 回归与同步
+
+- 全量 13 套件：**13/13 rc=0**（JD-F3 三链修复后终态；中间态曾 3 套件红——
+  见过程异常，属守卫拦截非回归）。
+- 镜像 --confirm：r11 全部改动同步，220 受管文件零差异；缓存同步：11 个改动
+  文件同步至插件缓存 3.31.5。
+
+### 待用户裁定（增量 +1）
+
+- **r11 改动 commit 授权**（当前工作树：mirror_sync/.gitignore/test_mirror_sync/
+  harness/test_harness/verify_deck/config/harness.yaml + 台账 CHANGELOG + 镜像）。
+- **JD-F1升级：标题字号违规是否纳入 gate 阻断**（门禁口径变更——现口径 =
+  只记 issues 不阻断，r3 决策；若要升级需同步改 red 字典 + _count_by_level +
+  deck_surgery 消费口径）。
+- 存量维持：MACRO-03/04 受众分层；hooks 安装；插件提版；标题口径；A4。
+
+### Phase 5｜退出条件实判（任务书 §6）
+
+| 条件 | 实测 | 判定 |
+|---|---|---|
+| P0 清零 | 本轮评审新发现 P0=0（P1×2：1 闭环 1 文档化+裁定挂账） | ✓ |
+| 规划 P1 全落地 | JD-F4 闭环；JD-F1 升级案待用户裁定 | ✗（用户决策依赖） |
+| 真实样本端到端 | verify/gate 与 r9-r10 终态一致 | ✓ |
+| 回归无新增失败 | 邻接 139 绿；全量 13/13 rc=0 终态 | ✓ |
+| 同步检查 | 镜像 220 零差异 + 缓存一致 | ✓ |
+
+**结论**：未覆盖脚本面首轮扫描即抓出裁判包装层的 P1（--hours 默认值复活已消灭
+的病灶）与两条口径失真——「裁判与修复器口径同源」的 r2 修复在阈值层仍有缺口
+（JD-F5/F6）。**不输出 promise**（JD-F1 升级案 + MACRO-03/04 均待用户裁定）。
+
+### 收官附记｜三派完成（8/8 代理零错误，20:33）
+
+ensure/harness 维评审完成：**四维合计 35 条发现全部 confirmed**（judge 8 +
+mirror 9 + harness 10 + ensure 8；对抗验证含沙箱实测）。其中 6 条 P1：
+- **HAR-F1**（harness.py:3693）✅ **本轮闭环**：`_stage_timeout` 在 lint 存在性
+  判断块内赋值，块外 snapshot/verify_deck 两处无条件引用 ⇒ ooxml_lint 缺失时
+  gate 必然 UnboundLocalError 崩溃。赋值上移，沙箱 RED（rc=4+traceback 实锤）
+  → GREEN（正常走到质量判定）。
+- **MIR-F2**（mirror_sync.py:62）✅ **本轮闭环**：EXCLUDE 双漏 `.harness-runs/`
+  与 `*.tmp`（gitignore 已定性运行产物、同步层不排 ⇒ git 不收镜像全收的永久
+  漂移，与 .snapshots 同型）。补双排 + D10 扩展三探针，mirror 30/30。
+- **ENS-F1**（ensure_settings.py:4607）⏸ 挂账：[26] 探测受阻 fail-open（打印
+  「跳过」return 0，结论仍「✅ 全部通过，可发布」）——阻断项静默旁路。修法的
+  口径有设计选择（rc 保持 0 但结论降级 vs rc 变 1），待斟酌，r12 首项。
+- **MIR-F1** ⏸ 已解（本轮 commit 即解——r10 修复落库）。
+- **JD-F4**（judge 维）✅ 前节已闭环。
+
+**P2×11 / P3×12 全景挂账**（详见评审 transcript；择要）：
+- harness：gate 对 ooxml_lint rc=2/3 不特判（损坏课件记「lint 通过」＝HAR-F2
+  P2）；verify_deck 缺失 return 3 撞「P2 阻断」语义（HAR-F3 P2）；loop start
+  绕过状态锁（HAR-F4 P2）；_StateLock flock 失败静默继续且不写 trace（HAR-F5
+  P2，违反 require_disclosure）；gate1_check 硬编码 state 路径绕过唯一源
+  （HAR-F6 P2）；sweep 写 deck_registry 未走原子写（HAR-F8 P3）；文献三源子
+  系统 ~840 行零 CLI 调用者（HAR-F10 P3 结构性）。
+- ensure：第 7 项占体检 470s 的 99.4%（70 套件串行，最坏 11.6h，收批死锁放大
+  器＝ENS-F2 P2）；「未验证」透传只覆盖第 7 项（ENS-F3 P2）；[26] 比对三漏检
+  形态（mode 位/packages 直下文件/staged 未提交＝ENS-F4 P2）；自描述漂移四处
+  （ENS-F5 P3）；28 项无逐项异常隔离（ENS-F6 P3）；ls-tree 无 timeout（ENS-F7
+  P3）；悬空引用检查双轨两套豁免（ENS-F8 P3）。
+- mirror：basename 级排除目录内残留文件对所有清理机制不可见（MIR-F3 P2）；
+  主同步路径 OSError 零防护（半程崩溃半新半旧＝MIR-F4 P2）；.mirror_backups
+  无上限线性膨胀（MIR-F5 P2）；loop_contract _FALLBACK 与 yaml 无机器对齐守
+  卫且 state_file_a 语义过期（MIR-F6/F7 P2）；_val docstring 漂移（MIR-F8 P3）；
+  D10 守卫未接入回归名单（MIR-F9 P2——名单 13→14 牵动四处同步点，单独轮次）。
+
+**测试基线变化**：mirror 30/30（D10 三探针）、harness 26/26、邻接 56 绿；
+全量 13/13 rc=0（HAR-F1/MIR-F2 修复后复跑确认）。
+
+**结论补记**：35 条 confirmed 中 P1 5 条（闭环 3 + 已解 1 + 挂账 1）、P2 17、
+P3 13——未覆盖脚本面的病灶密度显著高于已评审面（judge 维 8 条全 confirmed
++ harness/ensure 维 P1 均为「守卫自己绕过自己」型），**第 12 轮起 r11 挂账
+队列接续**。**不输出 promise**（JD-F1 升级案、ENS-F1 口径、MACRO-03/04 均
+待用户裁定）。
