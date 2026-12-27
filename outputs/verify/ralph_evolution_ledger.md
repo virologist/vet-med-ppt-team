@@ -761,3 +761,13 @@ outputs/verify/ 不在 Loop A scope 白名单而**不可声明**，历轮一致�
 评审定级）尚未验证落地**——受众分层的层名与阈值是需要用户亲自裁定的设计决策
 （涉及中职/企业培训两层的命名与字号阈值），AI 不得代拍。⇒ **不输出 promise**，
 第 10 轮继续（或在用户裁定受众层名/阈值后闭环 MACRO-03/04 再退出）。
+
+## 收批附记｜2026-12-27 10:56（用户 commit 授权后）
+
+批次 **b1798276243 正式收批**（closed=True / confirmed=True，29 项声明集）：
+- r2 起的收批死锁（MESO-02：改动未提交 ⇒ ensure[26] 必红 ⇒ batch-close 被拒）
+  随用户授权提交（be2201a..e40f6c7 五个原子提交）消解。
+- 提交后全量回归 **13/13 全绿**（r2 以来首次，ensure rc=0「✅ 全部通过，可发布」）。
+- 首版收批曾被 B-2c/B-2d 证据归属校验拒（证据缺 batch_id/start_commit 绑定）——
+  防串批防线按设计工作；带批次真值（start_commit=2563373）重跑回归后合规收批。
+- 收批证据：.workbuddy/regression_evidence.json（batch_id 绑定版）。
