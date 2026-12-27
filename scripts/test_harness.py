@@ -143,6 +143,41 @@ def test_gate1_无task_id保持全扫兼容():
         check("gate1 无 --task-id 全扫放行且 detail 明示未过滤", ok, out[:300])
 
 
+def test_gate_hours_必填无默认():
+    """r11 评审（JD-F4）：harness gate 包装 verify_deck 时 --hours 不得有默认值。
+
+    病灶：gate 子命令 --hours default=2 ⇒ 不声明课时的 gate 调用按未申报的
+    2 课时档判页数并产出真实 P0（课时不达标）——verify_deck v3.0.0 注释点名
+    消灭的「默认值凭空判课时不达标」病灶在包装层复活。
+    """
+    deck = os.path.join(tempfile.mkdtemp(), "g_gate_hours.pptx")
+    try:
+        from pptx import Presentation
+        from pptx.util import Inches, Pt
+        prs = Presentation()
+        for i in range(3):
+            sl = prs.slides.add_slide(prs.slide_layouts[5])
+            tf = sl.shapes.add_textbox(Inches(1), Inches(1),
+                                       Inches(4), Inches(1)).text_frame
+            tf.text = f"第{i+1}页"
+            tf.paragraphs[0].runs[0].font.size = Pt(24)
+        prs.save(deck)
+        rc, out, err = run(["gate", "--deck", deck, "--level", "all"])
+        joined = (out or "") + (err or "")
+        check("gate 缺 --hours 被拒（default=2 绕过裁判必填契约＝JD-F4）",
+              rc != 0 and "--hours" in joined,
+              f"rc={rc} {joined[:200]}")
+        # 显式传课时 ⇒ 正常走通（rc 不得为 4 运行错误）
+        rc2, _, err2 = run(["gate", "--deck", deck, "--hours", "1",
+                            "--level", "all"])
+        check("gate 显式 --hours 正常执行（rc≠4）", rc2 != 4, (err2 or "")[:200])
+    finally:
+        try:
+            os.remove(deck)
+        except OSError:
+            pass
+
+
 def test_route_L2_输出4成员且带预算():
     rc, out, _ = run(["route", "--level", "L2"])
     try:

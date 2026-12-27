@@ -3643,6 +3643,10 @@ def cmd_gate(args):
 
     # v3.2.0-batch2：lint 前置（O1）
     lint = os.path.join(HERE, "ooxml_lint.py")
+    # r11 评审（HAR-F1，P1）：_stage_timeout 必须在 lint 存在性判断**之外**赋值
+    # ——snapshot/verify_deck 两处 subprocess.run 无条件引用它，lint 缺失时
+    # UnboundLocalError 直接崩 gate（沙箱 RED 实锤 rc=4 + traceback）。
+    _stage_timeout = int((cfg.get("budgets") or {}).get("max_stage_minutes", 20)) * 60
     if os.path.exists(lint):
         lint_cmd = [sys.executable, lint, args.deck]
         if getattr(args, "baseline", None):
@@ -3689,8 +3693,8 @@ def cmd_gate(args):
             lint_cmd += ["--strict"]
         t1 = time.time()
         # v3.19.0：subprocess 加 timeout（此前三处全部裸跑——子进程挂死 ⇒ gate 永久阻塞；
-        #   上限取 harness.yaml#budgets.max_stage_minutes ×60，语义同源）
-        _stage_timeout = int((cfg.get("budgets") or {}).get("max_stage_minutes", 20)) * 60
+        #   上限取 harness.yaml#budgets.max_stage_minutes ×60，语义同源；r11 HAR-F1：
+        #   赋值已上移到 lint 存在性判断之外，本处只消费）
         try:
             lp = subprocess.run(lint_cmd, capture_output=True, text=True,
                                 timeout=_stage_timeout)
@@ -9951,7 +9955,9 @@ def main():
     # v3.4.2 P0-1：sweep 子命令——CHANGELOG v3.1.0 失落的闸外收编能力终于落地
     p = sub.add_parser("sweep", help="v3.4.2 P0-1：递归扫全量 .pptx → SSOT 门禁 → 收编 deck_registry")
     p.add_argument("--root", required=True, help="课件根目录（递归扫 .pptx，自动跳过 _trash_/~/snapshots）")
-    p.add_argument("--hours", type=float, default=2, help="课时口径（默认 2，禁止按页数反推）")
+    p.add_argument("--hours", type=float, default=2,
+                   help="课时口径（默认 2＝批量台账统一档，非交付口径；"
+                        "交付门禁用 gate --hours 必填。禁止按页数反推）")
     # v3.19.4（35 键逐键定性·B 类接线）：默认等级改从 yaml 读
     #   （visual-rules.yaml#gate.write_gate_level，原硬编码 "P0" ⇒ 双份真相：
     #   改配置不改行为）。读不到才回落 "P0" 并告警。
@@ -9966,7 +9972,9 @@ def main():
     # v3.4.2 P3-3：eval 子命令——自动化演进环（A/B 重跑 diff）
     p = sub.add_parser("eval", help="v3.4.2 P3-3：自动化演进环（基线 vs 当前 sweep diff）")
     p.add_argument("--root", required=True, help="课件根目录（同 sweep）")
-    p.add_argument("--hours", type=float, default=2)
+    p.add_argument("--hours", type=float, default=2,
+                   help="课时口径（默认 2＝批量台账统一档，与 sweep 对齐；"
+                        "非交付口径）")
     p.add_argument("--reset-baseline", action="store_true",
                    help="存当前 deck_registry 为新基线（首次跑或主动重置）")
     _ws(p)
@@ -9986,7 +9994,12 @@ def main():
 
     p = sub.add_parser("gate", help="包装 verify_deck，统一退出码语义并落 trace")
     p.add_argument("--deck", required=True)
-    p.add_argument("--hours", type=float, default=2)
+    # r11 评审（JD-F4）：gate 是交付门禁 ⇒ 课时必须显式声明（default=2 会以
+    # 未申报的 2 课时档凭空判「课时不达标」——verify_deck v3.0.0 点名消灭的
+    # 病灶在包装层复活）。sweep/eval 的 default=2 是批量台账统一档，语义不同。
+    p.add_argument("--hours", type=float, required=True,
+                   help="课时数（交付门禁必填：1 / 1.5 / 2 / 3 / 4——不得默认，"
+                        "防凭空判课时不达标）")
     # ⚠ v3.28.9（C1-c / R10）：gate 事件是 **M1 的分子**（「GATE 停等次数 / 任务数」）
     #   ⇒ 分子要能算，分母也得能算 ⇒ gate 必须带 task_id。
     #   ⚠ 参数**可选**（default=""）⇒ 旧调用不破；缺省时从 task_state.json 回落。
