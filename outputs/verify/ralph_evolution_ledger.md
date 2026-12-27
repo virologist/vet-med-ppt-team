@@ -771,3 +771,66 @@ outputs/verify/ 不在 Loop A scope 白名单而**不可声明**，历轮一致�
 - 首版收批曾被 B-2c/B-2d 证据归属校验拒（证据缺 batch_id/start_commit 绑定）——
   防串批防线按设计工作；带批次真值（start_commit=2563373）重跑回归后合规收批。
 - 收批证据：.workbuddy/regression_evidence.json（batch_id 绑定版）。
+
+## 第 10 轮｜2026-12-27
+
+**范围裁定**：守备巡检轮。上轮（r9）挂账仅剩 BKP-F4（P3·deck 级并发写互斥，
+修法已留档）——本轮闭环之。作业分支 main；r9+收批改动已经用户授权提交推送
+（309c065..bf0ba15 六提交），本轮新改动**未获 commit 授权**，留在工作树待裁。
+
+### Phase 2 改造（TDD）
+
+**BKP-F4 闭环**：写盘走「临时文件 + os.replace 原子替换」。
+- 病灶（r9 评审确认）：O_EXCL 只串行化备份命名；`prs.save` 原地直写有**中断损
+  坏窗口**（写一半挂掉原件即损）与 **deck 级并发窗口**（跨秒并发 --apply 后写
+  者覆盖前写者）。
+- 修法：新增 `_atomic_save(prs, deck_path)`（deck_surgery 定义，临时名带 pid，
+  失败清理临时件后原样上抛）；单件 main 与批量 surgery_deck 两处调用点同源。
+- TDD：T33（单件 apply spy os.replace + 临时件零残留）与 T34（批量同源验证）
+  RED（原地直写无 replace）→ GREEN。deck_surgery 套件 42→**44**。
+- 注：geometry 修复器的 /tmp 中转 save（deck_surgery:450）为 dry-run 探测路径，
+  非原件写盘，不在此列。
+
+### Phase 3｜真实样本快速 E2E
+
+- verify_deck rc=1（P0 课时不达标·存量）+ gate rc=1（存量硬阻断禁止写回）——
+  与 r9 终态一致，无回归。r9 已证机器可修面收敛为零，本轮改动仅涉 apply 写盘
+  路径（样本无可改项，原子化路径由 T33/T34 夹具级覆盖）。
+
+### 测试基线变化
+
+- deck_surgery 42→**44**；邻接 4 套件 **138 passed**（探针 39 + deck_surgery 44
+  + b19 30 + harness 25）。
+
+### Phase 4 回归与同步
+
+- 全量 13 套件：**13/13 全绿（rc=0）**（两次：无绑定跑 + b1798340383 绑定跑，
+  ensure「✅ 全部通过，可发布」）。
+- 批次 **b1798340383 正式收批**（closed/confirmed，声明集 3→4 补 CHANGELOG——
+  首版收批被最小补丁纪律硬拒：CHANGELOG 在 scope 内未声明；batch-extend 补齐
+  后合规收批，与 r9 B-2c 拒收同为防线实战验证）。
+- 目录治理：`.snapshots/` 快照残留（r10 E2E 时 tpa workspace_mgr 生成，并被镜
+  像同步带入镜像包）已从根与镜像双清。
+- 镜像 --confirm：7 处差异同步，222 受管文件零差异；缓存同步：r10 改动 5 文件
+  + 台账/CHANGELOG 同步至插件缓存，diff 验证一致。
+
+### 待用户裁定
+
+- **本轮 r10 改动（3 文件：deck_surgery/surgery_deck/test_deck_surgery + 台账
+  CHANGELOG）commit 授权**（上轮授权覆盖 r2–r9+收批，不含本轮新改动）。
+- 存量维持：hooks 安装；插件提版；受众分层接线（MACRO-03/04 层名与阈值）；
+  标题口径；A4。
+
+### Phase 5｜退出条件实判（任务书 §6）
+
+| 条件 | 实测 | 判定 |
+|---|---|---|
+| P0 清零 | 自行可修队列**全部清零**（BKP-F4 闭环后无挂账 P0–P3 自修项） | ✓ |
+| 规划 P1 全落地 | 本轮无新 P1；存量 P1（MACRO-03/04）仍待用户裁定层名与阈值 | ✗（用户决策依赖） |
+| 真实样本端到端 | 快速链路无回归（r9 全链路已证收敛） | ✓ |
+| 回归无新增失败 | 邻接 138 绿；全量 13/13 rc=0（绑定版） | ✓ |
+| 同步检查 | 镜像 222 零差异 + 缓存一致 + 收批 closed/confirmed | ✓ |
+
+**结论**：BKP-F4 闭环后循环侧自修队列**归零**——剩余全部为用户裁定项
+（MACRO-03/04 受众分层、hooks、提版、标题口径、A4、以及本轮 commit 授权）。
+**不输出 promise**（全局 P1 未清 + 用户裁定项依赖），第 11 轮待用户指令。
