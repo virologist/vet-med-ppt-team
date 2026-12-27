@@ -134,3 +134,6 @@ packages/.mirror_backups/
 .remember/
 .claude/
 receipts/
+# r10 实战（D10）：tpa workspace_mgr 课件基准快照（inspect/verify 时在仓库根
+# 生成），曾被 mirror_sync 带进镜像包——与 EXCLUDE_PATTERNS 口径一致（D9）。
+.snapshots/

@@ -475,7 +475,8 @@ class TestMirrorSyncDiscipline(unittest.TestCase):
         # 只挑「运行时状态目录」这一类（纯文件模式如 *.pyc / .DS_Store
         # 由既有规则覆盖，不属本次口径对齐的对象）
         runtime_dirs = [p for p in MS.EXCLUDE_PATTERNS
-                        if p in (".harness-kb", ".omc", ".remember", "receipts")]
+                        if p in (".harness-kb", ".omc", ".remember", "receipts",
+                                 ".snapshots")]
         self.assertTrue(runtime_dirs,
                         "EXCLUDE_PATTERNS 里已无运行时目录（D8 与 D9 失去守卫对象）")
 
@@ -504,6 +505,47 @@ class TestMirrorSyncDiscipline(unittest.TestCase):
             "★ 同步层排除了这些运行时目录，`.gitignore` 却没收住 ⇒ "
             "`git add -A` 会收进版本库而镜像不收（两侧永久漂移）：\n  "
             + "\n  ".join(missing))
+
+    def test_D10_tpa_snapshots_not_mirrored(self):
+        """D10：tpa workspace_mgr 的 `.snapshots/` 运行产物不得进镜像（r10 实战）。
+
+        ★ 实测背景（2026-12-27 r10）：E2E 跑 tpa inspect/verify 时 workspace_mgr
+          在仓库根写 `.snapshots/<课件>/`（基准快照 + manifest.json），不在
+          EXCLUDE_PATTERNS ⇒ `--confirm` 把它同步进镜像包（根与镜像各一份，
+          batch-close notes 里 10 个 scope 外改动占 4）。收批后被人工双清，
+          本用例防复发。
+
+        ★ r11 评审（MIR-F2，P1）扩展：`.harness-runs/` 与 `*.tmp` 同型双漏
+          （gitignore 已定性为运行产物，同步层不排 ⇒ 永久漂移）——同用例覆盖。
+
+        ★ **能红反例**：从 EXCLUDE_PATTERNS 删掉任一类 ⇒ 该类进镜像 ⇒ 判红。
+        """
+        probes = {
+            ".snapshots/某课件_工作副本.pptx/manifest.json":
+                b"{\"baseline\": true}\n",
+            ".snapshots/某课件_工作副本.pptx/f91d80df_20261227_105900.pptx":
+                b"PK\x03\x04fake",
+            ".harness-runs/taskA/_collapse/collapse_T1.json":
+                b"{\"status\": \"confirmed\"}\n",
+            "scratch.tmp":
+                b"temp",
+        }
+        for rel, content in probes.items():
+            p = self.s.root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(content)
+
+        rc, out = self.s.run(["--confirm"])
+        self.assertEqual(rc, 0, f"同步应成功：{out}")
+        self.assertFalse((self.s.mirror / ".snapshots").exists(),
+                         "★ `.snapshots/` 是 tpa 运行时快照产物，不得进镜像"
+                         "（r10 实战泄漏防复发）")
+        self.assertFalse((self.s.mirror / ".harness-runs").exists(),
+                         "★ `.harness-runs/` 是 loop 运行状态（MIR-F2）")
+        self.assertFalse((self.s.mirror / "scratch.tmp").exists(),
+                         "★ `*.tmp` 是临时文件（MIR-F2）")
+        self.assertTrue((self.s.mirror / "a.txt").is_file(),
+                        "正常包内容 a.txt 必须仍被同步")
 
     def test_D7c_bootstrap_anchor_not_mirrored(self):
         """D7c：**自举锚点**（控制面的固化副本）不得进镜像。

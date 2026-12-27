@@ -90,6 +90,16 @@ EXCLUDE_PATTERNS = (
     ".harness-kb",
     ".omc",
     ".remember",
+    # r10 实战（D10）：tpa workspace_mgr 的课件基准快照（inspect/verify 时
+    # 在仓库根生成 .snapshots/<课件>/）被 --confirm 同步进镜像包，收批后人工
+    # 双清——本条防复发。
+    ".snapshots",
+    # r11 评审（MIR-F2，P1）：.gitignore:45 已把 .harness-runs/ 定性为运行时
+    # 目录（harness.py 在 <workspace>/.harness-runs/<task_id>/ 落盘），*.tmp
+    # 同为 gitignore:20 临时件——git 不收、镜像全收 = 永久漂移，与 .snapshots
+    # 同型。补双排（D10 用例同批验证）。
+    ".harness-runs",
+    "*.tmp",
     # ── 2026-12-26（r2）：Ralph loop / 桌面端运行时目录 ──
     # `.claude/ralph-loop.local.md`（loop 自指状态）与 `logs/`——本机运行状态，
     #   不是分发内容。与 `.gitignore` 的 `.claude/` 同口径（两边都排，防漂移）。
