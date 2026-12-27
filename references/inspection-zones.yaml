@@ -320,8 +320,8 @@ segments:
 - id: harness.yaml#observability
   file: harness.yaml
   prefix: observability
-  key_count: 41
-  keys_sha256: 1e41e4e90418561cc7826327a1026f6e4f89835e
+  key_count: 42
+  keys_sha256: a8172eaa77ae32d472072f8905af03e1ceeec279
   leaf_unused: 0
   leaf_weak: 0
   consumer: 脚本+会话层+主理人
@@ -340,9 +340,9 @@ segments:
 - id: harness.yaml#loop_a
   file: harness.yaml
   prefix: loop_a
-  key_count: 59
-  keys_sha256: ebf7f08773d222aa4b75ba5669e7ae8065cc2d3f
-  leaf_unused: 9
+  key_count: 62
+  keys_sha256: e7417de6afb21ce79c9cf70b39de9ec4b0dd9704
+  leaf_unused: 12
   leaf_weak: 49
   consumer: 脚本
   disposition: 新增键须接线

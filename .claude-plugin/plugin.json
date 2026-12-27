@@ -25,7 +25,9 @@
     "./agents/pedagogy-architect.md",
     "./agents/visual-slide-designer.md",
     "./agents/ppt-producer.md",
-    "./agents/verifier.md"
+    "./agents/verifier.md",
+    "./agents/code-auditor.md",
+    "./agents/code-wright.md"
   ],
   "skills": [
     "./skills/pedagogical-design-requirements",
