@@ -115,6 +115,9 @@ v3.17.0（单一数据源 / 裁判规则落地 / 质量收敛批）：
     python3 scripts/harness.py loop start|intake|add-item|status|resume|continue|rework|freeze|verify|make-gate|block|terminate|check-path|batch-open|batch-close|batch-status|review|retrieval|baseline|delta|geo-baseline|defaults [--loop a|b] [--actor <写者>] [--workspace <路径>]
 
 退出码：0=正常  1=存在需处置项（降级/预算超/状态非法）  2=用法错误  3=依赖缺失
+        （⚠ gate 子命令例外：退出码 0-4 为 gate 专用质量语义，见
+          config/harness.yaml#gate_exit_codes；依赖缺失/运行错误在 gate 一律 exit 4，
+          不占 3「P2 阻断——备注覆盖率未达标」——r12 评审 HAR-F3）
 """
 
 import argparse
@@ -3623,10 +3626,22 @@ def cmd_gate(args):
     """
     cfg, _ = load_cfg()
     w = wkspace(args)
+    # r12 对抗式自审：_gate_tid 上移到 vd 存在性检查之前——否则下方早退分支
+    # 写 gate trace 时拿不到 task_id（与其余 gate 事件口径不一致）。
+    _gate_tid = _resolve_task_id(args, w)
     vd = os.path.join(HERE, "verify_deck.py")
     if not os.path.exists(vd):
-        print(f"依赖缺失：{vd}", file=sys.stderr)
-        return 3
+        # r12 评审（HAR-F3，P2）：旧实现 return 3 —— 与 gate_exit_codes[3]
+        # 「P2 阻断——备注覆盖率未达标」撞码 ⇒ 依赖缺失被读成课件 P2 质量红灯。
+        # verify_deck.py 缺失属依赖/环境问题 ⇒ 按运行错误 exit 4（同 docstring
+        # 「脚本/文件问题，非课件质量」）。
+        _trace(w, cfg, "gate", args.actor or "ppt-producer",
+               {"deck": os.path.basename(args.deck), "level": args.level, "exit": 4,
+                "meaning": "运行错误——verify_deck.py 缺失（依赖缺失，非课件质量）",
+                "task_id": _gate_tid})
+        print(f"依赖缺失（运行错误 exit 4）：{vd}——verify_deck.py 缺失属依赖/环境问题，"
+              f"不得按 gate_exit_codes[3]『P2 阻断——备注覆盖率未达标』解读", file=sys.stderr)
+        return 4
 
     # ⚠ v3.28.9（C1-c / R10）：gate 事件是 **M1 的分子**（「GATE 停等次数 / 任务数」）
     #   ⇒ 分子要能算 ⇒ gate 必须带 task_id，否则 M1 只能数分子、算不出分母。
@@ -3639,7 +3654,8 @@ def cmd_gate(args):
     #   ⚠ 回落链：--task-id > task_state.json#task_id > "adhoc"
     #     （"adhoc" 会被 R10 闸判为无归因 —— 但 gate 不在名单 ⇒ 不拒写，
     #      只是 task_id="adhoc"，归因质量差但**不阻断**）。
-    _gate_tid = _resolve_task_id(args, w)
+    #   ⚠ r12 对抗式自审：_gate_tid 赋值已上移到 vd 检查之前（早退分支也要
+    #     task_id）——本处只消费。
 
     # v3.2.0-batch2：lint 前置（O1）
     lint = os.path.join(HERE, "ooxml_lint.py")
@@ -3724,6 +3740,19 @@ def cmd_gate(args):
                     "stderr_tail": (lp.stderr or "")[-300:]})
             print(f"\n[harness.gate] ooxml_lint 脚本运行错误（exit 4）—— 走缺陷回流修脚本，"
                   f"不当课件红灯。", file=sys.stderr)
+            return 4
+        if lp.returncode != 0:
+            # r12 评审（HAR-F2，P2）：ooxml_lint 的文件级失败（2=zip 损坏 / 3=文件读取
+            # 失败）与任何未列出的退出码，既不得记成「lint 通过」（旧实现落到
+            # lint_passed 并继续 verify_deck），也不是课件质量判据 ⇒ 按运行错误
+            # （exit 4）走缺陷回流（gate_exit_codes[4]「脚本/文件问题」）。
+            _trace(w, cfg, "lint_run_error", args.actor or "ppt-producer",
+                   {"deck": os.path.basename(args.deck), "exit": lp.returncode,
+                    "seconds": lint_secs,
+                    "stderr_tail": (lp.stderr or "")[-300:]})
+            print(f"\n[harness.gate] ooxml_lint 文件级失败（exit {lp.returncode}："
+                  f"2=zip 损坏 / 3=文件读取失败 / 其他=未列出的退出码）——按运行错误"
+                  f"（exit 4）走缺陷回流，不得记成 lint 通过。", file=sys.stderr)
             return 4
         _trace(w, cfg, "lint_passed", args.actor or "ppt-producer",
                {"deck": os.path.basename(args.deck), "exit": lp.returncode, "seconds": lint_secs})

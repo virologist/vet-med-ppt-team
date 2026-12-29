@@ -598,6 +598,66 @@ def test_help_string_scanner_can_red():
     check("裸 % 扫描器正反例判定正确", not bad, "；".join(bad))
 
 
+def test_gate_lint_文件级失败返回4且不记lint_passed():
+    """r12 评审（HAR-F2，P2）：ooxml_lint 的文件级失败（rc=2 zip 损坏 / rc=3 读取失败）
+    不得落到 lint_passed 事件并继续 verify_deck——旧实现把损坏课件记成「lint 通过」。"""
+    w = tempfile.mkdtemp(prefix="gate_lint_")
+    try:
+        deck = os.path.join(w, "corrupt.pptx")
+        with open(deck, "wb") as f:
+            f.write(b"this is not a zip file")
+        rc, out, err = run(["gate", "--deck", deck, "--hours", "1", "--level", "all",
+                            "--workspace", w])
+        joined = (out or "") + (err or "")
+        check("损坏课件 gate rc=4（运行错误；HAR-F2）", rc == 4, f"rc={rc} {joined[:200]}")
+        check("gate 输出点明 ooxml_lint 文件级失败", "文件级失败" in joined, joined[:300])
+        trace = os.path.join(w, ".workbuddy", "harness_trace.jsonl")
+        events = []
+        if os.path.exists(trace):
+            with open(trace, encoding="utf-8") as f:
+                events = [json.loads(line).get("event") for line in f if line.strip()]
+        check("trace 不含 lint_passed（HAR-F2 假绿源）", "lint_passed" not in events, str(events))
+        check("trace 含 lint_run_error", "lint_run_error" in events, str(events))
+    finally:
+        import shutil
+        shutil.rmtree(w, ignore_errors=True)
+
+
+def test_gate_verify_deck缺失按运行错误4非P2码3():
+    """r12 评审（HAR-F3，P2）：verify_deck.py 缺失是依赖/环境问题 ⇒ gate 应走
+    运行错误 exit 4；旧实现 return 3 与 gate_exit_codes[3]「P2 阻断——备注覆盖率
+    未达标」撞码，依赖缺失会被读成课件 P2 质量红灯。"""
+    import shutil
+    tmp = tempfile.mkdtemp(prefix="gate_no_vd_")
+    try:
+        pkg = os.path.join(tmp, "pkg")
+        os.makedirs(os.path.join(pkg, "scripts"))
+        shutil.copy2(HARNESS, os.path.join(pkg, "scripts", "harness.py"))
+        shutil.copytree(os.path.join(PKG, "config"), os.path.join(pkg, "config"))
+        ws = os.path.join(tmp, "ws")
+        os.makedirs(ws)
+        deck = os.path.join(ws, "deck.pptx")
+        with open(deck, "wb") as f:
+            f.write(b"x")
+        p = subprocess.run([sys.executable, os.path.join(pkg, "scripts", "harness.py"),
+                            "gate", "--deck", deck, "--hours", "1", "--level", "all",
+                            "--workspace", ws], capture_output=True, text=True)
+        joined = (p.stdout or "") + (p.stderr or "")
+        check("verify_deck 缺失 gate rc=4（运行错误）而非 3（HAR-F3）",
+              p.returncode == 4, f"rc={p.returncode} {joined[-200:]}")
+        trace = os.path.join(ws, ".workbuddy", "harness_trace.jsonl")
+        recs = []
+        if os.path.exists(trace):
+            with open(trace, encoding="utf-8") as f:
+                recs = [json.loads(line) for line in f if line.strip()]
+        gate_recs = [r for r in recs if r.get("event") == "gate"]
+        has_tid = bool(gate_recs) and "task_id" in (gate_recs[-1].get("detail") or {})
+        check("HAR-F3 早退 gate trace 带 task_id（与其余 gate 事件口径一致）",
+              has_tid, str(gate_recs[-1] if gate_recs else recs)[:200])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 # ══════════════════════════ 直跑入口 ══════════════════════════
 def main():
     ap = __import__("argparse").ArgumentParser()
