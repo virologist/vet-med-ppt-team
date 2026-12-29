@@ -284,6 +284,49 @@
 - 用户裁定项：r11 commit 授权、JD-F1 升级案、MACRO-03/04、hooks、提版、
   标题口径、A4。
 
+### r12（2026-12-29，Ralph 第 12 轮：r11 挂账队列接续——守卫自身 fail-open 与退出码失真）
+
+#### Fixed（修复）
+- **ENS-F1**（P1·r11 挂账首项）：ensure_settings 第 26 项 [26] 探测受阻 fail-open——
+  mirror_sync.py 缺失/语法损坏时旧实现打印「跳过」return 0，结论区仍打「✅ 全部通过，
+  可发布」⇒ 阻断项被静默旁路。改按同文件 [27]/[28] 口径「探测受阻不得洗成通过
+  （假绿禁令）」判红 return 1（非 git 仓库/无 HEAD/无 packages 镜像目录三态仍不判定
+  return 0）。test_mirror_sync 新增 T9d（缺失+语法损坏两变体）RED→GREEN（30→31）。
+- **HAR-F2**（P2）：harness gate 对 ooxml_lint rc=2（zip 损坏）/3（文件读取失败）
+  不特判 ⇒ 一路落到 lint_passed 事件并继续 verify_deck（损坏课件在账本上记「lint
+  通过」）。改为：非 0/1/4 的退出码（2/3/未知）记 lint_run_error 事件 + 运行错误
+  exit 4 回流，lint_passed 只在 rc=0 才写。test_harness 新增用例。
+- **HAR-F3**（P2）：gate 在 verify_deck.py 缺失时 return 3——与 gate_exit_codes[3]
+  「P2 阻断——备注覆盖率未达标」撞码。改 exit 4（运行错误，同 gate_exit_codes[4]
+  「脚本/文件问题，非课件质量」）+ 写 gate trace 事件；模块头注补 gate 退出码例外说明。
+- **MIR-F9**（P2）：test_mirror_sync（D6/D9/D10 守卫）未接入任何自动化门——回归名单
+  13→14 四处同步：config/harness.yaml regression_required 与
+  regression_required_pre_commit、loop_contract._FALLBACK regression_required、
+  .workbuddy/run_regression.py SUITES；inspection-zones.yaml 的 harness.yaml#loop_a
+  keys_sha256 随 sync_zone_registry --confirm 刷新（e7417de6afb2→d19aeb75e79a）。
+
+#### 对抗式自审补修（独立代理只读审查 → 3 条发现，同轮闭环）
+- **[中] ENS-F1 假红**：mirror_sync 加载改优先 `expert_dir/scripts/mirror_sync.py`
+  （不存在再退 repo_root）——旧实现只看 git 顶层，包被放进别的 git 仓库子目录时
+  「加载失败」被误报成包缺陷；加载与调用拆两个 try（调用期异常不再混报「无法
+  加载」）。test_mirror_sync 新增 T9e（嵌套 git 仓库）RED→GREEN（31→32）。
+- **[低] HAR-F3 早退 gate trace 缺 task_id**：`_resolve_task_id` 上移到
+  verify_deck 存在性检查之前，早退 trace 带 task_id（与其余 gate 事件口径一致）；
+  test_harness 补断言。
+- **[低] HAR-F2 后无 python-pptx 的 test_trace_events**：占位 pptx 对 ooxml_lint
+  是 zip 损坏（rc=2）⇒ gate 早退 exit 4 不写 lint_passed——补环境豁免明示（仅
+  缺 python-pptx 时剔除 lint_passed）；并补 `batch_extend` 触发（r11 注册该
+  事件时漏的存量缺口：缺产出 ['batch_extend']）→ test_trace_events 57/57。
+
+#### 测试基线变化
+- mirror_sync 30→31（+T9d 两变体）、harness 26→28（+HAR-F2/HAR-F3）、回归名单
+  13→14 套件（test_mirror_sync 入列）。
+
+#### Known issues（挂账·r11 队列剩余）
+- 见 `outputs/verify/ralph_evolution_ledger.md` 第 12 轮节（ENS-F3/F4、HAR-F4/5/6、
+  MIR-F3/4/5/6/7、JD-F5/6/7/8 等）。
+- 用户裁定项：r12 commit 授权、JD-F1 升级案、MACRO-03/04、hooks、提版、标题口径、A4。
+
 ## [v3.31.5] - 2026-11-30（C19 跨包根治：vendor 兜底副本未知技能 fail-loud + 提版收口）> 本条覆盖 v3.31.5 批次（原先候选，2026-11-30 正式提版）。以下 3 项此前已推送但未写日志，
 > 此处按 commit 补记溯源，不改写历史条目。
 

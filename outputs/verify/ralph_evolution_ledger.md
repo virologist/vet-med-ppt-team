@@ -965,3 +965,122 @@ P3 13——未覆盖脚本面的病灶密度显著高于已评审面（judge 维
 + harness/ensure 维 P1 均为「守卫自己绕过自己」型），**第 12 轮起 r11 挂账
 队列接续**。**不输出 promise**（JD-F1 升级案、ENS-F1 口径、MACRO-03/04 均
 待用户裁定）。
+
+## 第 12 轮｜2026-12-29
+
+**范围裁定**：守备巡检轮。r11 挂账队列接续——本轮闭环 4 项：**ENS-F1（P1，
+r11 挂账首项）+ HAR-F2 + HAR-F3 + MIR-F9（P2）**，全部「守卫自身」型。
+r11 全部改动已由用户授权提交推送（35f7a89..b2c00ba）；本轮新改动未获
+commit 授权。两批：**b1798558593**（start_commit b2c00ba…，声明 9 文件）→
+closed/confirmed（evidence_ok）；**b1798559404**（对抗式自审补修，声明 6 文件）
+→ 见下。
+
+### Phase 1-2｜r11 挂账队列闭环（4 项）
+
+| 编号 | 级 | 病灶 | 处置 |
+|---|---|---|---|
+| ENS-F1 | P1 | ensure_settings 第 26 项探测受阻 fail-open：mirror_sync.py 缺失/语法损坏 ⇒ 打印「跳过」return 0，结论区仍「✅ 全部通过，可发布」 | except 分支改判红 return 1（同文件 [27]/[28]「探测受阻不得洗成通过（假绿禁令）」口径；非 git / 无 HEAD / 无 packages 镜像目录三态仍 return 0 不判定）。docstring 补 r12 注。test_mirror_sync 新增 T9d（缺失+语法损坏两变体）RED→GREEN（30→31）。**口径记录**：取「判红」而非「rc 0 + 结论降级」——依据 ① 同文件 [27]/[28] 现行口径 ② v3.31.4 方案A（skip/timeout 阻断）方向；若用户偏好 rc0+降级可改（涉 ENS-F3 未验证累加器） |
+| HAR-F2 | P2 | gate 对 ooxml_lint rc=2（zip 损坏）/3（文件读取失败）不特判 ⇒ 落 lint_passed 事件并继续 verify_deck（损坏课件在账本上记「lint 通过」） | 在 1/4 特判之后新增 `if lp.returncode != 0:` → 记 lint_run_error（既有豁免事件，无需新增声明）+ 运行错误 exit 4；lint_passed 只留 rc=0。现场实测 RED：损坏 pptx gate → trace `lint_passed exit=2` → verify_deck traceback rc=4；修后 GREEN（trace 无 lint_passed）。test_harness +1 |
+| HAR-F3 | P2 | verify_deck.py 缺失 gate return 3，与 gate_exit_codes[3]「P2 阻断——备注覆盖率未达标」撞码 | 改 exit 4（运行错误，同 gate_exit_codes[4]「脚本/文件问题，非课件质量」）+ 写 gate trace 事件；模块头注补「gate 子命令退出码例外」说明。沙箱 RED（rc=3 实锤）→ GREEN。test_harness +1 |
+| MIR-F9 | P2 | test_mirror_sync（D6/D9/D10 守卫）未接任何自动化门 ⇒ 守卫写完即沉睡 | 回归名单 13→14 四处同步：config/harness.yaml regression_required + regression_required_pre_commit、loop_contract._FALLBACK regression_required、.workbuddy/run_regression.py SUITES；sync_zone_registry --confirm 刷 harness.yaml#loop_a keys_sha256（e7417de6afb2→d19aeb75e79a，key_count 62→63） |
+
+### 对抗式自审｜独立代理只读审查 → 3 条 → 同轮闭环（批 b1798559404）
+
+独立 general-purpose 代理由 `git diff` 只读审查 r12 四项改动，回报 3 条：
+
+| 级 | 发现 | 处置 |
+|---|---|---|
+| 中 | ENS-F1 假红：`_ms_path` 取 `git rev-parse --show-toplevel` 的仓库顶层 → 包完好但嵌套在别的 git 仓库子目录（顶层无 scripts/mirror_sync.py）⇒「加载失败」被误报成包缺陷；且加载与调用同一 try（调用期异常混报「无法加载」） | 优先 `expert_dir/scripts/mirror_sync.py`（不存在再退 repo_root）；加载/调用拆两个 try；新增 T9e（嵌套 git 仓库）RED→GREEN |
+| 低 | HAR-F3 早退 gate trace 缺 task_id（`_gate_tid` 在 vd 检查之后才算） | `_resolve_task_id` 上移到 vd 检查之前 + trace detail 带 task_id；test_harness 补断言 |
+| 低 | HAR-F2 后无 python-pptx 环境：占位 pptx ⇒ ooxml_lint rc=2 ⇒ gate 早退 exit 4 不写 lint_passed ⇒ test_trace_events「全部声明事件有产出」必红（有 python-pptx 时绿，本机测不出） | 假 pptx 模块模拟复现 RED（缺产出 ['batch_extend','lint_passed']）→ 补环境豁免明示（仅缺 python-pptx 时剔除 lint_passed）+ 补 `batch_extend` 触发（r11 注册该事件漏的存量缺口：正常环境缺产出 ['batch_extend']）→ test_trace_events 57/57 |
+
+审查另确认无问题项：HAR-F2 分支顺序/断言可红、HAR-F3 不撞任何 gate_exit_codes、
+GATE_EXIT_MIRROR 无需动、lint_run_error 已在豁免名单、MIR-F9 四处一致 +
+sync_zone_registry 58/58 对齐。
+
+### 测试基线变化
+
+- mirror_sync 30→**32**（+T9d 两变体、+T9e）；test_harness 26→**28**（+HAR-F2/
+  HAR-F3 两条用例 + task_id 断言）；test_trace_events **57/57**（修前 56/57：
+  缺 batch_extend 存量缺口）；回归名单 13→**14** 套件（test_mirror_sync 入列）。
+
+### Phase 3｜真实样本端到端（冒烟）
+
+- `禽流感防控_wip/禽流感防控_工作副本.pptx` 跑 gate（--hours 1.5 --level all
+  --no-snap --json）：**rc=1**（存量 P0 课时不达标）；gate p0=1 / p1=2 /
+  p3=51 / note_coverage=1.0 —— 与 r9 存量基线一致（无新增）。trace：
+  `lint_passed exit=0`（正常路径行为不变）+ `gate exit=1`；耗时 0.5s。
+
+### Phase 4｜回归与同步
+
+- 全量 14 套件（批 1，b1798558593）：**14/14 rc=0**（run_regression --batch
+  b1798558593 --start-commit b2c00ba…；证据 .workbuddy/regression_evidence.json
+  带 batch_id/start_commit 绑定；ensure_settings --quick 2.2s rc=0「✅ 全部通过」）。
+- 批 1 收批：batch-close rc=0 → closed/confirmed=True，confirmed_reason=
+  evidence_ok；actual 18 文件（9 声明 + 9 镜像 scope 外 note）。
+- 全量 14 套件（批 2，b1798559404，自审补修后）：**14/14 rc=0**（同一绑定口径）。
+- 批 2 收批：首呼 batch-close rc=1 `patch_discipline_violation`——批 1 的 4 个
+  in-scope 文件仍在工作树未提交（两批同 start_commit，git status 累计）→
+  `batch-extend` 补声明（6→10）→ 重跑 rc=0 closed/confirmed（evidence_ok）。
+- 镜像 --confirm：批 1 同步 9 覆盖（备份 20261229-234334）、台账同步 1 覆盖
+  （20261229-234557）、批 2 终态再同步 → **220 受管文件零差异**；缓存同步：
+  全部改动文件 + 台账同步至插件缓存 3.31.5。
+- 三层一致性：yaml 改后 zone 哈希刷新（sync_zone_registry）；test_arch_drift
+  46 / test_inspection_zone_registry_red 21 / test_loop_contract 97 /
+  test_gate_semantics_red 7 / test_batch_gate_b19 30 全绿；agents sha256：
+  仓库 8 份 vs 插件缓存 8 份零差异。
+- 终态 ensure_settings --quick rc=0「✅ 全部通过，可发布」。
+
+### 挂账（r11 队列剩余，未动）
+
+- ensure：ENS-F2（第 7 项 470s 慢路径）、ENS-F3（未验证只覆盖第 7 项）、
+  ENS-F4（[26] 三漏检：mode 位 / packages 直下 / staged 未提交）、ENS-F5/F6/F7/F8。
+- harness：HAR-F4（loop start 绕锁）、HAR-F5（_StateLock flock fail-open +
+  timeout 未用）、HAR-F6（gate1_check 硬编码 state 路径）、HAR-F7/F8/F9/F10。
+- mirror：MIR-F3/F4/F5/F6/F7/F8。
+- judge：JD-F5/F6/F7/F8。
+- 用户裁定项：r12 commit 授权、JD-F1 升级案、MACRO-03/04、hooks、提版、标题口径、A4。
+
+### Phase 5｜退出条件实判（任务书 §6）
+
+| 条件 | 实测 | 判定 |
+|---|---|---|
+| P0 清零 | 本轮无新 P0（4 项均为 r11 confirmed 挂账） | ✓ |
+| 规划 P1 全落地 | ENS-F1 闭环；JD-F1 升级案（r11 挂起）仍待用户裁定 | ✗（用户决策依赖） |
+| 真实样本端到端 | gate 冒烟 rc=1 存量、p0=1/p1=2/p3=51 与 r9 一致 | ✓ |
+| 回归无新增失败 | 14/14 rc=0 | ✓ |
+| 同步检查 | 镜像 220 零差异 + 缓存一致 | ✓ |
+
+**结论**：r11 挂账队列唯一的 P1（ENS-F1）与 3 条「守卫自身」P2 闭环；独立
+代理对抗式自审另出 3 条（1 中 2 低）同轮闭环，并顺手修掉存量缺口（r11 注册
+batch_extend 事件后 test_trace_events 缺触发 ⇒ 56/57 失败，现 57/57）。队列
+剩余 P2×12 / P3×12 待续。**不输出 promise**（JD-F1 升级案、MACRO-03/04 待
+用户裁定）。
+
+### 附记（2026-12-30 提交与推送）
+
+用户于 2026-12-30 06:45 指令：「① r12 commit+push；② JD-F1 升级案；
+③ MACRO-03/04；④ hooks；⑤ 提版（是否 3.31.6）；⑥ 标题口径；⑦ A4。按照
+推荐执行；若无推荐选项，请先结合相关联的背景信息进行思考，然后输出对齐，
+关键点经过我选择或修改，同意后再执行（门控）」——① 为显式指令，覆盖任务书
+§5「严禁 commit/push」，以本次指令为准执行；②–⑦ 台账全文无既有推荐
+（「推荐 / 建议方案」零命中），转对齐门控，裁定结果记后续轮次。
+
+- **提交前复核**：`git fetch` 后 origin/main 仍 b2c00ba（ahead/behind 0/0）；
+  无 git hooks（core.hooksPath 未设、.git/hooks 无生效钩子）；根与镜像
+  11/11 字节一致、镜像预演零差异；全量回归不带绑定重跑 **14/14 rc=0**
+  （generated_at 2026-12-30T06:55:39，ensure_settings rc=0）。该次不带绑定
+  的重跑覆盖了 `regression_evidence.json` 的批次绑定字段（批 2 证据已固化于
+  `loopA_state.json` 的 regression_verified，不受影响）。
+- **提交清单**（main，2026-12-30；根文件与镜像成对入库）：
+  - `7b65ab5` fix(ensure): r12 ENS-F1 镜像提交态探测受阻判红
+  - `94208a2` fix(harness): r12 HAR-F2/F3 gate 文件级失败与依赖缺失统一 exit 4
+  - `1fd9c70` fix(gates): r12 MIR-F9 test_mirror_sync 入回归名单四处同步
+  - `50d766a` test(trace): r12 补 batch_extend 事件触发 + 无 python-pptx 豁免
+  - docs(loop) 提交 = 本附记所在提交（台账 + CHANGELOG）
+- **推送**：`git push origin main`（非强推）于本提交之后执行；origin/main
+  与 HEAD 是否相等以对话回报的 `git rev-parse` 输出为准。
+- **新发现挂账（回归器维，未修）RGF-F1（P3）**：`.workbuddy/run_regression.py:169-179`
+  手工解析 `sys.argv[1:]` 只认 `--batch` / `--start-commit`，其余参数（含
+  `--help`、拼错的 flag）一律忽略 ⇒ 静默执行全量回归（约 72 s）而不报用法
+  错——本轮查 `--help` 时实测触发一次完整回归。失败静默 + 可用性，下轮接续。
