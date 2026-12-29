@@ -265,7 +265,7 @@ def test_声明的全部事件都有代码产出():
                  "--workspace", w])
         # gate：既有产出点（需真课件；用最小 pptx 触发 verify_deck → 写 gate 事件）
         gate_deck = os.path.join(w, "gate_demo.pptx")
-        _make_deck(gate_deck)
+        _gate_deck_real = _make_deck(gate_deck)
         run(["gate", "--deck", gate_deck, "--hours", "1", "--level", "P0", "--no-snap",
              "--workspace", w])
         # ── B13/B14/B16 补触发（声明了却没在本用例产出 ⇒ 契约测试红）──────────
@@ -291,6 +291,12 @@ def test_声明的全部事件都有代码产出():
             _bid = str((json.loads(_bo[1]).get("batch") or {}).get("id") or "")
         except Exception:
             _bid = ""
+        # batch_extend：v3.31.1 新增且已登记进 yaml 声明面（r11 补登记）——
+        #   必须触发一次，否则「全部声明事件都有产出」恒缺 batch_extend
+        #   （r12 实测：缺产出：['batch_extend']，r11 注册时漏了本触发）。
+        #   已声明项重复追加 ⇒ 记 skipped 但仍写 trace 事件（合法触发路径）。
+        run(["loop", "batch-extend", "--loop", "a", "--actor", "team-lead",
+             "--batch", _bid, "--files", "scripts/harness.py", "--workspace", w])
         # 回归清单必须**跑齐** loop_a.regression_required（B20-④ 扩容后 7 项；
         # 动态取 yaml 现值——硬编码会在下次扩容时假红），且每个套件名真实
         # 存在（B19 真实性校验：未知名 ⇒ rc=2 拒绝 ⇒ batch_close 不落账本）。
@@ -375,6 +381,13 @@ def test_声明的全部事件都有代码产出():
 
         evs = _trace_events(w)
         missing = [e for e in DECLARED_EVENTS if e not in evs]
+        if not _gate_deck_real:
+            # 无 python-pptx ⇒ 占位 pptx 对 ooxml_lint 是 zip 损坏（rc=2）⇒
+            # r12 HAR-F2 起 gate 按运行错误 exit 4 直接返回（不写 lint_passed）
+            # ——这是正确行为，非缺口。缺依赖属环境受限 ⇒ 剔除该事件并明示。
+            _env_limited = [e for e in ("lint_passed",) if e in missing]
+            missing = [e for e in missing if e not in _env_limited]
+            print(f"⚠ 无 python-pptx：{_env_limited} 事件因环境限制未产出（非缺口，已豁免）")
         # ⚠ v3.28.7（R9b）：失败文案必须区分两类缺口——
         #   「本用例触发路径未覆盖该事件」＝真实缺口（守卫该红就红）；
         #   「工作区状态影响」＝非缺口（不得让守卫把前者误报成后者）。
