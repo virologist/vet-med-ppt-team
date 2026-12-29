@@ -4583,6 +4583,10 @@ def check_mirror_committed_parity(expert_dir):
 
     ⚠ **只读**：本项只调 `git ls-tree` 读提交树，**不写任何文件**。
     ⚠ **非 git 仓库 / 无 HEAD ⇒ 不判定**（返回 0，不阻断）——探测受阻 ≠ 实现缺陷。
+    ⚠ **r12 评审（ENS-F1，P1）**：`mirror_sync.py` 自身缺失/损坏（加载失败）**判红**
+      （return 1）——它是包内脚本，缺失/语法损坏属**包缺陷**，不是环境噪声；
+      同文件 [27]/[28] 口径＝「探测受阻不得洗成通过（假绿禁令）」。旧实现打印
+      「跳过」return 0 ⇒ 阻断项被静默旁路、结论区仍打「✅ 全部通过，可发布」。
     ⚠ 「镜像多出」（镜像有、根无）**只报告不阻断**：那多半是镜像里的历史残留，
       删不删是**人的决定**（默认的 `mirror_sync.py` 也不做删除传播）。
     """
@@ -4596,16 +4600,31 @@ def check_mirror_committed_parity(expert_dir):
     except Exception:
         pass
 
+    # r12 对抗式自审：先找**包自己**的 scripts/mirror_sync.py（expert_dir 侧），
+    # 找不到再退 repo_root——旧实现只看 repo_root（git 顶层）⇒ 包被放进别的
+    # git 仓库子目录时（顶层无该脚本）「加载失败」被误报成包缺陷（假红）。
+    _ms_path = os.path.join(os.path.abspath(expert_dir), "scripts", "mirror_sync.py")
+    if not os.path.exists(_ms_path):
+        _ms_path = os.path.join(repo_root, "scripts", "mirror_sync.py")
     try:
         import importlib.util as _ilu
-        _ms_path = os.path.join(repo_root, "scripts", "mirror_sync.py")
         _spec = _ilu.spec_from_file_location("_mirror_sync_probe", _ms_path)
         _ms = _ilu.module_from_spec(_spec)
         _spec.loader.exec_module(_ms)
+    except Exception as e:
+        print(f"[26/{N}] ✗ 无法加载 mirror_sync.py 取提交态（{type(e).__name__}: {e}）"
+              f"——探测受阻不得洗成通过（假绿禁令；同 [27]/[28] 口径）")
+        print("     → 修法：确认 scripts/mirror_sync.py 存在且可导入（语法正确）；"
+              "缺失/损坏属包缺陷，修复后重跑体检")
+        return 1
+    try:
         res = _ms.git_committed_parity(__import__("pathlib").Path(repo_root))
     except Exception as e:
-        print(f"[26/{N}] – 无法加载 mirror_sync.py 取提交态（{type(e).__name__}），跳过")
-        return 0
+        # 加载成功但调用期异常 ⇒ 同属探测受阻（不得洗成通过），文案如实区分
+        # 「加载失败 vs 调用期异常」（旧 try 把两者混报，r12 对抗式自审）。
+        print(f"[26/{N}] ✗ git_committed_parity 探测异常（{type(e).__name__}: {e}）"
+              f"——探测受阻不得洗成通过（假绿禁令）")
+        return 1
     if res is None:
         print(f"[26/{N}] – 非 git 仓库或无 HEAD，提交态比对不适用，跳过")
         return 0

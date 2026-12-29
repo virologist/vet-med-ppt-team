@@ -748,6 +748,47 @@ class TestDoctorCommittedParityGuard(unittest.TestCase):
         self.assertEqual(rc, 0,
                          f"仅工作区改动被判红（假红）\n{out}")
 
+    def test_T9d_missing_or_corrupt_mirror_sync_blocks(self):
+        """T9d（r12 · ENS-F1）：mirror_sync.py 缺失/损坏 ⇒ 探测受阻**不得**洗成通过。
+
+        病灶：[26] 的 except 分支打印「跳过」return 0 ⇒ 阻断项被静默旁路，
+        结论区仍打「✅ 全部通过，可发布」。同文件 [27]/[28] 口径＝
+        「探测受阻不得洗成通过（假绿禁令）」。
+        """
+        for variant, mutate in (
+            ("缺失", lambda p: p.unlink()),
+            ("语法损坏", lambda p: p.write_text("def broken(:\n", encoding="utf-8")),
+        ):
+            with self.subTest(variant=variant):
+                repo = self._make_repo(sync=True)
+                mutate(repo / "scripts" / "mirror_sync.py")
+                rc, out = self._run_check(repo)
+                self.assertNotEqual(
+                    rc, 0,
+                    f"mirror_sync.py {variant}仍判绿（探测受阻 fail-open = ENS-F1）\n{out}")
+                self.assertIn("无法加载", out)
+
+    def test_T9e_nested_package_in_foreign_git_repo_not_false_red(self):
+        """T9e（r12 · 对抗式自审）：包完好但被放进别的 git 仓库子目录时不得误红。
+
+        病灶：旧实现从 `git rev-parse --show-toplevel` 的仓库顶层加载
+        `<top>/scripts/mirror_sync.py`——顶层没有该脚本（包在子目录里）⇒
+        ENS-F1 的判红把「加载失败」误报成包缺陷（假红）。
+        """
+        outer = Path(tempfile.mkdtemp(prefix="vetmed-outer-", dir=str(self.tmp)))
+        self._git(outer, "init", "-q", ".")
+        nested = outer / "nestedpkg"
+        (nested / "scripts").mkdir(parents=True)
+        shutil.copy2(str(HERE / "mirror_sync.py"),
+                     str(nested / "scripts" / "mirror_sync.py"))
+        (nested / "doc.txt").write_text("DOC\n", encoding="utf-8")
+        self._git(outer, "add", "-A")
+        self._git(outer, "-c", "user.email=t@t", "-c", "user.name=t",
+                  "commit", "-qm", "init")
+        rc, out = self._run_check(nested)
+        self.assertEqual(rc, 0,
+                         f"嵌套于外部 git 仓库的完好包被误红（假红）\n{out}")
+
 
 class TestProductionNotPolluted(unittest.TestCase):
     """T8：本套件**绝不**污染生产 `packages/vet-med-ppt-team/`。
