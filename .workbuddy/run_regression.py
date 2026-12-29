@@ -67,6 +67,8 @@ SUITES = [
     # 2026-12-26（r3）：批次开工快照 + tpa 契约机器校验
     "test_batch_pre_edit",
     "test_tpa_contract",
+    # 2026-12-29（r12 · MIR-F9）：镜像同步纪律套件（D6/D9/D10 守卫）接入回归门
+    "test_mirror_sync",
 ]
 
 #: 体检脚本（慢，放最后；rc 单独看，不混入 7 套件结论）

@@ -340,9 +340,9 @@ segments:
 - id: harness.yaml#loop_a
   file: harness.yaml
   prefix: loop_a
-  key_count: 62
-  keys_sha256: e7417de6afb21ce79c9cf70b39de9ec4b0dd9704
-  leaf_unused: 12
+  key_count: 63
+  keys_sha256: d19aeb75e79ad4db1f3c379c804e63c4beeb8cda
+  leaf_unused: 13
   leaf_weak: 49
   consumer: 脚本
   disposition: 新增键须接线

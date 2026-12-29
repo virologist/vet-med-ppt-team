@@ -595,7 +595,10 @@ loop_a:
                         "test_deck_surgery", "test_cc_capability_probe",
                         "test_audit_evidence_gate",
                         # 2026-12-26（r3）：批次开工快照 + tpa 契约机器校验
-                        "test_batch_pre_edit", "test_tpa_contract"]
+                        "test_batch_pre_edit", "test_tpa_contract",
+                        # 2026-12-29（r12 · MIR-F9）：镜像同步纪律套件（D6/D9/D10 守卫）
+                        # 此前不在任何自动化门 ⇒ 守卫写完即沉睡
+                        "test_mirror_sync"]
   # v3.31.4 方案A（B1.3 裁决）：收批证据两层化——
   #   · regression_required          = 完整层（commit 后跑，含体检 [26] 提交态检查）
   #   · regression_required_pre_commit = 纯回归层（commit 前跑，**不含体检**——
@@ -609,7 +612,9 @@ loop_a:
                                    "test_host_broker_resilience",
                                    "test_deck_surgery", "test_cc_capability_probe",
                                    "test_audit_evidence_gate",
-                                   "test_batch_pre_edit", "test_tpa_contract"]
+                                   "test_batch_pre_edit", "test_tpa_contract",
+                                   # 2026-12-29（r12 · MIR-F9）：镜像同步纪律套件
+                                   "test_mirror_sync"]
   # R18-续（v3.28.8）：**单个回归套件的超时阈值**（秒）——体检第 7 项
   #   跑每个 test_*.py 时的单套件上限。
   #   病灶：此前是裸 `timeout=180` 硬编码 ⇒ 慢机/重负载下真套件被误判超时

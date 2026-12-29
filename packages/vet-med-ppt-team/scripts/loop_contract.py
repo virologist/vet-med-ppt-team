@@ -80,7 +80,9 @@ _FALLBACK = [
                              "test_deck_surgery", "test_cc_capability_probe",
                              "test_audit_evidence_gate",
                              # 2026-12-26（r3）：批次开工快照 + tpa 契约机器校验
-                             "test_batch_pre_edit", "test_tpa_contract"]),
+                             "test_batch_pre_edit", "test_tpa_contract",
+                             # 2026-12-29（r12 · MIR-F9）：镜像同步纪律套件
+                             "test_mirror_sync"]),
     ("baseline_fields", ["p0", "p1", "p2", "pages_physical", "pages_visible", "md5"]),
     ("report_format", "P0=6（基线 6，自引入 0）"),
     ("enabled", True),
