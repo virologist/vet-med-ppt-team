@@ -25,6 +25,9 @@
 > 例如"这版给一线从业者培训用、2 课时"必须在 intake 写明。
 > `intake.audience_layers` 落盘时**必须取 schema 里的四个 id**（`dazhuan` /
 > `jiceng_yixian` / `zhiye_benke_benke` / `yanjiusheng`），**不得自造层名**。
+> <!-- DOMAIN_EXAMPLE_BEGIN -->
+> 用户说「企业培训」「养殖场技术员」→ 落 `jiceng_yixian`（② 层别名，不另立层）。
+> <!-- DOMAIN_EXAMPLE_END -->
 
 ## 0. 使用方式
 

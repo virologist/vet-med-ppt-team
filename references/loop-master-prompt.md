@@ -58,6 +58,7 @@
 **已确认默认基线（v3.11.0，用户 2026-10-22 裁决，无特别说明时按此执行）**：
 <!-- DOMAIN_EXAMPLE_BEGIN -->
 - 受众：**四层** —— 大专 / 基层兽医及一线技术人员 / **职业本科与本科生（默认）** / 研究生；
+  「企业培训」「养殖场技术员」= ② 层别名，落 `jiceng_yixian`（不另立层）
 <!-- DOMAIN_EXAMPLE_END -->
   取 schema id：`dazhuan` / `jiceng_yixian` / `zhiye_benke_benke` / `yanjiusheng`
   → 参数单一数据源 = `references/audience-profile-schema.yaml`（**不得自造层名、不得另立定义**）；

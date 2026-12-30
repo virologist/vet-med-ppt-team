@@ -40,6 +40,9 @@ depth_scale:
     not_required: "—"
 
 # ── 四层受众（顺序即教学建议顺序）────────────────────────────────
+# r13（用户裁定③D）：每层新增机器可读的 font.body_min_pt —— 来源 course-profile-defaults.md
+#   §4.3「V2 正文字号下限」行（此前只写在那个文档里，机器零消费）。它只供 verify_deck 的
+#   「受众可读性」统计使用（只报告），**不是** body_min_pt（12pt 安全下限），不进门禁计数。
 audiences:
 
   - id: dazhuan
@@ -66,6 +69,8 @@ audiences:
       form: "高频短互动：判断对错、看图识病变、举手复述"
       freq_per_min: 10
     data_requirement: "结论性数字（发病率/死亡率）+ 来源；不要求统计量"
+    font:
+      body_min_pt: 20        # §4.3 V2 正文字号下限（① 大专）
 
   - id: jiceng_yixian
     name: 基层兽医及一线技术人员
@@ -92,6 +97,11 @@ audiences:
       form: "病例讨论、现场/视频演示、故障排查模拟、『如果是你怎么办』"
       freq_per_min: 15
     data_requirement: "现场可测指标（死淘率/料肉比/抗体滴度）+ 判读阈值 + 来源"
+    # r13（用户裁定②B）：企业培训不另立层——与本层是同一岗位面向（国家标准岗位面向
+    #   2-03-06 / 5-05-02），按别名路由；中职层待中职版专业教学标准原文确认后再议。
+    aliases: ["企业培训", "养殖场技术员"]
+    font:
+      body_min_pt: 20        # §4.3 V2 正文字号下限（② 现场投影条件差）
 
   - id: zhiye_benke_benke
     name: 职业本科与本科生
@@ -119,6 +129,8 @@ audiences:
       form: "每 10–15 min 一次提问 + 章节小结复述 + 思维导图"
       freq_per_min: 15
     data_requirement: "结论性数字 + 样本量与来源；关键数据逐条注来源与年份"
+    font:
+      body_min_pt: 18        # §4.3 V2 正文字号下限（③ 默认层）
 
   - id: yanjiusheng
     name: 研究生
@@ -145,6 +157,8 @@ audiences:
       form: "低频深度：文献精读讨论、方法学批判、研究设计推演"
       freq_per_min: 20
     data_requirement: "统计量检验、置信区间、效应量；必须有文献出处（年份 + DOI/PMID）"
+    font:
+      body_min_pt: 14        # §4.3 V2 正文字号下限（④ 研究生）
 
 # ── 校验规则（供 ensure_settings.py 第 16 项执行）────────────────
 validation:
