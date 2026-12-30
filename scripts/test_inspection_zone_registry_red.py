@@ -553,6 +553,13 @@ class TestJudgementMutantsAreKilled(unittest.TestCase):
         self.addCleanup(shutil.rmtree, td, ignore_errors=True)
         (td / "scripts").mkdir(parents=True, exist_ok=True)
         shutil.copy2(HERE / "ensure_settings.py", td / "scripts" / "ensure_settings.py")
+        # r17（ENS-F8）：`ensure_settings.py` 现在**按路径加载**共享豁免模块
+        #   `scripts/dangling_ref_exemptions.py` ⇒ mutant 的临时包根也必须带一份，
+        #   否则被测模块 import 失败 ⇒ FileNotFoundError（**布局问题**，
+        #   不是「判据没红」——与上方同型纪律）。
+        _exempt = HERE / "dangling_ref_exemptions.py"
+        if _exempt.is_file():
+            shutil.copy2(_exempt, td / "scripts" / "dangling_ref_exemptions.py")
         mutant = td / "scripts" / GUARD_FILE.name
         mutant.write_text(src.replace(old, new, 1), encoding="utf-8")
         for d in ("config", "references"):

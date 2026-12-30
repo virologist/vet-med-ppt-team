@@ -493,17 +493,14 @@ segments:
   consumer: 脚本
   disposition: 新增键须登记
   note: 图表类检查项（未实现项已登记）。
-- id: visual-rules.yaml#geometry
-  file: visual-rules.yaml
-  prefix: geometry
-  key_count: 1
-  keys_sha256: 93b2c5cecb199a93bc2cbc32fcf98e03151df4f5
-  leaf_unused: 0
-  leaf_weak: 1
-  consumer: 脚本
-  disposition: 新增键须登记
-  note: 版面外科阈值（offcanvas_tolerance_in 越界容差）。overlap_ratio 经 deck_surgery.load_rules
-    dict 视图间接消费（B2.6 后 surgery_deck 复用之），AST 归因为跨文件链故本段仅登记直读键。
+# r17（JD-F5/JD-F6）：visual-rules.yaml#geometry **移出免检区（块级消费段）**——
+#   本段的四个键（offcanvas_tolerance_in / footer_pos_ratio / footer_density_max_chars /
+#   overlap_ratio）自 2026-12-30 起全部由裁判侧**路径级**读取（verify_deck 读
+#   rules["geometry"][...]），不再是「父级被整块取走」的块级消费 ⇒ 第 18 项不再产出本段
+#   ⇒ 继续登记会让登记表与实时口径失配（守卫判红 = 恒真守卫假绿）。
+#   ⚠ 保护未丢：几何段**新增**的无人读取键仍由第 18 项死配置巡检判红（实测：探针键
+#   probe_unread_key 被报「末段键名 0 出现：1」）⇒ 本段只登记「块级免检」义务，
+#   不承担「无人读取」的检测职责。
 - id: visual-rules.yaml#density
   file: visual-rules.yaml
   prefix: density
