@@ -1474,3 +1474,84 @@ r13 前置门数字（477 份模拟）：2 份新增共 153 条 P0。r16 落地�
 - **白名单外 9 个含 pptx 的脚本**是否纳管（r15 记）。
 - **⑥C 之外**：r11/r12 队列其余（ENS-F2..F8、HAR-F4..F10、MIR-F3..F8、JD-F5..F8、
   RGF-F1、MACRO-05/07/08）。
+
+### 第 16 轮补充｜2026-12-30（r11/r12 队列 29 项挂账：现状核验 + 22 项落地 + 登记口径变更）
+
+用户指令（2026-12-30 15:36）：「先清 r11/r12 队列其余挂账」；
+裁定（16:18）：**MIR-F5 选 A（N=5）**、**ENS-F2 下轮单独做**、其余按推荐执行。
+
+批次 **b1798618808**（start_commit `cc694a9`，声明 13 文件）→ 见文末收批记录。
+
+#### 第一步：现状核验（先查证再动手）
+
+29 项历史挂账经**六路只读 Workflow**（6 代理 / 672 工具调用 / 35 分钟）逐项判定
+**当前真实状态**——后续多轮（r13–r16）可能已部分闭环 ⇒ **不凭旧台账假设**：
+- **已闭环，仅留档（8）**：ENS-F1 / MIR-F1 / JD-F4 / JD-F3 / HAR-F2 / HAR-F3 / MACRO-05 / MIR-F9。
+- **仍 OPEN/PARTIAL（21）**：ENS-F2..F8、HAR-F4..F10、JD-F1升级/F2/F5..F8、MIR-F3..F8、
+  RGF-F1、MACRO-07/08。
+- **需裁定（4）**：ENS-F3 / ENS-F8 / MACRO-07 / MIR-F5 ⇒ 用户裁定后落地（MIR-F5=A/N=5；
+  ENS-F2 下轮；其余按推荐）。
+- **需单独轮次（4）**：ENS-F2 / ENS-F4 / HAR-F10 / MACRO-08。
+- git 历史交叉核对：`ensure_settings.py` 自 r12（7b65ab5）未动、`mirror_sync.py` 自 r11（3c071b1）
+  未动、`check_contracts.py` 自 v3.31.3（5f6a350）未动 ⇒ **真病灶，非记录过时**。
+
+#### 三组并行落地（文件互斥，各带独立自检员；978 工具调用）
+
+| 组 | 项 | 文件 |
+|---|---|---|
+| A 体检+镜像 | ENS-F3/F5/F6/F7/F8、MIR-F3/F4/F5 | `ensure_settings.py`、`mirror_sync.py`、`test_mirror_sync.py`、`check_contracts.py` |
+| B harness 状态 | HAR-F4/F5/F6/F7/F8/F9 + **HAR-F11** | `harness.py`、`test_harness.py` |
+| C 判定层 | JD-F2/F5/F6/F7/F8 | `verify_deck.py`、`test_verify_deck.py`、`visual-rules.yaml` |
+
+**主理人合并项**（跨组地盘）：第 19 项漂移巡检的 `pairs` 列表加 4 键
+（`offcanvas_tolerance_in` / `note_max_chars` / `footer_pos_ratio` / `footer_density_max_chars`）
+—— 缺此步则「改了 yaml 忘改回退值」的漂移**静默存在**（r2 口径漂移 P0 的活通道）。
+**实证能红**：临时把 `_FALLBACK.offcanvas_tolerance_in` 改 0.3 ⇒ 第 19 项判红
+「`_FALLBACK=0.3 ≠ yaml=0.25`」。
+
+#### 本轮引入并当场修掉的两处缺陷（自检员之外，主理人复核发现）
+
+- **[high] 共享豁免模块在**导入期**加载 ⇒ 11 个测试连锁报错**：
+  `ensure_settings.py` 被 `test_dead_config_disposition` 等**单独复制**到临时目录后按路径加载
+  ⇒ 导入期就 `import` 共享模块 ⇒ FileNotFoundError ⇒ **11 errors**（失败原因与被测行为无关）。
+  ⇒ 改为**惰性**（首次真正用到时加载并缓存）⇒ 导入期零依赖，复制单文件仍可加载。
+  `check_contracts.py` 同步惰性化（同型隐患）。
+- **[high] zone registry 守卫 4 例变红（恒真守卫＝假绿）**：JD-F5 把 geometry 的读取从
+  「块级」升级为「路径级」⇒ 第 18 项**不再产出** geometry 段 ⇒ 登记表条目失配。
+  ⇒ **正确处置不是让它变绿，而是把登记口径对齐现实**：geometry 段四键全部路径级读取 ⇒
+  不再是「块级消费段」⇒ **移出免检区**（58 段 → 57 段），
+  ⚠ 保护未丢：新增的无人读取键仍由第 18 项死配置巡检判红（实测探针键 `probe_unread_key`
+  被报「末段键名 0 出现：1」）⇒ 该段只承担「块级免检」义务，不承担「无人读取」检测职责。
+  ⇒ 同步后 zone 守卫 **21 passed**、`sync_zone_registry` 预演 **57/57 已对齐**。
+
+#### 测试基线变化
+
+- `test_verify_deck` 52 → **67**（JD 组 +15）；`test_contracts` 35 → **39**（ENS-F8 +4）；
+  `test_harness` 28 → **35**（HAR 组 +7）；`test_mirror_sync` 30 → **54**（+24）；
+  `test_loop_contract` 101 passed；`test_inspection_zone_registry_red` 21 passed；
+  `test_dead_config_disposition` 36 passed。
+- 新增共享模块 `scripts/dangling_ref_exemptions.py`（豁免单一源）。
+
+#### 验证
+
+- **全量回归 17/17 rc=0**（batch `b1798618808` / start_commit `cc694a9`），
+  `ensure_settings` rc=0「✅ 全部通过，可发布」。
+- **真包两轨零告警**：悬空引用检查改前改后一致（C8 0 处 / 第 17 项 rc=0）
+  ⇒ 统一豁免**未引入假阳性**（本包铁律：假阳性必须为零）。
+- **镜像同步零差异**（228 受管文件逐字节一致）；**MIR-F5 实证**：删 37 旧备份、留 5 份、
+  运行时残留另清 72 个。
+
+#### 挂账（未动，如实保留）
+
+- **[既有失败·非本轮引入] `test_contracts.py::TestNextCommand::test_T7_positive_runs_and_reports`**：
+  `harness.py next` 输出无「卡住」字样 ⇒ 用例红。**HEAD 干净 worktree 同样红**（实测）⇒ 与本轮无关，
+  本轮不修，留待单独处置。
+- **[medium] normAutofit / fontScale 零建模**（r16 记，渲染层假绿，结构性不可见于本证据体系）。
+- **[low] 4 项需单独轮次**：ENS-F2（体检并行化，用户裁定**下轮单独做**）、ENS-F4、
+  HAR-F10、MACRO-08。
+- **[low] `single_writer_check` 仍统一读 `loop_b.single_writer`**、`loop defaults --loop a`
+  输出仍标 `"loop": "B"`、`cmd_trend` 与 `_spans_without_envelope` 仍有解析失败静默 continue
+  （HAR 组自检员指出，与 HAR-F9 同型未修）。
+- **[low] 联邦真源路径解析缺陷**：`test_batch_gate_b21.py` / `b23.py` 的 `SHARED_CORE` 解析到
+  `<repo>/shared-core`（真源在 `vendor/shared-core/`）⇒ **基线 HEAD 同样失败** ⇒ 既有缺陷，
+  建议按「联邦真源路径解析」单独立项（**不得**记为环境问题）。
