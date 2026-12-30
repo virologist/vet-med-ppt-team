@@ -24,12 +24,16 @@ v3.16.0（假绿修复 —— 实测事故，不是理论风险）：
 退出码（直跑）：0=全通过 1=有用例失败
 """
 
+import contextlib
+import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PKG = os.path.dirname(HERE)
@@ -656,6 +660,376 @@ def test_gate_verify_deck缺失按运行错误4非P2码3():
               has_tid, str(gate_recs[-1] if gate_recs else recs)[:200])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+# ═════════════════════ HAR 状态层（r17 · HAR-F4~F9）═════════════════════
+def test_loop_start_持状态锁_HAR_F4():
+    """HAR-F4：loop start 的读-判-写事务必须持 _StateLock。
+
+    病灶：cmd_loop 的 start 分支直接 _read_loop_state → _write_loop_state，
+    未走 _StateLock（同函数其余写状态分支都持锁）⇒ 两个 harness 进程并发
+    start / 与 resume 并发时后写者覆盖先写者（丢更新）。
+    判法：外部进程先把 loopB 锁文件排他锁住 2 秒，再跑 loop start —— 若真的
+    走了同一把锁则必须等待（用时 ≥1.5s）；旧实现不持锁，立刻返回。
+    """
+    with _ws() as w, tempfile.TemporaryDirectory() as ov:
+        deck = os.path.join(w, "f4_deck.pptx")
+        with open(deck, "wb") as f:
+            f.write(b"not-a-real-pptx")   # start 只校验后缀 + 算 sha256，不解析
+        lock_p = os.path.join(ov, "loopB_state.json.lock")
+        env = dict(os.environ)
+        env["VET_LOOP_STATE_OVERRIDE"] = ov
+        helper = (
+            "import fcntl, sys, time\n"
+            "f = open(sys.argv[1], 'a+')\n"
+            "fcntl.flock(f.fileno(), fcntl.LOCK_EX)\n"
+            "print('LOCKED', flush=True)\n"
+            "time.sleep(2.0)\n"
+            "fcntl.flock(f.fileno(), fcntl.LOCK_UN)\n"
+            "print('RELEASED', flush=True)\n"
+        )
+        holder = subprocess.Popen([sys.executable, "-c", helper, lock_p],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  text=True, env=env)
+        rc, err, elapsed = None, "", 0.0
+        try:
+            first = holder.stdout.readline().strip()
+            if first != "LOCKED":
+                check("HAR-F4 持锁助手就绪", False,
+                      f"line={first!r} err={holder.stderr.read()[:200]}")
+            t0 = time.monotonic()
+            try:
+                p = subprocess.run([sys.executable, HARNESS, "loop", "start",
+                                    "--deck", deck, "--workspace", w,
+                                    "--actor", "team-lead"],
+                                   capture_output=True, text=True, timeout=20, env=env)
+                rc, err = p.returncode, p.stderr
+            finally:
+                elapsed = time.monotonic() - t0
+        finally:
+            try:
+                holder.kill()
+            except Exception:
+                pass
+        check("HAR-F4: loop start 等待 _StateLock 释放（持锁 2s ⇒ 用时 ≥1.5s）",
+              rc == 0 and elapsed >= 1.5,
+              f"rc={rc} elapsed={elapsed:.2f}s err={err[:200]}")
+
+
+def test_state_lock_flock失败不得静默继续_HAR_F5():
+    """HAR-F5：flock 失败（超时/OSError）须显式告警 + 写 trace + 拒绝继续。
+
+    病灶：_StateLock.__enter__ 捕获 OSError 后只打一行 stderr 就按「已加锁」继续
+    ⇒ 两个进程并发写丢更新，且 trace 里查不到锁失败（违反 require_disclosure）。
+    判法：monkeypatch fcntl.flock 抛错，断言 ① stderr 告警 ② trace 写 degrade
+    ③ 抛异常 ④ run_command（CLI 统一出口）转成非零退出码 4。
+    """
+    import errno
+    import fcntl
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    import harness
+    with _ws() as w:
+        real_flock = fcntl.flock
+        # ① OSError（非「被占用」类）：应立即失败
+        def _raise_oserror(fd, op):
+            raise OSError(errno.EINVAL, "Invalid argument")
+        fcntl.flock = _raise_oserror
+        err = io.StringIO()
+        raised = None
+        try:
+            with contextlib.redirect_stderr(err):
+                with harness._StateLock(w, "b", timeout=0.3):
+                    pass
+        except Exception as e:  # noqa: BLE001
+            raised = e
+        finally:
+            fcntl.flock = real_flock
+        tp = os.path.join(w, ".workbuddy", "harness_trace.jsonl")
+        recs = []
+        if os.path.exists(tp):
+            with open(tp, encoding="utf-8") as f:
+                recs = [json.loads(x) for x in f if x.strip()]
+        degrade = [r for r in recs if r.get("event") == "degrade"
+                   and "state_lock" in json.dumps(r, ensure_ascii=False)]
+        check("HAR-F5: flock OSError 抛异常（不静默按已加锁继续）",
+              raised is not None, f"raised={raised!r}")
+        check("HAR-F5: flock 失败显式告警（stderr）",
+              ("锁" in err.getvalue() or "lock" in err.getvalue().lower()),
+              err.getvalue()[:200])
+        check("HAR-F5: flock 失败写 degrade trace（require_disclosure）",
+              bool(degrade), str(recs)[:300])
+
+        # ② 锁超时经 run_command 统一出口 → 非零退出码（4=运行错误）
+        def _raise_blocking(fd, op):
+            raise BlockingIOError(errno.EAGAIN, "Resource temporarily unavailable")
+        fcntl.flock = _raise_blocking
+        rc_cli, err2 = None, io.StringIO()
+        try:
+            def _fake_cmd(a):
+                with harness._StateLock(w, "b", timeout=0.2):
+                    return 0
+            ns = types.SimpleNamespace(func=_fake_cmd, workspace=w)
+            with contextlib.redirect_stdout(io.StringIO()), \
+                    contextlib.redirect_stderr(err2):
+                rc_cli = harness.run_command(ns)
+        finally:
+            fcntl.flock = real_flock
+        check("HAR-F5: 锁超时经 run_command 返回非零退出码（4）", rc_cli == 4,
+              f"rc={rc_cli} err={err2.getvalue()[:200]}")
+
+
+def test_gate1_check_状态路径取自唯一源_HAR_F6():
+    """HAR-F6：cmd_gate1_check 不得硬编码 state 路径，须与配置/state_path(w) 同源。
+
+    病灶：lpath/tpath 直接拼 <w>/.workbuddy/loopB_state.json / task_state.json，
+    绕过 loop_contract.state_path（harness.yaml#loop_b.state_file 唯一源）与
+    state_path(w) —— 改配置/重定向后 gate1-check 仍读旧位置（读到的 intake 为空）。
+    判法：① 用 VET_LOOP_STATE_OVERRIDE 把 Loop B 状态重定向后，gate1-check 必须读到它；
+         ② monkeypatch harness.state_path 指向自定义文件后，gate1-check 必须读到它。
+    """
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    import harness
+    with _ws() as w:
+        # ① Loop B 状态走 loop_contract.state_path（配置唯一源 + override）
+        with tempfile.TemporaryDirectory() as ov:
+            with open(os.path.join(ov, "loopB_state.json"), "w", encoding="utf-8") as f:
+                json.dump({"intake": {"audience": "已确认"}}, f, ensure_ascii=False)
+            env = dict(os.environ)
+            env["VET_LOOP_STATE_OVERRIDE"] = ov
+            p = subprocess.run([sys.executable, HARNESS, "gate1-check",
+                                "--workspace", w, "--json"],
+                               capture_output=True, text=True, env=env)
+            try:
+                data = json.loads(p.stdout)
+                item = next(i for i in data["items"] if i["id"] == "audience")
+                ok1 = item["ready"] is True
+            except Exception:
+                ok1, data = False, None
+            check("HAR-F6: gate1-check 的 Loop B 状态路径走 loop_contract 配置唯一源",
+                  ok1, p.stdout[:300] + " | " + p.stderr[:200])
+
+        # ② task_state 走 state_path(w)（可被替换的唯一入口）
+        custom = os.path.join(w, "alt_task_state.json")
+        with open(custom, "w", encoding="utf-8") as f:
+            json.dump({"intake": {"audience": "已确认"}}, f, ensure_ascii=False)
+        orig = harness.state_path
+        harness.state_path = lambda _w: custom
+        try:
+            args = types.SimpleNamespace(workspace=w, json=True, task_id="",
+                                         allow_no_carrier=False)
+            so = io.StringIO()
+            with contextlib.redirect_stdout(so), contextlib.redirect_stderr(io.StringIO()):
+                harness.cmd_gate1_check(args)
+            try:
+                data2 = json.loads(so.getvalue())
+                item2 = next(i for i in data2["items"] if i["id"] == "audience")
+                ok2 = item2["ready"] is True
+            except Exception:
+                ok2 = False
+        finally:
+            harness.state_path = orig
+        check("HAR-F6: gate1-check 的 task_state 路径经 state_path(w) 唯一入口",
+              ok2, so.getvalue()[:300])
+
+
+def test_loop_a_状态分流不碰LoopB_HAR_F7():
+    """HAR-F7：--loop a 的非批次动作必须读写 loopA_state.json，不得碰 Loop B 状态。
+
+    病灶：cmd_loop 在 start 之后对所有动作硬编码 _read_loop_state(w, "b") /
+    _StateLock(w, "b") / _write_loop_state(w, "b", ...)：`--loop a` 的
+    status/resume 等动作读写的都是 Loop B 账本（跨环污染）。
+    """
+    with _ws() as w, tempfile.TemporaryDirectory() as ov:
+        pA = os.path.join(ov, "loopA_state.json")
+        pB = os.path.join(ov, "loopB_state.json")
+        with open(pA, "w", encoding="utf-8") as f:
+            json.dump({"task_id": "LOOP-A-MARKER", "items": {}, "current_round": 3,
+                       "history": []}, f, ensure_ascii=False)
+        with open(pB, "w", encoding="utf-8") as f:
+            json.dump({"task_id": "LOOP-B-MARKER", "items": {}, "current_round": 1,
+                       "awaiting_user_confirm": False, "history": []},
+                      f, ensure_ascii=False)
+        b_before = open(pB, encoding="utf-8").read()
+        env = dict(os.environ)
+        env["VET_LOOP_STATE_OVERRIDE"] = ov
+
+        def _run_env(args, _env=None):
+            return subprocess.run([sys.executable, HARNESS] + args,
+                                  capture_output=True, text=True,
+                                  env=_env if _env is not None else env)
+
+        # ① 只读动作 status --loop a 读 Loop A（此前读 Loop B）
+        p = _run_env(["loop", "status", "--loop", "a", "--workspace", w])
+        try:
+            data = json.loads(p.stdout)
+            ok_status = p.returncode == 0 and data.get("task_id") == "LOOP-A-MARKER"
+        except Exception:
+            ok_status = False
+        check("HAR-F7: loop status --loop a 读 loopA_state.json（非 Loop B）",
+              ok_status, f"rc={p.returncode} out={p.stdout[:200]} err={p.stderr[:200]}")
+
+        # ② 写动作 resume --loop a 写 Loop A，Loop B 字节不变
+        p2 = _run_env(["loop", "resume", "--loop", "a", "--workspace", w])
+        b_after = open(pB, encoding="utf-8").read()
+        try:
+            a_after = json.load(open(pA, encoding="utf-8"))
+            ok_resume = (p2.returncode == 0
+                         and a_after.get("awaiting_user_confirm") is True
+                         and any(h.get("action") == "resume"
+                                 for h in (a_after.get("history") or [])))
+        except Exception:
+            ok_resume = False
+        check("HAR-F7: loop resume --loop a 写 loopA_state.json 且 Loop B 原样不动",
+              ok_resume and b_after == b_before,
+              f"rc={p2.returncode} b_changed={b_after != b_before} err={p2.stderr[:200]}")
+
+        # ③ start --loop a 不得写 Loop B（start 属 Loop B：用法错误拒收）
+        with _ws() as w2, tempfile.TemporaryDirectory() as ov2:
+            deck = os.path.join(w2, "f7_deck.pptx")
+            with open(deck, "wb") as f:
+                f.write(b"not-a-real-pptx")
+            env2 = dict(os.environ)
+            env2["VET_LOOP_STATE_OVERRIDE"] = ov2
+            p3 = _run_env(["loop", "start", "--loop", "a", "--deck", deck,
+                           "--workspace", w2, "--actor", "team-lead"], _env=env2)
+            wrote_b = os.path.exists(os.path.join(ov2, "loopB_state.json"))
+            check("HAR-F7: loop start --loop a 不写 Loop B（用法错误拒收）",
+                  p3.returncode != 0 and not wrote_b,
+                  f"rc={p3.returncode} wrote_b={wrote_b} "
+                  f"out={p3.stdout[:120]} err={p3.stderr[:160]}")
+
+
+def test_sweep_deck_registry走原子写_HAR_F8():
+    """HAR-F8：sweep 写 deck_registry.json 必须走原子写（临时文件 + rename）。
+
+    病灶：裸 open(reg_p, "w") 截断后 json.dump —— 中途崩溃/并发读者会看到半截
+    JSON（解析失败 ⇒ 台账被当空/重算）。同包既有范式 = _atomic_write_json。
+    判法：monkeypatch _atomic_write_json 做探针，sweep 必须经它写 registry。
+    """
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    import harness
+    with _ws() as w:
+        root = os.path.join(w, "decks")
+        os.makedirs(root)
+        with open(os.path.join(root, "bad.pptx"), "wb") as f:
+            f.write(b"not a zip file")   # 门禁会报错，但 sweep 仍须落 deck_registry
+        calls = []
+        orig = harness._atomic_write_json
+
+        def _spy(path, obj):
+            calls.append((os.path.abspath(path), obj))
+            return orig(path, obj)
+
+        harness._atomic_write_json = _spy
+        try:
+            args = types.SimpleNamespace(root=root, hours=1.0, level="P0",
+                                         max_decks=1, workspace=w, actor="harness")
+            with contextlib.redirect_stdout(io.StringIO()), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                rc = harness.cmd_sweep(args)
+        finally:
+            harness._atomic_write_json = orig
+        reg_p = os.path.join(w, ".workbuddy", "deck_registry.json")
+        hit = any(p == os.path.abspath(reg_p) for p, _ in calls)
+        data = {}
+        if os.path.isfile(reg_p):
+            try:
+                data = json.load(open(reg_p, encoding="utf-8"))
+            except Exception:
+                data = {}
+        check("HAR-F8: sweep 写 deck_registry.json 走 _atomic_write_json（原子写）",
+              hit and bool(data),
+              f"calls={[c[0] for c in calls]} rc={rc} keys={list(data)[:5]}")
+
+
+def test_trace_report_解析失败行计数报告_HAR_F9():
+    """HAR-F9：trace report 对解析失败行不得静默 continue，必须计数并报告。
+
+    病灶：json.loads 失败直接 continue ⇒ 真实失败行被吞，report 看起来"全绿"
+    （events_total 少算、也看不出 trace 文件已损坏）。
+    判法：往 trace 塞 1 条合法 + 2 条坏行，report 必须报 parse_failures=2 并给出
+    「N 行解析失败」提示；合法行仍正常统计（events_total=1）。
+    """
+    with _ws() as w:
+        tp = os.path.join(w, ".workbuddy", "harness_trace.jsonl")
+        os.makedirs(os.path.dirname(tp), exist_ok=True)
+        with open(tp, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": "2026-12-30T10:00:00+08:00", "event": "spawn",
+                                "actor": "pedagogy-architect", "detail": {}},
+                               ensure_ascii=False) + "\n")
+            f.write("{这不是合法 JSON\n")
+            f.write('{"ts": "2026-12-30T10:01:00+08:00", "event": \n')
+        rc, out, err = run(["trace", "report", "--workspace", w])
+        try:
+            rep = json.loads(out)
+            ok = (rc == 0
+                  and rep.get("parse_failures") == 2
+                  and "解析失败" in str(rep.get("parse_failures_hint", ""))
+                  and rep.get("events_total") == 1)
+        except Exception:
+            ok = False
+        check("HAR-F9: trace report 计数并报告解析失败行（不静默吞行）",
+              ok, f"rc={rc} out={out[:300]} err={err[:160]}")
+
+
+def test_loop_a_批次门与动作共用同一把锁_HAR_F11():
+    """HAR-F11：写 Loop A 账本的所有路径必须持**同一把**锁。
+
+    病灶（HAR-F7 引入的连带面）：HAR-F7 把 `--loop a` 的非批次动作改指到
+    loop_a.state_file（`<包>/.workbuddy/loopA_state.json`）⇒ 它们与批次门
+    (_loop_batch) 写**同一个文件**。但两者的锁不同：
+      · cmd_loop 非批次动作 ⇒ _StateLock(w, "a") ⇒ 锁文件 <包>/.workbuddy/loopA_state.json.lock
+      · _loop_batch（batch-open/close/gc）⇒ 完全不持锁（裸 _atomic_write_json）
+    ⇒ 两个写者互不排斥 ⇒ 并发时后写者用旧快照覆盖先写者（丢更新）；
+      且批次门的读-判-写事务也不受保护。
+
+    判法：外部进程排他锁住 Loop A 账本 2 秒，再跑 batch-open --loop a ——
+    若批次门与动作共用一把锁，它必须等待（用时 ≥1.5s）；旧实现不持锁，立刻返回。
+    """
+    with tempfile.TemporaryDirectory() as ov:
+        env = dict(os.environ)
+        env["VET_LOOP_STATE_OVERRIDE"] = ov   # 把 Loop A 账本重定向到临时目录
+        lock_p = os.path.join(ov, "loopA_state.json.lock")
+        helper = (
+            "import fcntl, sys, time\n"
+            "f = open(sys.argv[1], 'a+')\n"
+            "fcntl.flock(f.fileno(), fcntl.LOCK_EX)\n"
+            "print('LOCKED', flush=True)\n"
+            "time.sleep(2.0)\n"
+            "fcntl.flock(f.fileno(), fcntl.LOCK_UN)\n"
+            "print('RELEASED', flush=True)\n"
+        )
+        holder = subprocess.Popen([sys.executable, "-c", helper, lock_p],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  text=True, env=env)
+        rc, err, elapsed = None, "", 0.0
+        try:
+            first = holder.stdout.readline().strip()
+            if first != "LOCKED":
+                check("HAR-F11 持锁助手就绪", False,
+                      f"line={first!r} err={holder.stderr.read()[:200]}")
+            t0 = time.monotonic()
+            try:
+                p = subprocess.run([sys.executable, HARNESS, "loop", "batch-open",
+                                    "--loop", "a", "--actor", "team-lead",
+                                    "--note", "HAR-F11 锁检验",
+                                    "--files", "scripts/harness.py",
+                                    "--workspace", ov],
+                                   capture_output=True, text=True, timeout=60, env=env)
+                rc, err = p.returncode, p.stderr
+            finally:
+                elapsed = time.monotonic() - t0
+        finally:
+            try:
+                holder.kill()
+            except Exception:
+                pass
+        check("HAR-F11: 批次门写 Loop A 账本须等待 _StateLock（与 --loop a 动作同一把锁）",
+              elapsed >= 1.5,
+              f"rc={rc} elapsed={elapsed:.2f}s err={err[:200]}")
 
 
 # ══════════════════════════ 直跑入口 ══════════════════════════

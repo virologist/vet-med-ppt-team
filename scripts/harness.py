@@ -121,6 +121,7 @@ v3.17.0（单一数据源 / 裁判规则落地 / 质量收敛批）：
 """
 
 import argparse
+import errno
 import hashlib    # v3.9.0：Loop B 冻结/失效判定与原件只读核验的 sha256 证据
 import json
 import os
@@ -2151,7 +2152,7 @@ def _knowledge_channel_state(w):
     if not os.path.isfile(p):
         return False, f"外部工具配置缺失：{p}"
     probe = {}
-    sp = os.path.join(os.path.abspath(w), ".workbuddy", "task_state.json")
+    sp = state_path(w)   # HAR-F6：与 state_path(w) 唯一入口同源（不硬编码 .workbuddy）
     if os.path.isfile(sp):
         try:
             with open(sp, encoding="utf-8") as f:
@@ -2296,8 +2297,10 @@ def cmd_gate1_check(args):
 
     # ── 收集各冻结项的就绪状态 ────────────────────────────────────
     # intake 来源：优先 Loop B 状态文件（intake 字段），其次 task_state.json
+    # HAR-F6：路径必须走唯一源（loop_contract.state_path / state_path(w)），
+    #   不得在此硬编码 .workbuddy/loopB_state.json——否则改配置/重定向不生效。
     intake = {}
-    lpath = os.path.join(os.path.abspath(w), ".workbuddy", "loopB_state.json")
+    lpath = _loop_state_path(w, "b")
     if os.path.isfile(lpath):
         try:
             with open(lpath, encoding="utf-8") as f:
@@ -2307,7 +2310,7 @@ def cmd_gate1_check(args):
         except Exception:
             intake = {}
     if not intake:
-        tpath = os.path.join(os.path.abspath(w), ".workbuddy", "task_state.json")
+        tpath = state_path(w)
         if os.path.isfile(tpath):
             try:
                 with open(tpath, encoding="utf-8") as f:
@@ -3512,6 +3515,9 @@ def cmd_trace(args):
             print("（无 trace 记录）")
             return 0
         ev, by_event, by_actor, dead_event_count = [], {}, {}, 0
+        # HAR-F9：解析失败行必须计数并报告，不得静默 continue 吞掉（真实失败行
+        # 被吞后 report 看起来全绿，既少算 events_total 也看不出 trace 已损坏）。
+        parse_failures = 0
         with open(p, encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
@@ -3520,6 +3526,11 @@ def cmd_trace(args):
                 try:
                     r = json.loads(line)
                 except Exception:
+                    parse_failures += 1
+                    continue
+                if not isinstance(r, dict):
+                    # 合法 JSON 但不是 trace 记录（数组/标量）——同样计入，不静默丢
+                    parse_failures += 1
                     continue
                 ev.append(r)
                 # v3.4.0 R3-1：event='event' 是 trace log 漏写 --event 的死值
@@ -3527,6 +3538,9 @@ def cmd_trace(args):
                     dead_event_count += 1
                 by_event[r.get("event")] = by_event.get(r.get("event"), 0) + 1
                 by_actor[r.get("actor")] = by_actor.get(r.get("actor"), 0) + 1
+        if parse_failures:
+            print(f"⚠ trace 有 {parse_failures} 行解析失败（{p}）——"
+                  f"已计入 parse_failures，未进入统计", file=sys.stderr)
         # v3.4.0 R3-3：已知 6 成员 vs 实际 actor 缺口
         expected_actors = {"vet-med-ppt-team-team-lead", "dvm-content-expert",
                            "pedagogy-architect", "visual-slide-designer",
@@ -3569,6 +3583,11 @@ def cmd_trace(args):
         observed = set(by_event.keys())
         declared_missing = [e for e in declared if e not in observed]
         out = {"events_total": len(ev), "by_event": by_event, "by_actor": by_actor,
+               # HAR-F9：解析失败行计数（如实报告，不静默丢；按既有口径只报告不阻断）
+               "parse_failures": parse_failures,
+               "parse_failures_hint": (
+                   f"{parse_failures} 行解析失败（trace 行非合法 JSON 对象）——未计入统计；"
+                   f"请检查 trace 文件：{p}" if parse_failures else "ok"),
                "stage_seconds": {k: v for k, v in spans.items()},
                "stage_seconds_status": "未启用 stage 追踪（需显式发 stage_enter/exit 事件）" if not spans else "ok",
                "declared_events": declared,
@@ -5469,6 +5488,10 @@ def _loop_mark_writer(st, actor):
     return st
 
 
+class _StateLockError(Exception):
+    """取状态锁失败（超时 / OSError）：调用方必须非零退出，不得按「已加锁」继续。"""
+
+
 class _StateLock:
     """状态文件的跨进程文件锁（v3.12.0；v3.17.0 泛化到 task_state.json）。
 
@@ -5487,39 +5510,90 @@ class _StateLock:
       但**并发写丢更新/半写**是同一个问题，故复用同一把锁的实现（不再各写一套）。
       ⚠ flock 绑定在 open file description 上：**同一进程重复加锁会自死锁**，
         故调用方需用 write_state(..., locked=True) 表达"我已持锁"。
+
+    v3.32.0（HAR-F5）：**flock 失败不再静默继续**。
+      旧实现捕获 OSError 后只打一行 stderr 就 return self —— 调用方以为"已加锁"
+      照常读-改-写，两个进程并发写仍会丢更新；而且 trace 里查不到这次锁失败，
+      违反 fallback.require_disclosure「降级必须显式声明」。
+      现口径：
+        · OSError / 超时 ⇒ 显式告警 + 写 trace（event=degrade）+ 抛 _StateLockError
+          ⇒ 经 run_command 统一出口变非零退出（4），拒绝在不可靠互斥下继续；
+        · 无 fcntl（Windows）⇒ 显式告警 + 写 trace（明确降级为进程内互斥后继续）。
+      ⚠ timeout 此前是死参数（flock(LOCK_EX) 无限阻塞）；现用 LOCK_NB 轮询
+        真正兑现超时预算，超时即按失败处理（不再无限等待）。
     """
 
     def __init__(self, w, loop=None, timeout=5.0, path=None):
+        self.w = w
+        self.loop = loop
         self.path = path if path else _state_lock_path(w, loop)
         self.timeout = timeout
         self._fh = None
+        self._acquired = False
+
+    def _disclose(self, kind, msg, exc=None):
+        """锁失败必须显式告警 + 落 trace（fallback.require_disclosure=true）。"""
+        print(msg, file=sys.stderr)
+        try:
+            cfg, _ = load_cfg()
+            detail = {"component": "state_lock", "kind": kind,
+                      "lock_path": self.path, "loop": self.loop or "task_state",
+                      "timeout_s": self.timeout, "message": msg[:500]}
+            if exc is not None:
+                detail["exception"] = f"{type(exc).__name__}: {exc}"
+            _trace(self.w, cfg, "degrade", "harness", detail)
+        except Exception as te:
+            # trace 写失败不得掩盖原始锁失败（告警已在上面打出）
+            print(f"⚠ 状态锁失败事件未能写入 trace：{te}", file=sys.stderr)
+
+    def _close_fh(self):
+        if self._fh is not None:
+            try:
+                self._fh.close()
+            except Exception:
+                pass
+            self._fh = None
 
     def __enter__(self):
         ensure_dir(os.path.dirname(self.path))   # ⚠ v3.31.1：不用 os.makedirs(exist_ok=True)（宿主 broker 会拦）
         self._fh = open(self.path, "a+")
         try:
             import fcntl
-            fcntl.flock(self._fh.fileno(), fcntl.LOCK_EX)
         except ImportError:
-            # Windows / 无 fcntl：退化为进程内锁（只防线程，不防跨进程），显式告警
-            print("⚠ 无 fcntl，Loop 状态锁退化为进程内（跨进程并发写仍需串行调度）",
-                  file=sys.stderr)
-        except OSError as e:
-            print(f"⚠ 取 Loop 状态锁失败：{e}（继续，可能有并发写风险）", file=sys.stderr)
-        return self
+            # Windows / 无 fcntl：退化为进程内锁（只防线程，不防跨进程）——明确降级并留痕
+            self._disclose("no_fcntl",
+                           "⚠ 无 fcntl，Loop 状态锁退化为进程内（跨进程并发写仍需串行调度）")
+            return self
+        deadline = time.monotonic() + max(0.0, float(self.timeout or 0))
+        while True:
+            try:
+                fcntl.flock(self._fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                self._acquired = True
+                return self
+            except OSError as e:
+                # EACCES / EAGAIN = 其他进程正持有锁 ⇒ 在超时预算内轮询重试
+                held = e.errno in (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK)
+                if held and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                    continue
+                kind = "timeout" if held else "oserror"
+                msg = (f"⚠ 取状态锁失败（{'超时' if held else 'OSError'}）：{e}"
+                       f"（{self.path}）——拒绝按「已加锁」继续"
+                       f"（两个 harness 进程并发写会丢更新）")
+                self._close_fh()
+                self._disclose(kind, msg, e)
+                raise _StateLockError(msg) from e
 
     def __exit__(self, *exc):
         if self._fh is not None:
-            try:
-                import fcntl
-                fcntl.flock(self._fh.fileno(), fcntl.LOCK_UN)
-            except Exception:
-                pass
-            try:
-                self._fh.close()
-            except Exception:
-                pass
-            self._fh = None
+            if self._acquired:
+                try:
+                    import fcntl
+                    fcntl.flock(self._fh.fileno(), fcntl.LOCK_UN)
+                except Exception:
+                    pass
+            self._close_fh()
+        self._acquired = False
         return False   # 不吞异常
 
 
@@ -6411,9 +6485,32 @@ def _loop_batch(args, cfg, w, actor=""):
         自评失真入口（自评失真在本包已反复造成返工）。
 
     ⚠ 状态文件走 loop_a.state_file（**包目录**下），与 Loop B 状态互不干扰。
+
+    ⚠ v3.32.0（HAR-F11）：批次门与 `--loop a` 的非批次动作写**同一个** Loop A
+    账本（loop_a.state_file）⇒ 两个写者必须共用同一把锁，否则并发时后写者
+    用旧快照覆盖先写者（丢更新），且批次门的读-判-写事务完全不受保护。
+    锁取 _StateLock(w, "a")（= 账本路径 + ".lock"）⇒ 与 cmd_loop 的
+    `--loop a` 分支完全一致 ⇒ 两边互斥。
+    ⚠ batch-status 是**只读**：写方走原子写（临时文件 → rename）⇒ 读方只会
+    看到旧版或新版、不会看到半截态 ⇒ 只读不持锁（免被写方长事务无谓阻塞）。
     """
-    lc = _lc()
-    st, path = _loop_a_state(cfg, w)
+    action = getattr(args, "action", "")
+    if action == "batch-status":
+        lc = _lc()
+        st, path = _loop_a_state(cfg, w)
+        return _loop_batch_dispatch(args, cfg, w, actor, lc, st, path)
+    with _StateLock(w, "a"):
+        lc = _lc()
+        st, path = _loop_a_state(cfg, w)
+        return _loop_batch_dispatch(args, cfg, w, actor, lc, st, path)
+
+
+def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
+    """批次门各动作的分派（读-判-写已在调用方的 _StateLock 内）。
+
+    ⚠ 拆出来的原因：HAR-F11 要求**整段读-判-写**在锁内完成 ⇒ 状态读取
+    必须在持锁之后发生（否则读到的快照可能已被别的写者覆盖）。
+    """
     batches = st.setdefault("batches", {}) if isinstance(st.get("batches"), dict) \
         else st.setdefault("batches", {})
 
@@ -7545,6 +7642,12 @@ def cmd_loop(args):
 
     # ── start：启动（建状态、存档原件指纹、建工作副本目录）
     if args.action == "start":
+        # HAR-F7：start 是 Loop B 专属（状态 schema 是课件任务）；--loop a 此前
+        # 被忽略、照样读写 loopB_state.json（跨环污染）⇒ 显式用法错误拒收。
+        if loop != "b":
+            print("用法错误：`start` 属于 Loop B（处理用户课件），须带 --loop b（或不传）；"
+                  "Loop A 走 batch-open 等批次门动作。", file=sys.stderr)
+            return 2
         if not args.deck:
             print("用法错误：start 必须带 --deck <原 PPTX>", file=sys.stderr)
             return 2
@@ -7572,74 +7675,83 @@ def cmd_loop(args):
             print("⚠ loop_contract 不可用 → **未做**「并存不覆盖」守卫"
                   "（loop_b.coexist_with）；若 state_file 与 task_state.json 撞车，"
                   "写 Loop 状态会覆盖五道闸的状态机", file=sys.stderr)
-        st = _read_loop_state(w, "b")
-        if st and not st.get("termination") and not args.force:
-            print(f"⛔ 已存在未结束的 Loop B 任务（第 {st.get('current_round')} 轮）。"
-                  f"用 `loop resume` 恢复，或加 --force 重建（会丢失冻结记录）。", file=sys.stderr)
-            return 1
-        base = os.path.splitext(os.path.basename(deck))[0]
-        # ── v3.23.0 F5：wip 相对路径按 **workspace** 解析（不再按 cwd）────────────
-        # 病灶（第三轮从零诊断 P-5，实测可复现）：
-        #   原实现 `os.path.abspath(args.wip)` —— 相对路径按**当前工作目录**解析，
-        #   而同一函数里 `state_file` 落在 `workspace/.workbuddy/` ⇒ **两个基准不一致**。
-        #   后果：`cd <专家包目录> && python3 scripts/harness.py ... --wip 相对名`
-        #   ⇒ 工作副本目录建在**专家包本体里**（实测在包根生成 `测试课件/`）。
-        #   该目录被 .gitignore 遮蔽 ⇒ git status 仍显示"干净"，
-        #   而本包用**文件拷贝**发布到 OneDrive 镜像与包内 `packages/` 镜像
-        #   ⇒ **脏目录会被一起带走**（发布污染）。
-        #   同时违反包内 loop_b.original_readonly「原件只读」纪律。
-        # 修法：相对路径以 workspace 为基准；并加一道守卫——
-        #   解析结果落在专家包目录内 ⇒ 拒绝并提示（防再次污染发布物）。
-        if args.wip:
-            wip = (args.wip if os.path.isabs(args.wip)
-                   else os.path.join(w, args.wip))
-            wip = os.path.abspath(wip)
-        else:
-            wip = os.path.join(os.path.dirname(deck), f"{base}_wip")
-        _exp_root = os.path.realpath(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        _wip_real = os.path.realpath(wip)
-        if _wip_real == _exp_root or _wip_real.startswith(_exp_root + os.sep):
-            print(f"⛔ 拒绝：工作副本目录落在**专家包目录内**（{_wip_real}）——"
-                  f"运行期产物会污染发布物（.gitignore 遮蔽 ⇒ git 看不出来，"
-                  f"但文件拷贝式发布会带走）。\n"
-                  f"   → 改用 --workspace 内的相对路径，或绝对路径。", file=sys.stderr)
-            return 1
-        stt = os.stat(deck)
-        # 预算可确认参数：轮次上限允许任务级覆盖（dual-loop-governance 要求"提出为可确认参数"）
-        eff_budgets = dict(budgets)
-        if args.max_rounds:
-            eff_budgets["max_rounds"] = args.max_rounds
-        st = {
-            "loop": "B", "task_id": args.task_id or f"b{int(time.time())}",
-            "created_at": now_iso(),
-            "source_ppt": {"path": deck, "sha256": _sha256_file(deck),
-                           "size": stt.st_size, "mtime": datetime.fromtimestamp(
-                               stt.st_mtime).astimezone().replace(microsecond=0).isoformat()},
-            "wip_dir": wip,
-            "intake": {k: None for k in LOOP_INTAKE_A} | {"confirmed": False},
-            "current_round": 1, "items": {}, "budgets": eff_budgets,
-            # v3.17.0：质量快照序列（每轮 continue 带 --p0/--p1/--p2 追加一条；
-            # 供 no_progress_threshold 收敛判据消费）
-            "quality_history": [],
-            "blockers": [], "termination": None,
-            "awaiting_user_confirm": True,   # 启动即待确认：未对齐九项不得开工
-            "last_decision": None, "history": [],
-            # v3.20.0 A6：把并存守卫判定的两条绝对路径**写进状态**（可追溯：
-            # 事后能查"当时 Loop 状态写在哪、与谁并存"，不靠记忆）
-            "_paths": {"state_file": paths.get("state_file"),
-                       "coexist_with": paths.get("coexist_with")},
-        }
-        _loop_mark_writer(st, actor)
-        ensure_dir(wip)   # ⚠ v3.31.1：不用 os.makedirs(exist_ok=True)（宿主 broker 会拦）
-        _loop_hist(st, "start", {"deck": deck, "wip": wip, "actor": actor or "未声明"})
-        _write_loop_state(w, "b", st)
-        _trace(w, cfg, "loop_start", "team-lead", {"task_id": st["task_id"], "deck": deck, "wip": wip})
-        print(json.dumps(st, ensure_ascii=False, indent=2))
-        return 0
+        # ── HAR-F4：start 的「读既有状态→判是否已存在→写新状态」是读-改-写事务，
+        #    必须与其余写点同持 _StateLock——不持锁时并发 start/resume 会互相
+        #    覆盖（丢更新）；_write_loop_state 本身只保证原子、不保证互斥。
+        with _StateLock(w, "b"):
+            st = _read_loop_state(w, "b")
+            if st and not st.get("termination") and not args.force:
+                print(f"⛔ 已存在未结束的 Loop B 任务（第 {st.get('current_round')} 轮）。"
+                      f"用 `loop resume` 恢复，或加 --force 重建（会丢失冻结记录）。", file=sys.stderr)
+                return 1
+            base = os.path.splitext(os.path.basename(deck))[0]
+            # ── v3.23.0 F5：wip 相对路径按 **workspace** 解析（不再按 cwd）────────────
+            # 病灶（第三轮从零诊断 P-5，实测可复现）：
+            #   原实现 `os.path.abspath(args.wip)` —— 相对路径按**当前工作目录**解析，
+            #   而同一函数里 `state_file` 落在 `workspace/.workbuddy/` ⇒ **两个基准不一致**。
+            #   后果：`cd <专家包目录> && python3 scripts/harness.py ... --wip 相对名`
+            #   ⇒ 工作副本目录建在**专家包本体里**（实测在包根生成 `测试课件/`）。
+            #   该目录被 .gitignore 遮蔽 ⇒ git status 仍显示"干净"，
+            #   而本包用**文件拷贝**发布到 OneDrive 镜像与包内 `packages/` 镜像
+            #   ⇒ **脏目录会被一起带走**（发布污染）。
+            #   同时违反包内 loop_b.original_readonly「原件只读」纪律。
+            # 修法：相对路径以 workspace 为基准；并加一道守卫——
+            #   解析结果落在专家包目录内 ⇒ 拒绝并提示（防再次污染发布物）。
+            if args.wip:
+                wip = (args.wip if os.path.isabs(args.wip)
+                       else os.path.join(w, args.wip))
+                wip = os.path.abspath(wip)
+            else:
+                wip = os.path.join(os.path.dirname(deck), f"{base}_wip")
+            _exp_root = os.path.realpath(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            _wip_real = os.path.realpath(wip)
+            if _wip_real == _exp_root or _wip_real.startswith(_exp_root + os.sep):
+                print(f"⛔ 拒绝：工作副本目录落在**专家包目录内**（{_wip_real}）——"
+                      f"运行期产物会污染发布物（.gitignore 遮蔽 ⇒ git 看不出来，"
+                      f"但文件拷贝式发布会带走）。\n"
+                      f"   → 改用 --workspace 内的相对路径，或绝对路径。", file=sys.stderr)
+                return 1
+            stt = os.stat(deck)
+            # 预算可确认参数：轮次上限允许任务级覆盖（dual-loop-governance 要求"提出为可确认参数"）
+            eff_budgets = dict(budgets)
+            if args.max_rounds:
+                eff_budgets["max_rounds"] = args.max_rounds
+            st = {
+                "loop": "B", "task_id": args.task_id or f"b{int(time.time())}",
+                "created_at": now_iso(),
+                "source_ppt": {"path": deck, "sha256": _sha256_file(deck),
+                               "size": stt.st_size, "mtime": datetime.fromtimestamp(
+                                   stt.st_mtime).astimezone().replace(microsecond=0).isoformat()},
+                "wip_dir": wip,
+                "intake": {k: None for k in LOOP_INTAKE_A} | {"confirmed": False},
+                "current_round": 1, "items": {}, "budgets": eff_budgets,
+                # v3.17.0：质量快照序列（每轮 continue 带 --p0/--p1/--p2 追加一条；
+                # 供 no_progress_threshold 收敛判据消费）
+                "quality_history": [],
+                "blockers": [], "termination": None,
+                "awaiting_user_confirm": True,   # 启动即待确认：未对齐九项不得开工
+                "last_decision": None, "history": [],
+                # v3.20.0 A6：把并存守卫判定的两条绝对路径**写进状态**（可追溯：
+                # 事后能查"当时 Loop 状态写在哪、与谁并存"，不靠记忆）
+                "_paths": {"state_file": paths.get("state_file"),
+                           "coexist_with": paths.get("coexist_with")},
+            }
+            _loop_mark_writer(st, actor)
+            ensure_dir(wip)   # ⚠ v3.31.1：不用 os.makedirs(exist_ok=True)（宿主 broker 会拦）
+            _loop_hist(st, "start", {"deck": deck, "wip": wip, "actor": actor or "未声明"})
+            _write_loop_state(w, loop, st)
+            _trace(w, cfg, "loop_start", "team-lead", {"task_id": st["task_id"], "deck": deck, "wip": wip})
+            print(json.dumps(st, ensure_ascii=False, indent=2))
+            return 0
 
-    st = _read_loop_state(w, "b")
+    # HAR-F7：状态文件按 --loop 分流（loop a ⇒ loopA_state.json，loop b ⇒
+    # loopB_state.json）——此前这里硬编码 "b" ⇒ `--loop a` 的 status/resume 等
+    # 非批次动作读写的都是 Loop B 账本（跨环污染）。
+    st = _read_loop_state(w, loop)
     if st is None:
-        print("依赖缺失：loopB_state.json 不存在，先跑 `loop start --deck <原PPTX>`", file=sys.stderr)
+        hint = ("先跑 `loop start --deck <原PPTX>`" if loop == "b"
+                else "Loop A 状态由 batch-open 等批次门动作建立")
+        print(f"依赖缺失：loop{loop.upper()}_state.json 不存在，{hint}", file=sys.stderr)
         return 3
     if st.get("termination") and args.action not in ("status", "resume", "terminate"):
         print(f"⛔ 任务已终止（{st['termination']}），不得再执行 {args.action}。", file=sys.stderr)
@@ -7652,10 +7764,10 @@ def cmd_loop(args):
     # 这里把锁提到「读完状态」之前，持有到函数结束，保证事务内不被他人插入。
     # 只读动作（status/resume/terminate）也加锁——它们不写，但可能读到写了一半的状态；
     # 原子写已保证不会读到半截 JSON，加锁额外保证读到的是"某个已提交版本"而非中间态。
-    _lock = _StateLock(w, "b")
+    _lock = _StateLock(w, loop)
     _lock.__enter__()
     try:
-        st = _read_loop_state(w, "b")   # 持锁后重读，确保用的是最新快照
+        st = _read_loop_state(w, loop)   # 持锁后重读，确保用的是最新快照
         # v3.20.0 A5：谁在推进本轮状态，落盘留痕。
         #   只读动作（status/resume）**不打标**——否则 status 会把落盘值在内存里
         #   改成 '未声明' 并打印出来，与磁盘上真实值不一致（可观测性反被污染）。
@@ -7705,7 +7817,7 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
         intake["confirmed"] = not (missing or unconfirmed)
         _loop_hist(st, "intake", {"filled": sorted(data.keys()),
                                   "missing": missing, "unconfirmed": unconfirmed})
-        _write_loop_state(w, "b", st)
+        _write_loop_state(w, loop, st)
         # missing_A 字段名保留（兼容既有消费方）；新增 unconfirmed_A 区分"未确认"。
         out = {"confirmed": intake["confirmed"], "missing_A": missing,
                "unconfirmed_A": unconfirmed}
@@ -7748,7 +7860,7 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
             return 1
         st.setdefault("round_reviews", {})[rnd] = payload
         _loop_hist(st, "round_review", {"round": rnd, "items": n, "required": need})
-        _write_loop_state(w, "b", st)
+        _write_loop_state(w, loop, st)
         print(json.dumps({"ok": True, "round": rnd, "items_given": n,
                           "items_required": need, "notes": notes},
                          ensure_ascii=False, indent=2))
@@ -7774,7 +7886,7 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
                                f"预算**未判定**，不得当作未超限")
         _lc_note(notes)
         _loop_hist(st, "retrieval", {"round": rnd, "used": used, "n": add})
-        _write_loop_state(w, "b", st)
+        _write_loop_state(w, loop, st)
         print(json.dumps({"round": rnd, "used": used, "ok": bool(okb), "msg": msg,
                           "notes": notes}, ensure_ascii=False, indent=2))
         if not okb:
@@ -7809,7 +7921,7 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
             return 1
         st["baseline"] = data
         _loop_hist(st, "baseline", {"fields": fields})
-        _write_loop_state(w, "b", st)
+        _write_loop_state(w, loop, st)
         print(json.dumps({"ok": True, "baseline": data, "required_fields": fields,
                           "notes": notes}, ensure_ascii=False, indent=2))
         return 0
@@ -7879,7 +7991,7 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
             return 3
         st["geo_baseline"] = {"path": p, "sha256": _sha256_file(p), "ts": now_iso()}
         _loop_hist(st, "geo_baseline", {"path": p})
-        _write_loop_state(w, "b", st)
+        _write_loop_state(w, loop, st)
         print(json.dumps({"ok": True, "geo_baseline": st["geo_baseline"]},
                          ensure_ascii=False, indent=2))
         return 0
@@ -7953,7 +8065,7 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
         _loop_hist(st, "add-item", {"item": args.item, "page": args.page, "file": fp,
                                     "caption": bool(cap is not None),
                                     "caption_todo": todo})
-        _write_loop_state(w, "b", st)
+        _write_loop_state(w, loop, st)
         print(json.dumps(items[args.item], ensure_ascii=False, indent=2))
         if todo:
             print(f"⛔ 图注要素缺 {len(todo)} 项已挂账：{todo}——"
@@ -8025,7 +8137,7 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
         st["awaiting_user_confirm"] = True      # 恢复后一律先等确认，禁止自动续跑
         _loop_hist(st, "resume", {"round": st.get("current_round"),
                                   "frozen": len(c["frozen"]), "pending": len(c["pending"])})
-        _write_loop_state(w, "b", st)
+        _write_loop_state(w, loop, st)
         print(json.dumps({
             "message": (f"恢复到第 {st.get('current_round')} 轮，已冻结 {len(c['frozen'])} 条，"
                         f"待办 {len(c['pending'])} 条；已置 awaiting_user_confirm=true，"
@@ -8101,9 +8213,10 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
         if nxt > maxr:
             st["termination"] = "达到预算但未完成"
             _loop_hist(st, "budget_exhausted", {"max_rounds": maxr, "attempted": nxt})
-            _write_loop_state(w, "b", st)
+            _write_loop_state(w, loop, st)
             _trace(w, cfg, "budget_exceeded", "team-lead",
-                   {"loop": "B", "kind": "rounds", "attempted": nxt, "limit": maxr})
+                   {"loop": loop.upper(), "kind": "rounds", "attempted": nxt,
+                  "limit": maxr})
             print(f"⛔ 轮次预算触顶（{maxr} 轮）：置终止态「达到预算但未完成」，"
                   f"**暂停并报告，不宣布通过**。如需继续须用户上调 max_rounds 并确认。",
                   file=sys.stderr)
@@ -8193,7 +8306,7 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
                       f"（{q['p0']}/{q['p1']}/{q['p2']}）冲突：**以报告为准**"
                       f"（工具自报不算数），手工值仅存证不采用。", file=sys.stderr)
             # v3.22.0 G4：待裁决条目数并进质量快照（非零即"带着矛盾在推进"）
-            _pend_adj = _pending_adjudications(w, cfg, loop="b")
+            _pend_adj = _pending_adjudications(w, cfg, loop=loop)
             if _pend_adj:
                 extra["pending_adjudications"] = _pend_adj
                 print(f"⚠ 洞察载体有 {_pend_adj} 个目标**待人工裁决**（多轴并存）——"
@@ -8222,7 +8335,7 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
                            {"round": rnd_end, "p0": args.p0 or 0, "p1": args.p1 or 0,
                             "p2": args.p2 or 0})
                 _trace(w, cfg, "quality_source_unverified", "team-lead",
-                       {"loop": "B", "round": rnd_end, "p0": args.p0 or 0,
+                       {"loop": loop.upper(), "round": rnd_end, "p0": args.p0 or 0,
                         "p1": args.p1 or 0, "p2": args.p2 or 0,
                         "note": "手工自报（--allow-unverified）——非机器复算"})
                 print(f"⚠ 本轮质量数取自手工 --p0/--p1/--p2 且带 --allow-unverified："
@@ -8239,7 +8352,7 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
         st["awaiting_user_confirm"] = False
         st["last_decision"] = args.decision
         _loop_hist(st, "continue", {"from": nxt - 1, "to": nxt, "decision": args.decision})
-        _write_loop_state(w, "b", st)
+        _write_loop_state(w, loop, st)
 
         # 收敛判定：连续 N 轮 P0+P1 合计未下降 → 触发终止建议（不自动终止：
         # 终止需用户裁决，代码只给结论与证据）
@@ -8247,14 +8360,14 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
         streak = _loop_no_progress_streak(st.get("quality_history") or [])
         if streak >= nthr:
             hist = st.get("quality_history") or []
-            detail = {"loop": "B", "round": rnd_end, "next_round": nxt,
+            detail = {"loop": loop.upper(), "round": rnd_end, "next_round": nxt,
                       "threshold": nthr, "streak": streak,
                       "p0p1_series": [h.get("p0p1") for h in hist],
                       "quality_history": hist,
                       "quality_sources": [h.get("source") for h in hist],
                       "suggested_termination": "连续 N 轮无质量进展"}
             _loop_hist(st, "no_progress", detail)
-            _write_loop_state(w, "b", st)
+            _write_loop_state(w, loop, st)
             _trace(w, cfg, "no_progress", "team-lead", detail)
             msg = (f"连续 {streak} 轮无质量进展（阈值 no_progress_threshold={nthr}，"
                    f"取自 harness.yaml#loop_b.budgets）：P0+P1 序列 "
@@ -8350,7 +8463,7 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
         }
         _loop_hist(st, "worklist", {"counts": wl["counts"],
                                      "source_report": wl["source_report"]})
-        _write_loop_state(w, "b", st)
+        _write_loop_state(w, loop, st)
         print(json.dumps(wl, ensure_ascii=False, indent=2))
         if wl["counts"]["ai_unfixable"]:
             print(f"⚠ {wl['counts']['ai_unfixable']} 条缺陷**AI 不可修复**（"
@@ -8396,13 +8509,13 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
                  "detail": f"单条目返修 {it['rework_count']} 次 > 上限 {mx}；"
                            f"方向层面问题应走「换方向」：该条目作废、新条目入 pending",
                  "ts": now_iso()})
-            _write_loop_state(w, "b", st)
+            _write_loop_state(w, loop, st)
             print(f"⛔ 条目 {args.item} 返修 {it['rework_count']} 次超上限 {mx}，已挂阻塞；"
                   f"轮次为 {st.get('current_round')}"
                   f"（rework_stays_in_round={'true：返修不进位' if stays else 'false：已进位'}）。",
                   file=sys.stderr)
             return 1
-        _write_loop_state(w, "b", st)
+        _write_loop_state(w, loop, st)
         print(json.dumps({"item": args.item, "rework_count": it["rework_count"],
                           "current_round": st.get("current_round"),
                           "round_unchanged": bool(stays)},
@@ -8461,7 +8574,7 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
         st["last_decision"] = args.decision
         _loop_hist(st, "freeze", {"frozen": frozen, "skipped": skipped,
                                   "decision": args.decision, "round": rnd})
-        _write_loop_state(w, "b", st)
+        _write_loop_state(w, loop, st)
         c = _loop_counts(st)
         print(json.dumps({"frozen_now": frozen, "skipped": skipped,
                           "frozen_total": len(c["frozen"]), "pending_total": len(c["pending"]),
@@ -8527,11 +8640,11 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
         }
         if problems:
             _loop_hist(st, "verify_failed", {"problems": problems})
-            _write_loop_state(w, "b", st)
+            _write_loop_state(w, loop, st)
             print(json.dumps(out, ensure_ascii=False, indent=2))
             return 1
         _loop_hist(st, "verify_ok", {"frozen": len(_loop_counts(st)["frozen"])})
-        _write_loop_state(w, "b", st)
+        _write_loop_state(w, loop, st)
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
 
@@ -8606,11 +8719,11 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
                   "（geo_baseline_required / baseline_required）", file=sys.stderr)
         if reasons:
             _loop_hist(st, "make_gate_blocked", {"reasons": reasons})
-            _write_loop_state(w, "b", st)
+            _write_loop_state(w, loop, st)
             print(json.dumps({"ok": False, "reasons": reasons}, ensure_ascii=False, indent=2))
             return 1
         _loop_hist(st, "make_gate_passed", {"frozen": len(c["frozen"])})
-        _write_loop_state(w, "b", st)
+        _write_loop_state(w, loop, st)
         print(json.dumps({"ok": True, "frozen": len(c["frozen"]),
                           "note": "制作期遇内容问题须退回内容轮，不得擅自改写已批准内容"},
                          ensure_ascii=False, indent=2))
@@ -8621,7 +8734,7 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
         st.setdefault("blockers", []).append(
             {"kind": args.kind or "unspecified", "detail": args.note or "", "ts": now_iso()})
         _loop_hist(st, "block", {"kind": args.kind, "note": args.note})
-        _write_loop_state(w, "b", st)
+        _write_loop_state(w, loop, st)
         print(json.dumps(st["blockers"], ensure_ascii=False, indent=2))
         return 1   # 有阻塞即非正常态
 
@@ -8642,9 +8755,9 @@ def _loop_dispatch(args, cfg, w, loop, st, budgets):
         st["termination"] = args.reason
         st["awaiting_user_confirm"] = (args.reason == "等待用户")
         _loop_hist(st, "terminate", {"reason": args.reason, "note": args.note or ""})
-        _write_loop_state(w, "b", st)
+        _write_loop_state(w, loop, st)
         print(json.dumps({"termination": args.reason, "ts": now_iso(),
-                          "state_kept": _loop_state_path(w, "b")}, ensure_ascii=False, indent=2))
+                          "state_kept": _loop_state_path(w, loop)}, ensure_ascii=False, indent=2))
         return 0
 
     return 2
@@ -9305,8 +9418,9 @@ def cmd_sweep(args):
         "P0_blocked_list": blocked,
         "decks": decks,
     }
-    with open(reg_p, "w", encoding="utf-8") as f:
-        json.dump(reg, f, ensure_ascii=False, indent=2)
+    # HAR-F8：与同包其他状态写点同走 _atomic_write_json（临时文件→fsync→
+    # os.replace）；sweep 是长任务，裸 open("w") 截断后崩溃/并发读会留下半截台账。
+    _atomic_write_json(reg_p, reg)
     print(f"✅ sweep 完成：扫描 {len(found)} 份 → 收编 {len(decks)} 份 → P0阻断 {len(blocked)} 份"
           f"（耗时 {elapsed}s）→ 写入 {reg_p}")
     _trace(w, cfg, "sweep", "harness",
