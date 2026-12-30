@@ -467,7 +467,14 @@ def _layout_ph_sz(slide, shape):
 
 
 def _resolve_run_sz(para, run, shape, slide):
-    """run 字号解析链：run.rPr → 段落 defRPr → 版式占位符 → 母版 txStyles；全空返回 None"""
+    """run 字号解析链（r16 用户裁定⑥C 并入后全序）：
+    run.rPr → 段落 defRPr → 形状自身 lstStyle → 版式占位符 → 母版 txStyles
+    → presentation.xml defaultTextStyle；全空返回 None。
+
+    r16 ⑥C：形状 lstStyle 与 defaultTextStyle 从 r13 的只读探针（⑥B）升级为判定链
+    正式环节——OOXML 语义下这就是 PowerPoint 对「全链无显式字号」文本的**实际渲染字号**，
+    「未知不判」等于放行真实过小文本（r13 前置门：477 份实测 2 份共 153 条真实 P0 被放行）。
+    """
     s = run.font.size
     if s is not None:
         return _pt(s)
@@ -479,6 +486,10 @@ def _resolve_run_sz(para, run, shape, slide):
             return s
     except Exception:
         pass
+    # 形状自身 lstStyle（r16 ⑥C：比版式/母版更具体，先于它们）
+    s = _shape_lst_style_sz(para, shape)
+    if s is not None:
+        return s
     # 占位符链（仅占位符形状值得走，普通文本框母版一般无字号语义）
     try:
         if shape.is_placeholder:
@@ -491,7 +502,81 @@ def _resolve_run_sz(para, run, shape, slide):
                 return s
     except Exception:
         pass
+    # presentation defaultTextStyle（r16 ⑥C：全局兜底，任何形状文本都可走到这里）
+    s = _presentation_dts_sz(para, slide)
+    if s is not None:
+        return s
     return None
+
+
+def _shape_lst_style_sz(para, shape):
+    """形状自身 txBody/a:lstStyle 的 a:lvlNpPr/defRPr@sz（r16 ⑥C 并入判定链）。
+    判定链与残余探针共用本实现，不可能漂移。
+
+    ⚠ 缺层回退（对抗审查探针 B 实证的假绿向量）：OOXML 的 a:lstStyle 是**按级**定义的，
+    段落处于 level N 而该形状只声明了 lvl1 时，**该形状的显式声明必须优先于全局 dts**——
+    否则会跳过形状自己的 10pt 去拿 dts 的 18pt，把真实渲染 10pt 的 run 判成合规（假绿）。
+    故：命中任一级（优先同级，其次回退最近的**更低**级，再回退 lvl1 基线）后即**不再**落 dts；
+    只有该形状**根本没有** a:lstStyle 时，才允许继续走 dts 兜底。
+    """
+    try:
+        level = int(para.level or 0)
+    except Exception:
+        level = 0
+    level = max(0, min(level, 8))
+    try:
+        lst = shape.text_frame._txBody.find(qn("a:lstStyle"))
+    except Exception:
+        return None
+    if lst is None:
+        return None                      # 该形状无 lstStyle ⇒ 允许上层继续走 dts 兜底
+    # 同级优先
+    try:
+        pt = _sz_from_defrpr(lst.find(qn("a:lvl%dpPr" % (level + 1))))
+        if pt is not None:
+            return pt
+    except Exception:
+        pass
+    # 回退：最近的更低级（level-1 … lvl2），再回退 lvl1 基线
+    for lv in range(level, 0, -1):
+        try:
+            pt = _sz_from_defrpr(lst.find(qn("a:lvl%dpPr" % lv)))
+        except Exception:
+            pt = None
+        if pt is not None:
+            return pt
+    # 该形状的 lstStyle 存在但**任何级都没有字号声明** ⇒ 它并未「声明本形状的字号」，
+    # 只是携带了一个空样式表 ⇒ 允许上层继续走全局 dts 兜底（与旧环「形状无 lstStyle」
+    # 的处理同源）；注意这与「有 sz 声明但缺该级」的情形不同（后者必须回退，不得落 dts）。
+    return None
+
+
+def _presentation_dts_sz(para, slide):
+    """presentation.xml p:defaultTextStyle 的 lvlN 兜底（r16 ⑥C 并入判定链末位）。
+    per-prs 缓存避免同一 Presentation 反复读 XML。"""
+    try:
+        level = int(para.level or 0)
+    except Exception:
+        level = 0
+    level = max(0, min(level, 8))
+    try:
+        prs = slide.part.package.presentation_part.presentation
+        cache = getattr(prs, "_vetmed_dts_cache", None)
+        if cache is None:
+            cache = {}
+            dts = prs._element.find(qn("p:defaultTextStyle"))
+            if dts is not None:
+                for i in range(1, 10):
+                    pt = _sz_from_defrpr(dts.find(qn("a:lvl%dpPr" % i)))
+                    if pt is not None:
+                        cache[i - 1] = pt
+            try:
+                prs._vetmed_dts_cache = cache
+            except Exception:
+                pass
+        return cache.get(level)
+    except Exception:
+        return None
 
 
 def _shape_font_sizes(shape, slide):
@@ -542,44 +627,17 @@ def _shape_run_pairs(shape, slide):
 
 
 def _probe_extended_sz(para, shape, slide):
-    """只读探测（r13 用户裁定⑥B）：对 `_resolve_run_sz` 解析不出的 run，试扩展链——
-    形状自身 txBody/a:lstStyle → presentation.xml 的 p:defaultTextStyle。
-    返回 (pt, source)；仍取不到返回 (None, None)。
-    **不参与任何判定**：只写 stats.unknown_font_resolvable，供日后是否升级判定链决策。
+    """残余探测（r16 ⑥C 更新）：判定链 `_resolve_run_sz` **已包含**形状 lstStyle 与
+    defaultTextStyle（与本函数共用同一对 helper，不可能漂移）⇒ 本函数现在衡量
+    「连完整扩展链都解析不了」的残余 run。返回 (pt, source)；仍取不到返回 (None, None)。
+    source ∈ {"shape_lst_style", "default_text_style"} 仅用于残余统计分桶。
     """
-    try:
-        level = int(para.level or 0)
-    except Exception:
-        level = 0
-    level = max(0, min(level, 8))
-    try:
-        lst = shape.text_frame._txBody.find(qn("a:lstStyle"))
-        if lst is not None:
-            pt = _sz_from_defrpr(lst.find(qn("a:lvl%dpPr" % (level + 1))))
-            if pt is not None:
-                return pt, "shape_lst_style"
-    except Exception:
-        pass
-    try:
-        prs = slide.part.package.presentation_part.presentation
-        cache = getattr(prs, "_vetmed_dts_cache", None)
-        if cache is None:
-            cache = {}
-            dts = prs._element.find(qn("p:defaultTextStyle"))
-            if dts is not None:
-                for i in range(1, 10):
-                    pt = _sz_from_defrpr(dts.find(qn("a:lvl%dpPr" % i)))
-                    if pt is not None:
-                        cache[i - 1] = pt
-            try:
-                prs._vetmed_dts_cache = cache
-            except Exception:
-                pass
-        pt = cache.get(level)
-        if pt is not None:
-            return pt, "default_text_style"
-    except Exception:
-        pass
+    pt = _shape_lst_style_sz(para, shape)
+    if pt is not None:
+        return pt, "shape_lst_style"
+    pt = _presentation_dts_sz(para, slide)
+    if pt is not None:
+        return pt, "default_text_style"
     return None, None
 
 
@@ -1296,6 +1354,12 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
     显式值 ∈ {course, single-ppt} 则按该口径取页数区间。
     **不加该参数调用时，一切判定（除本次新增的两项：主框密度 + rubric 建议级）
     与 v3.16.0 之前逐字节一致**——历史课件复验结论不得静默改变。
+
+    r16（用户裁定⑥C）字号判定链扩展的**显式例外**：形状 lstStyle / presentation
+    defaultTextStyle 并入解析链 ⇒ 「全链无显式字号」的 run 从「未知不判（P3）」变为
+    按真实渲染字号判定。影响已量化（477 份课件全量实测）：2 份新增共 153 条 P0
+    字号违规（真实渲染过小），其余判定零变化、unknown_font（P3）只在下降——
+    非静默变更，见 CHANGELOG r16 与台账。
     """
     prs = Presentation(path)
     sw, sh = prs.slide_width, prs.slide_height
@@ -1329,7 +1393,8 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
     _aud_below = 0
     _aud_slides = set()
     _aud_unresolved_runs = 0
-    # r13（用户裁定⑥B）：未知字号可解析性只读统计——判定链不动，unknown_font 口径不变。
+    # r16（用户裁定⑥C）：unknown_font_resolvable 统计保留为**残余指标**——
+    #   扩展链已并入判定链，此统计衡量「连完整链都解析不了」的 run（见 _probe_extended_sz）。
     _unk_by_lst = 0
     _unk_by_dts = 0
     _unk_sizes = {}
@@ -1446,8 +1511,8 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
                             "detail": f"{pt}pt < {limit}pt（{kind}）",
                             "snippet": txt[:30],
                         })
-                # r13（用户裁定⑥B）：只读统计——未知 run 若走扩展链（形状 lstStyle →
-                # defaultTextStyle）能否解析；判定与 unknown_font 口径一律不动。
+                # r16（用户裁定⑥C）：残余统计——unknown run 再过一遍与判定链**同一实现**的
+                # 扩展链 helper；理论上恒为 0（同链不漂移），非 0 才说明实现分叉或真残余。
                 for _ppt, _src in (a.get("unresolved_probe") or []):
                     if _src == "shape_lst_style":
                         _unk_by_lst += 1
@@ -1751,9 +1816,10 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
          "counts_as_gate": False, "requested": _aud["requested"], "fallback": _aud["fallback"]}
         if _aud else {"available": False, "counts_as_gate": False,
                       "reason": "audience schema 不可用或该层无 font.body_min_pt"})
-    # r13（用户裁定⑥B）：未知字号可解析性——只读统计，不参与 red / gate / 退出码。
+    # r16（用户裁定⑥C）：残余指标（原 r13 只读统计）——不参与 red / gate / 退出码。
     #   unresolved_runs = run 级未解析（已剔除空 run）+ 兜底路径未探测（口径含空 run，
-    #   见 fallback_unprobed）；still_unknown 为两者之差。
+    #   见 fallback_unprobed）；扩展链已并入判定链 ⇒ 正常课件此处应为 0，
+    #   非 0 = 连完整链都解析不了的残余（或实现分叉的哨兵）。
     _unk_total = _aud_unresolved_runs + _unk_unprobed
     stats["unknown_font_resolvable"] = {
         "unresolved_runs": _unk_total,
@@ -2166,14 +2232,12 @@ def main():
     else:
         print(f"    └ 机器草稿 0 页（备注均为人工/AI-协作产出）")
     print(f"  ⚪ P3 明示（继承未取到/解析异常/装饰出血）  {g['p3']}")
-    # r13（用户裁定⑥B）：未知字号的可解析性只读统计——只报告，不参与判定。
+    # r16（用户裁定⑥C）：扩展链已并入判定链 ⇒ r13 的「可解析」只读统计退化为残余指标。
     _unk_st = s.get("unknown_font_resolvable") or {}
-    _unk_ok = (int(_unk_st.get("by_shape_lst_style") or 0)
-               + int(_unk_st.get("by_default_text_style") or 0))
-    if _unk_ok:
-        _sz_txt = "、".join(f"{k}pt×{v}" for k, v in (_unk_st.get("sizes") or {}).items())
-        print(f"    └ 未知字号中 {_unk_ok} 个 run 可由形状 lstStyle / defaultTextStyle 解析"
-              f"（只读统计，不参与判定）：{_sz_txt}")
+    _unk_left = int(_unk_st.get("unresolved_runs") or 0)
+    if _unk_left:
+        print(f"    └ 未知字号 {_unk_left} 个 run：扩展链（形状 lstStyle→版式→母版→"
+              f"defaultTextStyle）并入后仍无法解析 → 已计入 P3（人工抽检）")
     if s["xml_fallback_slides"]:
         print(f"  ⚠ XML 兜底解析页数：{s['xml_fallback_slides']}（该页部分形状经原始XML判定）")
     if s["parse_errors"]:
