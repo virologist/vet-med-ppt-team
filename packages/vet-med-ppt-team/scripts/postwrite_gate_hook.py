@@ -4,9 +4,16 @@
 
 INPUT: PostToolUse 的 stdin JSON（tool_name / tool_input.command / cwd）
 OUTPUT: 静默 exit 0 —— 未命中写盘命令，或命中的课件复验**无 ERROR**
-        stderr 告警 + exit 2 —— ① ooxml_lint exit 1（ERROR≥1）/ exit 2（zip 结构损坏）
-                                ② **本次复验未覆盖全部目标**（超单次上限 / 超时间预算 /
-                                   目标含 shell 展开静态无法确定）——「未覆盖 ≠ 通过」
+        stderr 告警 + exit 2 —— 三类「不得洗成通过」的情形，各带**各自的补救指引**：
+        ① **检出问题**：ooxml_lint exit 1（ERROR≥1）/ exit 2（zip 结构损坏）
+                      ⇒ 「复验未通过」+ linter 输出尾部 + 「修复上述 ERROR 再继续」
+        ② **未执行复验**：超单次上限 / 超时间预算 / 目标或 --base/--decks/cd 含 shell 展开
+                      （静态无法确定）⇒ 「本次未覆盖」+ 「未覆盖 ≠ 通过」+ 手工复验命令
+        ③ **复验未完成**（已尝试但没取得可信结论）：exit 4（依赖缺失/检查过程崩溃/
+                      检查器异常）· exit 3（目标在复验前已不存在）· 未知退出码（含信号
+                      终止负值）· 复验超时/无法启动 · 复验器脚本缺失
+                      ⇒ 「复验未完成 ≠ 通过」+（若有输出）linter 输出尾部（诊断依据）
+                        + 按原因分类的补救指引
 POS: 插件 hooks/hooks.json 的 PostToolUse(matcher=Bash) 命令钩子。
 
 纪律（与用户裁定逐条对齐）：
@@ -15,11 +22,18 @@ POS: 插件 hooks/hooks.json 的 PostToolUse(matcher=Bash) 命令钩子。
     写盘早已发生，本钩子不做任何撤销动作）；
   · 判据 = ooxml_lint --level ERROR --no-geo（结构完整性；几何 GEO 组恒为 WARN 且耗时，
     hook 不判几何）；不用 verify_deck（--hours 必填且样本存在 ai_unfixable P0 噪声）；
-  · **lint 退出码口径按裁定**：0/3/4 静默 exit 0（3=文件读不到、4=检查器异常，
-    两者都不是「检出 ERROR」）；1/2 → stderr 告警 exit 2。
+  · **lint 退出码口径**（r14 用户裁定：B2 改判）：
+      0  = 复验通过 → 静默 exit 0；
+      1/2 = 检出 ERROR / zip 损坏 → 告警 exit 2（**例外**：exit 2 但 stderr 是
+            "can't open file" ⇒ 是解释器打不开脚本 ⇒ 归「复验未完成」，不是 zip 损坏）；
+      **3/4/未知码/超时/无法启动/脚本缺失 = 没取得可信结论 → 「复验未完成」告警 exit 2**
+      （此前 rc=4 静默 exit 0 ⇒ 复验根本没跑成却报「无告警」＝假绿；
+        ooxml_lint.py:62-66 缺 lxml、:173-178 检查过程崩溃、:180-185 检查器异常
+        fail-closed 三处来源同归此口径）；
   · **hook 自身的覆盖缺口必须出声**（仓库铁律「探测受阻不得洗成通过」，r12 ENS-F1 同型）：
-    超上限/超时/目标静态不可确定 ⇒ stderr 明示 + exit 2，绝不静默让人以为门禁跑过了。
-    ⚠ 这三类是 hook 的覆盖缺口，不是 lint 退出码，不在裁定的「0/3/4 静默」范围内。
+    超上限/超时/目标静态不可确定/lint 运行错误/未知退出码 ⇒ stderr 明示 + exit 2，
+    绝不静默让人以为门禁跑过了。**含 --base/--decks/cd 参数上的 shell 展开**
+    （r13 存量假绿：`--base $PWD/c` 未展开时静默 exit 0，而真 shell 会展开并真的写盘）。
 
 ⚠ 选项语义对齐 argparse（否则口径漂移 ⇒ 假阳性/假阴性）：
   · **必须出现**的开关（--apply / --confirm / migrate 子命令）按 **argparse store_true
@@ -47,7 +61,7 @@ PUNCT = set("();<>|&")
 _INTERP = re.compile(r"^(python[0-9.]*|py)$")
 _WRAPPERS = {"bash", "sh", "zsh", "dash", "ksh"}
 _CD = "cd"
-_SHELL_MAGIC = re.compile(r"[$*?`]|~")
+_SHELL_MAGIC = re.compile(r"[$*?`~\[\]{}]")
 # 脚本名 → (必须出现的 token, 禁止出现的 token, 取目标路径的选项)
 RULES = {
     "deck_surgery.py": (("--apply",), (), "--deck"),
@@ -162,16 +176,28 @@ def _magic(path):
 
 
 def _targets(opt, seg, cwd):
-    """按脚本的取参方式解析它会写的 .pptx（与各脚本自身解析口径一致）。"""
+    """按脚本的取参方式解析它会写的 .pptx（与各脚本自身解析口径一致）。
+
+    返回 (目标列表, 静态无法确定的原因 or None)。原因非 None ⇒ **一个目标都不可知**
+    （例如 --base/--decks 里带 shell 展开）——此时必须出声说「没复验到」，
+    绝不静默当「复验通过」（对抗审查 high/medium：r13 存量假绿，
+    `--base $PWD/c` 未展开时静默 exit 0，而真 shell 会展开并真的写盘）。
+    """
     if opt in ("--deck", "--out"):
         v = _opt_value(seg, opt)
-        return [v] if v else []
+        if not v:
+            return [], None
+        return [v], None
     base = _opt_value(seg, "--base")
     if not base:
-        return []
+        return [], None
+    if _magic(base):
+        return [], f"--base 含 shell 展开（{base}）"
     base = _abs(base, cwd)
     rels = []
     lst = _opt_value(seg, "--decks")
+    if lst and _magic(lst):
+        return [], f"--decks 清单路径含 shell 展开（{lst}）"
     try:
         if lst:
             with open(_abs(lst, cwd), encoding="utf-8") as f:
@@ -181,8 +207,8 @@ def _targets(opt, seg, cwd):
                       encoding="utf-8") as f:
                 rels = list(json.load(f)["decks"].keys())
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return []
-    return [os.path.join(base, str(rel)) for rel in rels]
+        return [], None
+    return [os.path.join(base, str(rel)) for rel in rels], None
 
 
 def _lint(deck, timeout):
@@ -195,6 +221,13 @@ def _lint(deck, timeout):
     except OSError as e:
         return None, f"无法启动 ooxml_lint：{e}"
     return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+
+def _linter_missing(out):
+    """Python 解释器打不开脚本时也返回 exit 2（"can't open file … No such file"）——
+    与「zip 结构损坏」同码但语义相反。别把「没验成」报成「检出缺陷」。"""
+    text = (out or "").lower()
+    return "can't open file" in text or "no such file or directory" in text
 
 
 def main():
@@ -221,11 +254,18 @@ def main():
 
     # ---- 段内推进工作目录（`cd X && …` ⇒ 相对路径按 X 解析）----
     cur = cwd
+    cwd_unknown = False       # `cd $DIR` ⇒ 工作目录静态不可确定 ⇒ 相对路径不可信
     targets, seen = [], set()
-    unresolved = []          # 静态无法确定的课件（shell 展开）
+    unresolved = []          # 静态无法确定的目标（shell 展开）
     for seg in _segments(tokens):
         if seg and os.path.basename(seg[0]) == _CD:
             if len(seg) > 1:
+                if _magic(seg[1]):
+                    # `cd $DIR` ⇒ 目录静态不可确定 ⇒ 后续相对路径解析不可信
+                    # （对抗审查 high：r13 存量假绿——真 shell 会展开并真的写盘）
+                    unresolved.append(f"cd 目标含 shell 展开（{seg[1]}）")
+                    cwd_unknown = True
+                    continue
                 cur = _abs(seg[1], cur)
             else:
                 cur = os.path.expanduser("~")
@@ -236,7 +276,14 @@ def main():
         _, (need, forbid, opt) = m
         if any(not _has_exact(seg, f) for f in need) or any(_has(seg, f) for f in forbid):
             continue
-        for d in _targets(opt, seg, cur):
+        if cwd_unknown:
+            unresolved.append(f"工作目录含 shell 展开，本段目标无法定位（{seg[0]}）")
+            continue
+        paths, why = _targets(opt, seg, cur)
+        if why:
+            unresolved.append(why)
+            continue
+        for d in paths:
             p = os.path.expanduser(d)
             if _magic(p):
                 unresolved.append(d)
@@ -252,7 +299,21 @@ def main():
         return 0
 
     bad = []                # 复验出问题的（路径, rc, 输出）
-    uncovered = []          # 本次未覆盖的目标（原因 → 路径）
+    uncovered = []          # 本次**未执行**复验的目标（原因 → 路径）
+    inconclusive = []       # 已尝试复验但**没取得可信结论**（原因 → 路径, 输出, kind）
+    if not os.path.isfile(LINT):
+        # 复验器脚本本身缺失 ⇒ Python 解释器会以 rc=2「can't open file」退出——
+        # 那会被误读成「zip 结构损坏」（把「没验成」说成「检出缺陷」）。先自检。
+        sys.stderr.write(
+            f"[vet-med-ppt-team 写后门禁] 复验未完成（复验器脚本缺失：{LINT}）："
+            f"本次**没有复验任何课件**——不是「无 ERROR」。\n")
+        sys.stderr.write(
+            "[vet-med-ppt-team 写后门禁] 复验未完成 ≠ 通过——请先修复复验器（确认 "
+            "scripts/ooxml_lint.py 存在），再显式跑 "
+            "python3 scripts/ooxml_lint.py <课件> --level ERROR --no-geo。\n")
+        sys.stderr.write("本次为只读复验（未修改任何文件、未执行被匹配的命令）；"
+                         "请先完成上述复验再继续。\n")
+        return 2
     t0 = time.monotonic()
     for i, p in enumerate(targets[:MAX_DECKS]):
         remain = BUDGET_S - (time.monotonic() - t0)
@@ -261,17 +322,42 @@ def main():
             break
         rc, out = _lint(p, min(PER_DECK_TIMEOUT_S, remain))
         if rc is None:
-            # 超时：不是「检出 ERROR」，但该课件**没验成** ⇒ 记未覆盖（不得当通过）。
-            uncovered.append((out or "复验超时", p))
+            # 超时/无法启动：不是「检出 ERROR」，但该课件**没验成** ⇒ 记「复验未完成」。
+            reason = out or "复验超时"
+            inconclusive.append((reason, p, "", "timeout"))
+        elif rc == 2 and _linter_missing(out):
+            # Python 解释器打不开脚本时也是 exit 2（不是 zip 损坏）——别把
+            # 「没验成」报成「检出缺陷」（对抗审查 low）。
+            inconclusive.append(("ooxml_lint 脚本无法执行（解释器打不开脚本）", p, out, "linter"))
         elif rc in (1, 2):
             bad.append((p, rc, out))
-        # rc 0/3/4 按裁定静默（3=文件读不到、4=检查器异常；都不是「检出 ERROR」）
+        elif rc == 3:
+            # 课件在复验前已不存在（isfile 过滤与 lint 启动之间的竞态：文件可在这窗口
+            # 被删/被 OneDrive 同步移走）⇒ 没验成 ⇒ 「复验未完成」，不得静默。
+            inconclusive.append(("ooxml_lint exit 3：目标在复验前已不存在", p, out, "target"))
+        elif rc == 4:
+            # r14（用户裁定：B2 改判为告警）——ooxml_lint exit 4 = **它自己没跑成**。
+            #   三处来源（ooxml_lint.py）：:62-66 缺 lxml 依赖 → sys.exit(4)；
+            #   :173-178 检查过程崩溃 → return 4；:180-185 任一检查器异常 fail-closed
+            #   → return 4（其契约明写「结果不可信…不得当作『0 ERROR 通过』放行」）。
+            #   此前按裁定原文静默 exit 0 ⇒ 复验根本没跑成却报「无告警」＝假绿。
+            #   改判：**「复验未完成」**——与超时/未知码同属「没验成」通道。
+            inconclusive.append(
+                ("ooxml_lint 运行错误 exit 4（依赖缺失 / 检查过程崩溃 / 检查器异常；"
+                 "结果不可信，非课件质量结论）", p, out, "linter"))
+        elif rc != 0:
+            # 未枚举的退出码（含信号终止的负值，如 lxml C 扩展段错误 -11 / OOM -9）
+            # ——同型 fail-open 残余缺口：落空分支即被洗成「通过」。一律「复验未完成」。
+            inconclusive.append(
+                (f"ooxml_lint 未知退出码 {rc}（既非通过也非已知失败码；"
+                 f"负值＝被信号终止）", p, out, "linter"))
+        # rc 0 = 复验通过（静默）。
     if len(targets) > MAX_DECKS:
         uncovered.extend(("超过单次上限", q) for q in targets[MAX_DECKS:])
     if unresolved:
         uncovered.extend(("目标含 shell 展开，静态无法确定", q) for q in unresolved)
 
-    if not bad and not uncovered:
+    if not bad and not uncovered and not inconclusive:
         return 0
 
     for p, rc, out in bad[:MAX_DETAIL]:
@@ -294,11 +380,55 @@ def main():
             shown = "、".join(os.path.basename(x) for x in paths[:MAX_DETAIL])
             more = f"（另有 {len(paths) - MAX_DETAIL} 份）" if len(paths) > MAX_DETAIL else ""
             sys.stderr.write(
-                f"[vet-med-ppt-team 写后门禁] 本次未复验到（{reason}）：{shown}{more}\n")
+                f"[vet-med-ppt-team 写后门禁] 本次未覆盖（未执行复验·{reason}）：{shown}{more}\n")
         sys.stderr.write(
-            "[vet-med-ppt-team 写后门禁] 未覆盖 ≠ 通过——请对上述课件显式跑 "
-            "python3 scripts/ooxml_lint.py <课件> --level ERROR。\n")
-    sys.stderr.write("本次为只读复验（未修改任何文件、未执行被匹配的命令）；请先修复上述 ERROR 再继续。\n")
+            "[vet-med-ppt-team 写后门禁] 未覆盖 ≠ 通过——这些课件**没有被复验过**；"
+            "请对上述课件显式跑 python3 scripts/ooxml_lint.py <课件> --level ERROR --no-geo。\n")
+    if inconclusive:
+        by_reason = {}
+        for reason, p, _out, _kind in inconclusive:
+            by_reason.setdefault(reason, []).append(p)
+        for reason, paths in by_reason.items():
+            shown = "、".join(os.path.basename(x) for x in paths[:MAX_DETAIL])
+            more = f"（另有 {len(paths) - MAX_DETAIL} 份）" if len(paths) > MAX_DETAIL else ""
+            sys.stderr.write(
+                f"[vet-med-ppt-team 写后门禁] 复验未完成（{reason}）：{shown}{more}\n")
+        # 诊断依据必须带出来（对抗审查 B2/C2）：rc=1/2 都打印 linter 输出尾部，
+        # 「没验成」若不带原因，用户只知道「失败」不知道「为何」——且**不是**课件有 ERROR。
+        for _reason, p, out, _kind in inconclusive[:MAX_DETAIL]:
+            tail = (out or "").strip()[-TAIL_CHARS:]
+            if tail:
+                sys.stderr.write(
+                    f"---- ooxml_lint 输出尾部（{os.path.basename(p)}）----\n" + tail + "\n")
+        # 补救指引**按原因分类**（对抗审查 low）：复验器自身故障 ≠ 目标不在原处 ≠ 超时。
+        kinds = {k for _r, _p, _o, k in inconclusive}
+        sys.stderr.write(
+            "[vet-med-ppt-team 写后门禁] 复验未完成 ≠ 通过——这些课件**没有取得可信结论**"
+            "（不是「无 ERROR」）。\n")
+        if "linter" in kinds:
+            sys.stderr.write(
+                "  · 复验器自身没跑成 ⇒ 先按上面的报错排查复验器（缺 lxml：pip install lxml；"
+                "检查器异常：看输出尾部里的检查器名；脚本缺失：确认 scripts/ooxml_lint.py 存在）。\n")
+        if "target" in kinds:
+            sys.stderr.write(
+                "  · 目标在复验前已不在原处 ⇒ 确认写盘是否真的落盘（路径是否变了/被移走）。\n")
+        if "timeout" in kinds:
+            sys.stderr.write(
+                f"  · 复验超时（单份 {PER_DECK_TIMEOUT_S:g}s / 总预算 {BUDGET_S:g}s）"
+                "⇒ 加大预算或分批复验。\n")
+        sys.stderr.write(
+            "  修好后再显式跑 python3 scripts/ooxml_lint.py <课件> --level ERROR --no-geo。\n")
+    # 收尾句：与 r13 保持字节一致（仅 bad 时），混合场景才拆分提示
+    pending = bool(inconclusive or uncovered)
+    if bad and not pending:
+        sys.stderr.write("本次为只读复验（未修改任何文件、未执行被匹配的命令）；"
+                         "请先修复上述 ERROR 再继续。\n")
+    else:
+        sys.stderr.write("本次为只读复验（未修改任何文件、未执行被匹配的命令）。\n")
+        if bad:
+            sys.stderr.write("请先修复上述 ERROR 再继续。\n")
+        if pending:
+            sys.stderr.write("请先完成上述复验再继续。\n")
     return 2
 
 
