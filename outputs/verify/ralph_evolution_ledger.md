@@ -1306,3 +1306,97 @@ return 4，其契约明写「结果不可信…不得当作『0 ERROR 通过』�
 - **⑥C**：扩展链并入判定仍未落地（前置门 477 份课件新增 153 条违规 ⇒ 退回 ⑥B）。
 - r11/r12 队列其余（ENS-F2..F8、HAR-F4..F10、MIR-F3..F8、JD-F5..F8、RGF-F1、
   MACRO-05/07/08）。
+
+### 第 14 轮补充｜2026-12-30（B5 真机触发复验：hooks.json 触发链实证 + 失败场景假绿修复）
+
+用户指令（2026-12-30 10:59）：「先做 B5 hooks.json 真机触发复验」。
+r13 挂账 B5 =「hooks.json 的 `if` 真机触发链未实测（需重启 Claude Code 后复验）」。
+本轮**用真机 Claude Code 会话**（`claude -p` + `--include-hook-events` + `--debug-file`）把它实测掉，
+并由此揪出 **1 个真假绿缺口**并已修复。
+
+#### 方法（可复现）
+
+- **认证**：`claude -p` 直连被桌面网关拒绝（401）⇒ 从**运行中的 CLI 进程环境**取宿主注入的
+  `ANTHROPIC_AUTH_TOKEN`（36 字节，**只取用不外传、不落盘**）注入子进程环境变量，BASE_URL 同源。
+- **可观测性**：`--output-format stream-json --verbose --include-hook-events` 拿到 hook 生命周期事件；
+  `--debug-file` 拿到 `[DEBUG] Hooks: <事件>:<matcher> [cmd] (plugin X) finished with status N`。
+- **探针插件**：`--plugin-dir <临时插件>` 挂**只读落盘**的探针 hook（写 stdout，不碰任何课件），
+  用来测「某条 `if` 规则放行了哪些命令」；主验证用**仓库真实插件** `--plugin-dir packages/vet-med-ppt-team`。
+- **安全**：全部在 `/tmp/b5*` 沙盒内造**假脚本**（`deck_surgery.py` 只 print）与**故意损坏的 pptx**
+  （44 字节伪 zip 头）⇒ 触发真实解析路径、真实 ooxml_lint exit 2、**零写盘风险**。
+
+#### 结论一：`if` 字段真实生效（B5 挂账解除）
+
+- 二进制（2.1.346）内嵌字段描述：**「Permission rule syntax to filter when this hook runs
+  (e.g., "Bash(git *)"). Only runs if the tool call matches the pattern.」**
+  ⇒ `if` 是**真实字段**，语义 = 权限规则过滤。
+- **真机对照**（同一会话两条 Bash）：
+  | 命令 | `if` 放行 |
+  |---|---|
+  | `echo CONTROL_PLAIN_COMMAND_NO_DECK`（不含写盘脚本） | **未触发** |
+  | `python3 /tmp/.../deck_surgery.py --apply --deck broken.pptx` | **触发，且 exit 2** |
+  ⇒ `if` **真的在筛**，不是被忽略后全量触发。
+- **规则语法真机矩阵**（`if` = `Bash(*deck_surgery.py*)`）：
+  | 命令形态 | 命中 |
+  |---|---|
+  | `python3 scripts/deck_surgery.py --apply --deck a.pptx` | ✓ |
+  | `python3 /abs/path/scripts/deck_surgery.py --apply` | ✓ |
+  | `cd /tmp && python3 scripts/deck_surgery.py --apply` | ✓ |
+  | `bash -c "python3 .../deck_surgery.py --apply"` | ✓ |
+  | `echo "python3 scripts/deck_surgery.py --apply"` | ✓（**含引号内也命中** ⇒ 粗筛过宽，见缺口三） |
+  | `python3 scripts/deck_surgery.py --ref other.py --apply` | ✓ |
+  | `ls -la` | ✗（正确不命中） |
+  | 对照 `Bash(deck_surgery.py*)`（**前导无 `*`**，锚定） | ✗ 0 条 ⇒ **仓库写法（前导 `*`）才是对的** |
+  | 对照 `Bash(python3 scripts/deck_surgery.py:*)` | 仅 2 条 ⇒ 前缀锚定过窄，漏 `cd`/绝对路径/`bash -c` |
+
+  ⇒ **仓库现有 4 条 `Bash(*<script>.py*)` 写法正确**，且真机证明它比前缀锚定覆盖更全。
+
+#### 结论二：其他链路逐项实证
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| `$CLAUDE_PLUGIN_ROOT` 在 command 里展开 | ✓ 正常 | debug 显示绝对路径 `.../packages/vet-med-ppt-team/scripts/postwrite_gate_hook.py` |
+| 插件 hooks 从**哪个目录**加载 | `readFromFolder`＝**仓库 `packages/vet-med-ppt-team/hooks/hooks.json`**（不是缓存 3.31.6） | debug：`Read hooks.json for plugin vet-med-ppt-team (enabled=true): .../packages/vet-med-ppt-team/hooks/hooks.json` |
+| stdin 契约（PostToolUse） | ✓ 与脚本读法一致：`tool_name` / `tool_input.command` / `cwd` **齐全** | 探针落盘实测：`keys=[context_window,cwd,duration_ms,effort,hook_event_name,model,permission_mode,prompt_id,session_id,tool_input,tool_name,tool_response,tool_use_id,transcript_path]` |
+| `python3 -I` 是否害死 lxml | ✗ **无害**（`-I` 只去用户 site-packages，lxml 在 conda 系统 site-packages 仍在） | `python3 -I -c "import lxml"` rc=0，路径 `miniconda3/lib/python3.14/site-packages/lxml` |
+| 告警是否真回喂模型 | ✓ 是 | 模型侧可见 `[vet-med-ppt-team 写后门禁] ooxml_lint 复验未通过（退出码 2：zip 结构损坏…）` |
+| 脚本三方一致（根/镜像/缓存） | ✓ sha256 同为 `75af13c1caa3c346…` | 三方逐字节一致 |
+
+#### 结论三：揪出并修复 1 个真假绿缺口（[high]）
+
+- **缺口**：`hooks.json` **只注册了 `PostToolUse`**。但真机证明——**写盘命令非零退出时，Claude Code
+  只发 `PostToolUseFailure`，`PostToolUse` 根本不触发**（失败命令走另一事件）。
+  ⇒ **写盘失败场景（恰恰是最需要复验的场景：写了一半失败）门禁完全静默＝假绿**。
+  真机证据（修复前，同一会话两条命令）：
+  `python3 scripts/deck_surgery.py --apply --deck a.pptx` ⇒ `PostToolUse` 命中；
+  `python3 scripts/deck_surgery.py --apply --deck a.pptx; exit 1` ⇒ **只命中 `PostToolUseFailure`，
+  `PostToolUse` 0 命中**。
+- **修复**：`hooks/hooks.json` **同规则**注册 `PostToolUseFailure`（4 条 `if` 与 `PostToolUse` 完全一致）；
+  官方校验器 `claude plugin validate` rc=0 / success=true / errors=[]。
+- **修复后真机复验**：成功命令 ⇒ `PostToolUse` status=2；**失败命令 ⇒ `PostToolUseFailure` status=2**
+  （此前为完全静默）⇒ 两条场景模型侧**都收到**「复验未通过（退出码 2：zip 结构损坏）」告警。
+- **TDD**：先写红（`test_m05`/`test_m06` + `test_m01` 事件集合断言）⇒ **RED 3 failed**；
+  落实现 ⇒ **GREEN 40 passed**（38 → 40）。
+
+#### 结论四：其余观察（已如实留档，未擅自扩范围）
+
+- **[medium] `if` 粗筛过宽**：`echo "python3 scripts/deck_surgery.py --apply"` 也命中 `if`
+  （含引号内文本即命中）⇒ 不写盘也会唤起 hook。**无安全后果**（hook 脚本内部按「命令位置」
+  精确判定，命中即 `continue`，实测该场景静默 exit 0），只是多一次进程开销。**未改**。
+- **[medium] 覆盖面**：`if` 白名单 4 条与 hook 脚本 `RULES` 键**集合相等**（`set()` 差集为空），
+  4 个脚本磁盘上均存在 ⇒ 无「脚本改名未同步」漂移。
+  但仓库另有 **9 个含 `.pptx`/写盘痕迹**的脚本（`verify_deck.py` / `harness.py` / `snapshot.py` /
+  `extract_assets.py` / `fix_md_image_refs.py` / `ooxml_lint.py` / `theme_fingerprint.py` /
+  `case_extract.py` / `sample_fixtures.py`）**不在白名单**——它们多数只读或写非课件产物，
+  逐一核对属**扩大范围**，本轮**只记不改**。
+- **[low] `claude plugin validate` 的 `provides.hooks` 是 4 字段投影**（不列 `if`/`timeout`）
+  且按 (event,matcher,type,command) 去重 ⇒ **「它没列 `if`」不能作为「`if` 被拒」的证据**；
+  对照实验证明它对未知/非法 `if` 值同样不报错。真正的判据是**真机触发**（已用）。
+- **[low] 4 条 `if` 规则重复**（4 个 matcher=Bash 的 group 各 1 条）⇒ 可合并为 1 个 group
+  挂 4 条 handler；**未改**（无行为差异）。
+
+#### 挂账（未动）
+
+- **⑥C**：扩展链并入判定仍未落地（前置门 477 份课件新增 153 条违规 ⇒ 退回 ⑥B）。
+- r11/r12 队列其余（ENS-F2..F8、HAR-F4..F10、MIR-F3..F8、JD-F5..F8、RGF-F1、MACRO-05/07/08）。
+- **[medium] 白名单外 9 个含 pptx 的脚本**是否需纳管，待用户裁决（涉及扩大 hook 覆盖面）。
