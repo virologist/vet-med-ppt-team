@@ -1,0 +1,7974 @@
+{
+ "generated_at": "2026-12-30T15:16:44",
+ "what": "r16 ⑥C 扩展链并入判定：OneDrive 课件库全量「旧链(HEAD 3c9c261) vs 新链」双通道只读实测（**缺层回退修正后终态重跑**）",
+ "n_decks": 480,
+ "errors": 0,
+ "decks_changed": 306,
+ "p0_up_decks": 2,
+ "p0_up_total": 153,
+ "p0_down_total": 0,
+ "unknown_font_up_decks": 0,
+ "unknown_font_down_decks": 306,
+ "small_title_changed_decks": 0,
+ "consistency_vs_r13_pregate": "p0 上升 deck 数(2)/总量(153)、unknown_font 上升(0)/下降 deck 数(306)、small_title 变化(0) 与 r13 前置门逐位一致（枚举 480 vs r13 477，日内漂移 +3 份）",
+ "chain_semantics": "run.rPr → 段落 defRPr → 形状 a:lstStyle（同级优先，缺层回退最近更低级/lvl1 基线，命中后不落 dts）→ 版式占位符 → 母版 txStyles → presentation defaultTextStyle（末位兜底）",
+ "known_gap": "normAutofit/fontScale 零建模 ⇒ 渲染层自缩放假绿在本证据体系内结构性不可见（见 CHANGELOG r16 待审段）",
+ "changed_decks": [
+  {
+   "deck": "Bookstore/Procine Disease/Porcine transmissible gastroenteritis/BAKER - Main Mueller - 2014 NIAA Annual Conference Swine Committee.pptx",
+   "old": {
+    "p0": 17,
+    "p1": 20,
+    "unknown_font": 5,
+    "small_title": 18,
+    "red_small_body": 9,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 17,
+    "p1": 20,
+    "unknown_font": 0,
+    "small_title": 18,
+    "red_small_body": 9,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -5,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Jupyter/CV-master/Job_1/何东昌-202206岗位竞聘汇报.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 4,
+    "unknown_font": 2,
+    "small_title": 6,
+    "red_small_body": 3,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 4,
+    "unknown_font": 0,
+    "small_title": 6,
+    "red_small_body": 3,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -2,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Jupyter/CV-master/Job_2_zj/A03岗-江苏农牧面试汇报.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 8,
+    "unknown_font": 8,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 8,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -8,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Jupyter/CV-master/Job_2_zj/何东昌-浙江农林面试汇报.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 14,
+    "unknown_font": 10,
+    "small_title": 7,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 14,
+    "unknown_font": 0,
+    "small_title": 7,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -10,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Jupyter/CV-master/Job_3_Postdoc/Postdoc_interview_DH.pptx",
+   "old": {
+    "p0": 9,
+    "p1": 18,
+    "unknown_font": 9,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 9,
+    "p1": 18,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -9,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Jupyter/CV-master/Job_4_NJ/何东昌-江苏中西医结合医院面试汇报.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 4,
+    "unknown_font": 6,
+    "small_title": 6,
+    "red_small_body": 3,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 4,
+    "unknown_font": 0,
+    "small_title": 6,
+    "red_small_body": 3,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -6,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Obsidian_vault/02-教学/应用兽医生物信息/Git版本控制原理和实践.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 6,
+    "unknown_font": 12,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 6,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -12,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/01_校基金/何东昌 科研进展与汇报.pptx",
+   "old": {
+    "p0": 17,
+    "p1": 44,
+    "unknown_font": 86,
+    "small_title": 0,
+    "red_small_body": 5,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 17,
+    "p1": 44,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 5,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -86,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/02_青年基金/国家自然科学基金申请书撰写分析.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 25,
+    "unknown_font": 2,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 25,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -2,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/03_科技副总/VetGPT/微调.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 5,
+    "unknown_font": 10,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 5,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -10,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/07_CPV/CPV_Henan.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 4,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 4,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/H10/H10.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 16,
+    "unknown_font": 31,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 16,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -31,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/H3N8/06_Paper/H3N8_evolution.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 0,
+    "unknown_font": 10,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 0,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -10,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/H3N8/H3Nx.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 0,
+    "unknown_font": 6,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 0,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -6,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/国基金申报书/AIRR文档/免疫系统的组织1.pptx",
+   "old": {
+    "p0": 154,
+    "p1": 84,
+    "unknown_font": 10,
+    "small_title": 12,
+    "red_small_body": 143,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 154,
+    "p1": 84,
+    "unknown_font": 0,
+    "small_title": 12,
+    "red_small_body": 143,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -10,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/国基金申报书/AIRR文档/免疫系统的组织2.pptx",
+   "old": {
+    "p0": 62,
+    "p1": 41,
+    "unknown_font": 9,
+    "small_title": 24,
+    "red_small_body": 55,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 62,
+    "p1": 41,
+    "unknown_font": 0,
+    "small_title": 24,
+    "red_small_body": 55,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -9,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/校外合作/PALV-云南/附件/PALV图表讨论_2023-8-27.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 9,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -9,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/校外合作/麋鹿疾病监测/10.3 畜牧兽医专业核心知识及可能的AI应用（牛）06.pptx",
+   "old": {
+    "p0": 11,
+    "p1": 27,
+    "unknown_font": 21,
+    "small_title": 0,
+    "red_small_body": 8,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 11,
+    "p1": 27,
+    "unknown_font": 18,
+    "small_title": 0,
+    "red_small_body": 8,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/球虫计数/CAD产品绘图/设计图.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 0,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 1,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 0,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 1,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/禽病料日报表/2025年9月WH生物禽病检测数据分析.pptx",
+   "old": {
+    "p0": 10,
+    "p1": 3,
+    "unknown_font": 12,
+    "small_title": 0,
+    "red_small_body": 8,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 10,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 8,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -12,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/科研团队/00_团队申报/动医家禽疫病创新团队PPT答辩-6.4.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 28,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -28,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/科研团队/00_团队申报/第1部分 技术路线.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 0,
+    "unknown_font": 11,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 0,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -11,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/科研团队/hdc科研汇报-20260525.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 3,
+    "unknown_font": 6,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -6,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/科研团队/何东昌 成果发布ppt模板.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/科研团队/动医家禽疫病创新团队PPT答辩-6.4.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 28,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -28,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/科研团队/动物医学院科研团队成立答辩会.pptx",
+   "old": {
+    "p0": 10,
+    "p1": 15,
+    "unknown_font": 17,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 10,
+    "p1": 15,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -17,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/科研团队/成果发布ppt模板.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/考核汇报/2024年考核/何东昌 2024年中期汇报.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 15,
+    "unknown_font": 9,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 15,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -9,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/考核汇报/2024年考核/何东昌 2025年2月考核汇报.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 3,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/考核汇报/2024年考核/王海明2024年中期汇报（0827）.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 10,
+    "unknown_font": 5,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 10,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -5,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/考核汇报/2025科研考核/何东昌 2025年10月考核汇报.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 24,
+    "unknown_font": 41,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 24,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -41,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/考核汇报/2025科研考核/何东昌 2025年7月考核汇报.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 18,
+    "unknown_font": 37,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 18,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -37,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/考核汇报/2025科研考核/何东昌 泰州四院 科研进展与汇报.pptx",
+   "old": {
+    "p0": 18,
+    "p1": 42,
+    "unknown_font": 72,
+    "small_title": 6,
+    "red_small_body": 5,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 18,
+    "p1": 42,
+    "unknown_font": 0,
+    "small_title": 6,
+    "red_small_body": 5,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -72,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/考核汇报/何东昌-产教融合校企合作汇报.pptx",
+   "old": {
+    "p0": 11,
+    "p1": 21,
+    "unknown_font": 21,
+    "small_title": 0,
+    "red_small_body": 5,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 11,
+    "p1": 21,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 5,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -21,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Research/胸囊肿/data/ngs_results/20250905_metagenomics_analysis.pptx",
+   "old": {
+    "p0": 46,
+    "p1": 3,
+    "unknown_font": 12,
+    "small_title": 0,
+    "red_small_body": 43,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 46,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 43,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -12,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/23级7班/动医7班开学第二课.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 9,
+    "unknown_font": 6,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 9,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -6,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/23级7班/毕业材料/毕业材料需求2026.6.2.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 3,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/23级7班/毕业材料/高校毕业生登记表填写说明.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 4,
+    "unknown_font": 2,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 4,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -2,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/23级7班/班级会议/24动医2班20241121.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 2,
+    "unknown_font": 10,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 2,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -10,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/23级7班/班级会议/动医7班开学第一课 主题班会.pptx",
+   "old": {
+    "p0": 1,
+    "p1": 19,
+    "unknown_font": 16,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 1,
+    "p1": 19,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -16,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/23级7班/班级会议/动医7班开学第三课.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 13,
+    "unknown_font": 8,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 13,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -8,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/23级7班/班级会议/动医7班开学第二课.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 9,
+    "unknown_font": 6,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 9,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -6,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/23级7班/班级会议/自考与考研经历分享.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 22,
+    "unknown_font": 17,
+    "small_title": 35,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 22,
+    "unknown_font": 0,
+    "small_title": 35,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -17,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/PPT模板.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 3,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/业绩考核/2026/教学能力考核-202611.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 1,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 1,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/学生培养/AI赋能/AI在教学中的应用-禽病教研室.pptx",
+   "old": {
+    "p0": 19,
+    "p1": 18,
+    "unknown_font": 7,
+    "small_title": 0,
+    "red_small_body": 16,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 19,
+    "p1": 18,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 16,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -7,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/学生培养/AI赋能/AI在教学科研领域的应用-2025.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 60,
+    "unknown_font": 13,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 60,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -13,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/学生培养/AI赋能/AI在教学科研领域的应用-20260714.pptx",
+   "old": {
+    "p0": 405,
+    "p1": 74,
+    "unknown_font": 58,
+    "small_title": 0,
+    "red_small_body": 385,
+    "red_small_note": 9
+   },
+   "new": {
+    "p0": 405,
+    "p1": 74,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 385,
+    "red_small_note": 9
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -58,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/学生培养/AI赋能/AI赋能教学PPT制作.pptx",
+   "old": {
+    "p0": 15,
+    "p1": 55,
+    "unknown_font": 141,
+    "small_title": 0,
+    "red_small_body": 13,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 15,
+    "p1": 55,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 13,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -141,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/学生培养/兽医科学研究与实验设计/AI赋能兽医科研工具.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 29,
+    "unknown_font": 57,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 29,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -57,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/学生培养/兽医科学研究与实验设计/研究问题、假设与设计类型.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 44,
+    "unknown_font": 26,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 44,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -26,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/学生培养/兽医科学研究与实验设计/论文的结构分析、阅读和写作技巧2.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 23,
+    "unknown_font": 33,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 23,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -33,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/学生培养/实习与就业指导/实习生存指南：你不知道的残酷真相.pptx",
+   "old": {
+    "p0": 14,
+    "p1": 30,
+    "unknown_font": 77,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 14,
+    "p1": 30,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -77,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/学生培养/微观世界.pptx",
+   "old": {
+    "p0": 15,
+    "p1": 0,
+    "unknown_font": 20,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 15,
+    "p1": 0,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -20,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/学生培养/网络安全与隐私保护.pptx",
+   "old": {
+    "p0": 18,
+    "p1": 44,
+    "unknown_font": 25,
+    "small_title": 0,
+    "red_small_body": 16,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 18,
+    "p1": 44,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 16,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -25,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/实验室安全/分子生物学实验室安全与常见仪器介绍.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 44,
+    "unknown_font": 55,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 44,
+    "unknown_font": 46,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -9,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/实验室安全/实验室废物处置.pptx",
+   "old": {
+    "p0": 8,
+    "p1": 36,
+    "unknown_font": 6,
+    "small_title": 18,
+    "red_small_body": 3,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 8,
+    "p1": 36,
+    "unknown_font": 1,
+    "small_title": 18,
+    "red_small_body": 3,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -5,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/实验室安全/实验室生物安全.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 13,
+    "unknown_font": 12,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 13,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -12,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/实验室安全/锐器伤的预防及处理PPT参考课件.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 7,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -7,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/实验室设计/产教融合大楼需求图.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 6,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -6,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/技能大赛/2027大赛申报/动物医学院情况.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/招生与毕业指导/2025年毕业指导/202211173张莹莹汇报展示ppt.pptx",
+   "old": {
+    "p0": 63,
+    "p1": 4,
+    "unknown_font": 2,
+    "small_title": 0,
+    "red_small_body": 59,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 63,
+    "p1": 4,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 59,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -2,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/招生与毕业指导/2025年毕业指导/202211667舒韦佳汇报展示PPT.pptx",
+   "old": {
+    "p0": 17,
+    "p1": 4,
+    "unknown_font": 18,
+    "small_title": 0,
+    "red_small_body": 9,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 17,
+    "p1": 4,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 9,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -18,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/招生与毕业指导/2025年毕业指导/202211689周涛汇报展示PPT.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 11,
+    "small_title": 3,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 0,
+    "small_title": 3,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -11,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/招生与毕业指导/2025年毕业指导/202214408李鹤影PPT.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 7,
+    "unknown_font": 11,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 7,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -11,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/招生与毕业指导/2025年毕业指导/22动医16何力君专业报告.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 12,
+    "unknown_font": 7,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 12,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -7,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/招生与毕业指导/2025年毕业指导/261075168424439工作总结52.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 8,
+    "unknown_font": 9,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 8,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -9,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/招生与毕业指导/2025年毕业指导/叶鑫宇实习总结报告202214549-.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 9,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 9,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/教改/20260324高职院校教育教学改革分享PPT（定稿）.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 31,
+    "unknown_font": 31,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 31,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -31,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/江苏农牧PPT模板.pptx",
+   "old": {
+    "p0": 10,
+    "p1": 16,
+    "unknown_font": 18,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 10,
+    "p1": 16,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -18,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/泰牧2023面试/1_1_兽医临床检查的基本方法-加思政修改版.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 0,
+    "unknown_font": 2,
+    "small_title": 45,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 0,
+    "unknown_font": 0,
+    "small_title": 45,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -2,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/泰牧2023面试/曹兆立 试讲.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 4,
+    "unknown_font": 6,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 4,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -6,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/泰牧2023面试/面试培训/农业信息感知技术试讲01.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 5,
+    "unknown_font": 9,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 5,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -9,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/泰牧2023面试/面试培训/农业信息感知技术试讲04.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 4,
+    "unknown_font": 9,
+    "small_title": 0,
+    "red_small_body": 4,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 4,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 4,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -9,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/泰牧2023面试/面试培训/牧校试讲培训202607.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 20,
+    "unknown_font": 5,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 20,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -5,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/社会服务/2025苏州-安徽宣城兽医培训/《养禽与禽病防治》培训-苏州20251111版.pptx",
+   "old": {
+    "p0": 24,
+    "p1": 49,
+    "unknown_font": 55,
+    "small_title": 0,
+    "red_small_body": 8,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 24,
+    "p1": 49,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 8,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -55,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/社会服务/2026人兽共患病社区宣讲/同一健康-人兽共患病预防-社区科普.pptx",
+   "old": {
+    "p0": 38,
+    "p1": 43,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 28,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 38,
+    "p1": 43,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 28,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/社会服务/2026如皋培训/养禽与禽病防治培训-如皋20260801.pptx",
+   "old": {
+    "p0": 37,
+    "p1": 38,
+    "unknown_font": 25,
+    "small_title": 0,
+    "red_small_body": 20,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 37,
+    "p1": 38,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 20,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -25,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/红会急救/创伤救护-红会贾凌.pptx",
+   "old": {
+    "p0": 10,
+    "p1": 5,
+    "unknown_font": 96,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 10,
+    "p1": 5,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -96,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/红会急救/合编 常见急症与意外伤害的应急处置 灾害与逃生 授课技巧 心理救援.pptx",
+   "old": {
+    "p0": 9,
+    "p1": 44,
+    "unknown_font": 12,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 9,
+    "p1": 44,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -12,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "Work/红会急救/红十字应急知识点.pptx",
+   "old": {
+    "p0": 50,
+    "p1": 13,
+    "unknown_font": 41,
+    "small_title": 12,
+    "red_small_body": 39,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 50,
+    "p1": 13,
+    "unknown_font": 26,
+    "small_title": 12,
+    "red_small_body": 39,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -15,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "slideshow/猪病/猪病/模块1-1 动物传染病的发生和流行规律.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 44,
+    "unknown_font": 7,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 44,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -7,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "slideshow/猪病/猪病/模块1-2：动物传染病的综合防控措施.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 27,
+    "unknown_font": 8,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 27,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -8,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "slideshow/猪病/猪病/模块1-5：动物传染病病料的采取、包装和运送技术.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 8,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 8,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "slideshow/猪病/猪病/模块2-1：猪丹毒、猪链球菌病、猪炭疽的防控技术.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 34,
+    "unknown_font": 10,
+    "small_title": 1,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 34,
+    "unknown_font": 0,
+    "small_title": 1,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -10,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "slideshow/猪病/猪病/模块2-2-1：猪巴氏杆菌病的防控技术.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 13,
+    "unknown_font": 2,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 13,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -2,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "slideshow/猪病/猪病/模块2-2-2：猪传染性胸膜肺炎、副猪嗜血杆菌病、猪传染性萎缩性鼻炎的防控技术.pptx",
+   "old": {
+    "p0": 12,
+    "p1": 39,
+    "unknown_font": 12,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 12,
+    "p1": 39,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -12,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "slideshow/猪病/猪病/模块2-3：猪大肠杆菌病、猪沙门氏菌病、猪梭菌性肠炎的防控技术.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 43,
+    "unknown_font": 12,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 43,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -12,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "slideshow/猪病/猪病/模块2-4：猪布鲁氏菌病、猪李氏杆菌病、猪破伤风、猪结核病的防控技术.pptx",
+   "old": {
+    "p0": 10,
+    "p1": 53,
+    "unknown_font": 2,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 10,
+    "p1": 53,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -2,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "slideshow/猪病/猪病/模块3-1-1：猪瘟的防控技术.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 49,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 49,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "slideshow/猪病/猪病/模块3-1-2：非洲猪瘟、猪流行性感冒的防控技术.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 26,
+    "unknown_font": 7,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 26,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -7,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "slideshow/猪病/猪病/模块3-2：猪繁殖和呼吸综合征、猪日本乙型脑炎、猪伪狂犬病、猪细小病毒病的防控技术.pptx",
+   "old": {
+    "p0": 9,
+    "p1": 40,
+    "unknown_font": 10,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 9,
+    "p1": 40,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -10,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "slideshow/猪病/猪病/模块3-3：猪传染性胃肠炎、猪流行性腹泻、猪轮状病毒感染、猪圆环病毒感染的防控技术.pptx",
+   "old": {
+    "p0": 11,
+    "p1": 30,
+    "unknown_font": 10,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 11,
+    "p1": 30,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -10,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "slideshow/猪病/猪病/模块3-4：猪口蹄疫、猪水疱病、猪痘、猪狂犬病的防控技术.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 83,
+    "unknown_font": 13,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 83,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -13,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "slideshow/猪病/猪病/模块4-1：猪支原体肺炎、猪附红细胞体病、猪钩端螺旋体病、猪痢疾、猪衣原体病的防控技术.pptx",
+   "old": {
+    "p0": 14,
+    "p1": 61,
+    "unknown_font": 19,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 14,
+    "p1": 61,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -19,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/02SY 鸡体的病理剖检、采样与保存/1.1.2家禽疾病诊断技术-实验室诊断.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 3,
+    "unknown_font": 28,
+    "small_title": 3,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 3,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -28,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/03SY 抗体水平检测与结果分析（以新城疫为例）/禽流感/禽流感血凝抑制试验.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 6,
+    "unknown_font": 26,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 6,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -26,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/04SY 家禽免疫技术应用及免疫程序制定（疫苗保存、配制、接种）/03SY 抗体水平检测与结果分析（以新城疫为例）/禽流感/禽流感血凝抑制试验.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 6,
+    "unknown_font": 26,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 6,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -26,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/04SY 家禽免疫技术应用及免疫程序制定（疫苗保存、配制、接种）/1.2家禽免疫技术应用及免疫程序制定.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 21,
+    "unknown_font": 109,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 21,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -109,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/06SY 家禽养殖场生物安全体系建设（用普通营养琼脂平板检测消毒效果)/02 消毒预防.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 12,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 12,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/06SY 家禽养殖场生物安全体系建设（用普通营养琼脂平板检测消毒效果)/1.4家禽养殖场生物安全体系建设.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 10,
+    "unknown_font": 54,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 10,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -54,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/08SY 禽流感病毒的RT-PCR检测/任务7鸡肠炎沙门氏菌PCR检测.pptx",
+   "old": {
+    "p0": 19,
+    "p1": 14,
+    "unknown_font": 12,
+    "small_title": 0,
+    "red_small_body": 13,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 19,
+    "p1": 14,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 13,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -12,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/17SY 沙门菌病的鉴别诊断与防控方案（快速全血玻板凝集试验）/3.2沙门氏菌病的鉴别诊断与防控方案.pptx",
+   "old": {
+    "p0": 1,
+    "p1": 35,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 1,
+    "p1": 35,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/17SY 沙门菌病的鉴别诊断与防控方案（快速全血玻板凝集试验）/鸡场沙门氏菌风险分析关键控制点2023.10.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 4,
+    "unknown_font": 12,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 4,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -12,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/20SY 禽寄生虫病诊断与防治（禽球虫病粪便检查)/4.1鸡球虫病的鉴别诊断与防控.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 67,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -67,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/HA-HI/实验2_HA-HI.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 36,
+    "unknown_font": 39,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 36,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -39,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M1_产业与生物安全/M01_绪论.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 26,
+    "unknown_font": 6,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 26,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -6,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M1_产业与生物安全/M02_世界和中国禽养殖产业现状概况.pptx",
+   "old": {
+    "p0": 1,
+    "p1": 57,
+    "unknown_font": 78,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 1,
+    "p1": 57,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -78,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M1_产业与生物安全/M04_现代化笼养鸡舍的环境控制系统.pptx",
+   "old": {
+    "p0": 37,
+    "p1": 164,
+    "unknown_font": 3,
+    "small_title": 0,
+    "red_small_body": 24,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 37,
+    "p1": 164,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 24,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M1_产业与生物安全/裕安5.0-周守长2026.8.28.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 21,
+    "unknown_font": 64,
+    "small_title": 52,
+    "red_small_body": 2,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 21,
+    "unknown_font": 0,
+    "small_title": 52,
+    "red_small_body": 2,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -64,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M2_生理学与诊断技术/1.1.2家禽疾病诊断技术-实验室诊断.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 3,
+    "unknown_font": 28,
+    "small_title": 3,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 3,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -28,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M2_生理学与诊断技术/M2_兽医传染病学绪论.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 26,
+    "unknown_font": 17,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 26,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -17,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M2_生理学与诊断技术/M2_家禽疾病诊断技术.pptx",
+   "old": {
+    "p0": 13,
+    "p1": 117,
+    "unknown_font": 327,
+    "small_title": 0,
+    "red_small_body": 10,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 13,
+    "p1": 117,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 10,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -327,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M2_生理学与诊断技术/【精品】家禽解剖生理学.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 0,
+    "unknown_font": 3,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 0,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M2_生理学与诊断技术/家禽生理免疫.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 162,
+    "unknown_font": 2,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 162,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -2,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M2_生理学与诊断技术/禽病诊断方法与技术-gamma.pptx",
+   "old": {
+    "p0": 95,
+    "p1": 88,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 93,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 95,
+    "p1": 88,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 93,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M3_免疫学基础与疫苗/1.2家禽免疫技术应用及免疫程序制定.pptx",
+   "old": {
+    "p0": 1,
+    "p1": 29,
+    "unknown_font": 105,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 1,
+    "p1": 29,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -105,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M3_免疫学基础与疫苗/M3_家禽给药途径及规范操作.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 16,
+    "unknown_font": 49,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 16,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -49,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M4A1_禽流感/禽流感鉴别诊疗要点.pptx",
+   "old": {
+    "p0": 35,
+    "p1": 28,
+    "unknown_font": 5,
+    "small_title": 0,
+    "red_small_body": 32,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 35,
+    "p1": 28,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 32,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -5,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M4A1_禽流感/禽流感防控.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 3,
+    "unknown_font": 50,
+    "small_title": 3,
+    "red_small_body": 2,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 3,
+    "red_small_body": 2,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -50,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M4A1_禽流感/禽流感防控_wip/deliverables/禽流感防控_v2.7_职业本科_4课时.pptx",
+   "old": {
+    "p0": 1,
+    "p1": 3,
+    "unknown_font": 50,
+    "small_title": 3,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 1,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 3,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -50,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M4A1_禽流感/禽流感防控_wip/禽流感防控_工作副本.pptx",
+   "old": {
+    "p0": 1,
+    "p1": 2,
+    "unknown_font": 50,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 1,
+    "p1": 2,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -50,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M4A1_禽流感/禽流感防控_wip/禽流感防控_工作副本_备份_20261224_1534.pptx",
+   "old": {
+    "p0": 1,
+    "p1": 3,
+    "unknown_font": 50,
+    "small_title": 3,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 1,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 3,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -50,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M4B1_传染性法氏囊/田春迪 研究背景汇报.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 11,
+    "unknown_font": 18,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 11,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -18,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M4B2_马立克/4 马立克氏病.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 16,
+    "unknown_font": 62,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 16,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -62,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M4C1_禽腺病毒/减蛋综合症.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 15,
+    "unknown_font": 9,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 15,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -9,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M4C2_禽痘/禽痘.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 21,
+    "unknown_font": 12,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 21,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -12,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M4C4_禽病毒性关节炎/健康养殖-王栋8.12.2019.pptx",
+   "old": {
+    "p0": 9,
+    "p1": 12,
+    "unknown_font": 4,
+    "small_title": 7,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 9,
+    "p1": 12,
+    "unknown_font": 1,
+    "small_title": 7,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M4D3_水禽细小病毒病(小鹅瘟 番鸭细小病毒）/小鹅瘟.pptx",
+   "old": {
+    "p0": 34,
+    "p1": 47,
+    "unknown_font": 11,
+    "small_title": 0,
+    "red_small_body": 32,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 34,
+    "p1": 47,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 32,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -11,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M5A1_大肠杆菌病/3.1禽大肠杆菌病.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 56,
+    "small_title": 2,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 0,
+    "small_title": 2,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -56,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M5A1_大肠杆菌病/禽大肠杆菌病.pptx",
+   "old": {
+    "p0": 1,
+    "p1": 37,
+    "unknown_font": 49,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 1,
+    "p1": 37,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -49,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M5A3_禽巴氏杆菌病(禽霍乱)/禽巴氏杆菌（禽霍乱）.pptx",
+   "old": {
+    "p0": 16,
+    "p1": 45,
+    "unknown_font": 11,
+    "small_title": 0,
+    "red_small_body": 14,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 16,
+    "p1": 45,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 14,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -11,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M5A4_鸭疫里默菌病/鸭疫里氏杆菌.pptx",
+   "old": {
+    "p0": 1,
+    "p1": 29,
+    "unknown_font": 7,
+    "small_title": 1,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 1,
+    "p1": 29,
+    "unknown_font": 0,
+    "small_title": 1,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -7,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M5A5_禽传染性鼻炎/鼻炎疫情预警.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 4,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 2,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 4,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 2,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M5B_鸡支原体病/禽支原体病（添加滑液囊支原体）.pptx",
+   "old": {
+    "p0": 21,
+    "p1": 52,
+    "unknown_font": 18,
+    "small_title": 0,
+    "red_small_body": 18,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 21,
+    "p1": 52,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 18,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -18,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M5C1_禽葡萄球菌病/葡萄球菌病.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 39,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 2,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 39,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 2,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M5C2_禽结核/禽结核.pptx",
+   "old": {
+    "p0": 13,
+    "p1": 34,
+    "unknown_font": 14,
+    "small_title": 0,
+    "red_small_body": 10,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 13,
+    "p1": 34,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 10,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -14,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M5D1_禽曲霉菌/曲霉菌病.pptx",
+   "old": {
+    "p0": 15,
+    "p1": 33,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 12,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 15,
+    "p1": 33,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 12,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M6A1_球虫/鸡群球虫病、坏死性肠炎以及常见寄生虫病的防制建议（2021年）.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 37,
+    "unknown_font": 45,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 37,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -45,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M6A3_禽组织滴虫病/组织滴虫.pptx",
+   "old": {
+    "p0": 12,
+    "p1": 33,
+    "unknown_font": 13,
+    "small_title": 0,
+    "red_small_body": 9,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 12,
+    "p1": 33,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 9,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -13,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M6C_体表寄生虫/家禽体表寄生虫.pptx",
+   "old": {
+    "p0": 21,
+    "p1": 54,
+    "unknown_font": 15,
+    "small_title": 1,
+    "red_small_body": 18,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 21,
+    "p1": 54,
+    "unknown_font": 0,
+    "small_title": 1,
+    "red_small_body": 18,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -15,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/M7B_禽中毒病/中毒病.pptx",
+   "old": {
+    "p0": 131,
+    "p1": 84,
+    "unknown_font": 11,
+    "small_title": 0,
+    "red_small_body": 129,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 131,
+    "p1": 84,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 129,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -11,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/卵黄抗体的制备/卵黄抗体制备.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 24,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 24,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/家禽剖检与采样/【精品】家禽临床异常症状与剖检.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 7,
+    "unknown_font": 3,
+    "small_title": 36,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 7,
+    "unknown_font": 0,
+    "small_title": 36,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/家禽剖检与采样/【精品】家禽剖检顺序 _ 农场实用解剖指南 On Farm Post Mortem Guide.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 10,
+    "unknown_font": 40,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 10,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -40,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/家禽剖检与采样/【精品】病料的采集、保存和运送.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 12,
+    "unknown_font": 8,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 12,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -8,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/家禽剖检与采样/病料的采集、保存和运送.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 17,
+    "unknown_font": 8,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 17,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -8,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/广东职业 养禽与禽病防治/任务1  家禽的日粮设计.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 8,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 8,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/广东职业 养禽与禽病防治/任务2 蛋种鸡的人工授精.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/广东职业 养禽与禽病防治/任务3 孵化效果检查.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 1,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 1,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/教材编写-丁/正典球苗使用方法及其注意事项（养禽事业部培训）.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 34,
+    "unknown_font": 22,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 34,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -22,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/教材编写-刘/禽病防治技术PPT模板.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 3,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/环境控制/25年夏季管理注意事项.pptx",
+   "old": {
+    "p0": 95,
+    "p1": 15,
+    "unknown_font": 41,
+    "small_title": 0,
+    "red_small_body": 93,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 95,
+    "p1": 15,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 93,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -41,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/环境控制/AC2000、ETR中文说明/AC2000-3G标准设置步骤说明-2019-1-30.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 15,
+    "unknown_font": 3,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 15,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/环境控制/AC2000、ETR中文说明/AC2000（3G版）操作使用指南.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 18,
+    "unknown_font": 2,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 18,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -2,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/环境控制/AC2000、ETR中文说明/白金版培训.pptx",
+   "old": {
+    "p0": 18,
+    "p1": 18,
+    "unknown_font": 63,
+    "small_title": 0,
+    "red_small_body": 14,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 18,
+    "p1": 18,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 14,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -63,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/环境控制/冬季管理注意事项(1.24).pptx",
+   "old": {
+    "p0": 2,
+    "p1": 30,
+    "unknown_font": 65,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 30,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -65,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/环境控制/消毒剂使用规范.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 33,
+    "unknown_font": 22,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 33,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -22,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/环境控制/青岛信得学院 肉鸡的饲养管理-通风2018.11.7.pptx",
+   "old": {
+    "p0": 56,
+    "p1": 102,
+    "unknown_font": 98,
+    "small_title": 0,
+    "red_small_body": 48,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 56,
+    "p1": 102,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 48,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -98,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/环境控制/鸡场的设计与建造-2018.10.pptx",
+   "old": {
+    "p0": 9,
+    "p1": 38,
+    "unknown_font": 35,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 9,
+    "p1": 38,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -35,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/粪便中的虫卵检查/寄生虫病的诊断与防控.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 5,
+    "unknown_font": 9,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 5,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -9,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/粪便中的虫卵检查/蠕虫识别及粪便检查技术.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 20,
+    "unknown_font": 5,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 20,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -5,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/鸡白痢的检疫/鸡白痢全血玻片凝集试验.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 18,
+    "unknown_font": 5,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 18,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -5,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "养禽与禽病防治/鸡胚接种/鸡胚接种与收获技术.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 3,
+    "unknown_font": 3,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 3,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -2,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医免疫学课程/动物微生物与免疫-吴双/1-1 走进微生物.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 101,
+    "unknown_font": 8,
+    "small_title": 5,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 101,
+    "unknown_font": 7,
+    "small_title": 5,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医免疫学课程/动物微生物与免疫-吴双/14.项目六-任务1-PPT-微生物的致病作用-郭长明.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 7,
+    "unknown_font": 31,
+    "small_title": 8,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 7,
+    "unknown_font": 0,
+    "small_title": 8,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -31,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医免疫学课程/动物微生物与免疫-吴双/2-1.任务一-PPT-细菌的形态与结构.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 34,
+    "unknown_font": 17,
+    "small_title": 4,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 34,
+    "unknown_font": 16,
+    "small_title": 4,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医免疫学课程/动物微生物与免疫-吴双/任务七：主要病原菌（1）.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 28,
+    "unknown_font": 3,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 28,
+    "unknown_font": 2,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医免疫学课程/官方兽医培训/模块00：《动物免疫学》绪论(官方兽医培训).pptx",
+   "old": {
+    "p0": 7,
+    "p1": 3,
+    "unknown_font": 10,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -10,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医免疫学课程/官方兽医培训/模块01：动物机体的免疫铠甲——理解基本原理 1.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 52,
+    "unknown_font": 42,
+    "small_title": 13,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 52,
+    "unknown_font": 0,
+    "small_title": 13,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -42,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医免疫学课程/官方兽医培训/模块01：动物机体的免疫铠甲——理解基本原理 2.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 30,
+    "unknown_font": 214,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 30,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -214,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医免疫学课程/官方兽医培训/模块01：动物机体的免疫铠甲——理解基本原理 3.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 12,
+    "unknown_font": 51,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 12,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -51,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医免疫学课程/官方兽医培训/模块01：动物机体的免疫铠甲——理解基本原理(官方兽医培训).pptx",
+   "old": {
+    "p0": 3,
+    "p1": 89,
+    "unknown_font": 38,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 89,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -38,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医免疫学课程/官方兽医培训/模块02：免疫学在兽医实践中的应用(官方兽医培训).pptx",
+   "old": {
+    "p0": 3,
+    "p1": 44,
+    "unknown_font": 34,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 44,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -34,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医免疫学课程/官方兽医培训/模块02：免疫学在兽医实践中的应用.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 18,
+    "unknown_font": 9,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 18,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -9,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医免疫学课程/官方兽医培训/模块02：评估免疫状态——临床实用免疫诊断技术.pptx",
+   "old": {
+    "p0": 11,
+    "p1": 75,
+    "unknown_font": 58,
+    "small_title": 41,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 11,
+    "p1": 75,
+    "unknown_font": 0,
+    "small_title": 41,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -58,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医免疫学课程/官方兽医培训/模块03：免疫策略与公共卫生安全(官方兽医培训).pptx",
+   "old": {
+    "p0": 1,
+    "p1": 20,
+    "unknown_font": 9,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 1,
+    "p1": 20,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -9,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/1 兽医生物制品技术概述.pptx",
+   "old": {
+    "p0": 47,
+    "p1": 18,
+    "unknown_font": 102,
+    "small_title": 57,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 47,
+    "p1": 18,
+    "unknown_font": 0,
+    "small_title": 57,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -102,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/10 主动免疫生物制品制造.pptx",
+   "old": {
+    "p0": 100,
+    "p1": 34,
+    "unknown_font": 30,
+    "small_title": 45,
+    "red_small_body": 57,
+    "red_small_note": 32
+   },
+   "new": {
+    "p0": 100,
+    "p1": 34,
+    "unknown_font": 0,
+    "small_title": 45,
+    "red_small_body": 57,
+    "red_small_note": 32
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -30,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/11 被动免疫制品和单克隆抗体制备.pptx",
+   "old": {
+    "p0": 26,
+    "p1": 20,
+    "unknown_font": 11,
+    "small_title": 0,
+    "red_small_body": 13,
+    "red_small_note": 8
+   },
+   "new": {
+    "p0": 26,
+    "p1": 20,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 13,
+    "red_small_note": 8
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -11,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/12_实训：免疫血清与卵黄抗体的制备制备.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 11,
+    "unknown_font": 2,
+    "small_title": 1,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 11,
+    "unknown_font": 0,
+    "small_title": 1,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -2,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/13 诊断用抗体制备.pptx",
+   "old": {
+    "p0": 61,
+    "p1": 29,
+    "unknown_font": 48,
+    "small_title": 13,
+    "red_small_body": 34,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 61,
+    "p1": 29,
+    "unknown_font": 0,
+    "small_title": 13,
+    "red_small_body": 34,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -48,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/14 质量管理和检验.pptx",
+   "old": {
+    "p0": 50,
+    "p1": 24,
+    "unknown_font": 36,
+    "small_title": 8,
+    "red_small_body": 27,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 50,
+    "p1": 24,
+    "unknown_font": 0,
+    "small_title": 8,
+    "red_small_body": 27,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -36,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/15 兽医生物制品的保藏与应用.pptx",
+   "old": {
+    "p0": 48,
+    "p1": 19,
+    "unknown_font": 11,
+    "small_title": 10,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 48,
+    "p1": 19,
+    "unknown_font": 0,
+    "small_title": 10,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -11,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/1_实训：兽医生物制品的识别.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 5,
+    "unknown_font": 2,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 5,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -2,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/2 菌种与毒种选育保藏技术.pptx",
+   "old": {
+    "p0": 48,
+    "p1": 12,
+    "unknown_font": 12,
+    "small_title": 30,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 48,
+    "p1": 12,
+    "unknown_font": 0,
+    "small_title": 30,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -12,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/3  细菌培养技术.pptx",
+   "old": {
+    "p0": 48,
+    "p1": 14,
+    "unknown_font": 31,
+    "small_title": 20,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 48,
+    "p1": 14,
+    "unknown_font": 0,
+    "small_title": 20,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -31,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/3_实训：细菌培养技术与计数.pptx",
+   "old": {
+    "p0": 26,
+    "p1": 10,
+    "unknown_font": 34,
+    "small_title": 1,
+    "red_small_body": 19,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 26,
+    "p1": 10,
+    "unknown_font": 33,
+    "small_title": 1,
+    "red_small_body": 19,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/5_2 细胞培养与病毒增殖技术.pptx",
+   "old": {
+    "p0": 27,
+    "p1": 15,
+    "unknown_font": 23,
+    "small_title": 3,
+    "red_small_body": 13,
+    "red_small_note": 8
+   },
+   "new": {
+    "p0": 27,
+    "p1": 15,
+    "unknown_font": 0,
+    "small_title": 3,
+    "red_small_body": 13,
+    "red_small_note": 8
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -23,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/5_实训：病毒的培养-实训.pptx",
+   "old": {
+    "p0": 46,
+    "p1": 6,
+    "unknown_font": 17,
+    "small_title": 57,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 46,
+    "p1": 6,
+    "unknown_font": 0,
+    "small_title": 57,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -17,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/6 实验动物技术.pptx",
+   "old": {
+    "p0": 57,
+    "p1": 29,
+    "unknown_font": 10,
+    "small_title": 38,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 57,
+    "p1": 29,
+    "unknown_font": 0,
+    "small_title": 38,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -10,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/6_实训：病毒性疫苗生产工艺流程.pptx",
+   "old": {
+    "p0": 8,
+    "p1": 18,
+    "unknown_font": 90,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 8,
+    "p1": 18,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -90,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/7_1 灭活剂、保护剂.pptx",
+   "old": {
+    "p0": 8,
+    "p1": 17,
+    "unknown_font": 22,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 8,
+    "p1": 17,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -22,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/7_2 佐剂.pptx",
+   "old": {
+    "p0": 47,
+    "p1": 13,
+    "unknown_font": 35,
+    "small_title": 0,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 47,
+    "p1": 13,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -35,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/7_3 真空冷冻干燥的原理和程序.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 9,
+    "unknown_font": 3,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 9,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/8_实训：油乳双相型乳剂制备.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 9,
+    "unknown_font": 5,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 9,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -5,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/9 蛋白质纯化技术.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 33,
+    "unknown_font": 26,
+    "small_title": 1,
+    "red_small_body": 1,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 33,
+    "unknown_font": 20,
+    "small_title": 1,
+    "red_small_body": 1,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -6,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/实训： 胶体金试纸条的使用-.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 3,
+    "unknown_font": 2,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -2,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/实训：病毒性疫苗制备.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 15,
+    "unknown_font": 3,
+    "small_title": 10,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 15,
+    "unknown_font": 0,
+    "small_title": 10,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/【兽医生物制品技术课件】病毒性疫苗生产工艺流程.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 3,
+    "unknown_font": 5,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -5,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/【兽医生物制品技术课件】细胞接种法培养病毒.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 0,
+    "unknown_font": 7,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 0,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -7,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/【兽医生物制品技术课件】细菌规模化培养.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 0,
+    "unknown_font": 8,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 0,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -8,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/佐剂/第四章--灭活剂和免疫佐剂.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 67,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 67,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/兽药GMP的发展历史.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 24,
+    "unknown_font": 18,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 24,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -18,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/冷冻干燥/冷冻真空干燥技术-刘玉华.pptx",
+   "old": {
+    "p0": 46,
+    "p1": 9,
+    "unknown_font": 37,
+    "small_title": 0,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 46,
+    "p1": 9,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -37,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/实验动物/大小鼠动物实验基础知识.pptx",
+   "old": {
+    "p0": 9,
+    "p1": 24,
+    "unknown_font": 11,
+    "small_title": 5,
+    "red_small_body": 5,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 9,
+    "p1": 24,
+    "unknown_font": 0,
+    "small_title": 5,
+    "red_small_body": 5,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -11,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/疫苗制备/第三章-动物疫苗的制造技术.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 30,
+    "unknown_font": 90,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 30,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -90,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/第六章-诊断与治疗用兽医生物制品制造技术.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 65,
+    "unknown_font": 17,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 65,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -17,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/蛋白纯化/蛋白质的分析纯化.pptx",
+   "old": {
+    "p0": 9,
+    "p1": 77,
+    "unknown_font": 23,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 158,
+    "p1": 77,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 149,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 149,
+    "unknown_font": -23,
+    "small_title": 0,
+    "small_body": 149,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/蛋白纯化/蛋白质纯化及常用设备简介.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 41,
+    "unknown_font": 23,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 41,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -23,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/1-2兽医生物制品技术概述.pptx",
+   "old": {
+    "p0": 47,
+    "p1": 8,
+    "unknown_font": 100,
+    "small_title": 42,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 47,
+    "p1": 8,
+    "unknown_font": 0,
+    "small_title": 42,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -100,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/1兽医生物制品技术概述.pptx",
+   "old": {
+    "p0": 48,
+    "p1": 18,
+    "unknown_font": 102,
+    "small_title": 50,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 48,
+    "p1": 18,
+    "unknown_font": 0,
+    "small_title": 50,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -102,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/2-1 菌种与毒种选育保藏技术.pptx",
+   "old": {
+    "p0": 47,
+    "p1": 20,
+    "unknown_font": 10,
+    "small_title": 22,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 47,
+    "p1": 20,
+    "unknown_font": 0,
+    "small_title": 22,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -10,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/2-2 细菌培养技术.pptx",
+   "old": {
+    "p0": 49,
+    "p1": 15,
+    "unknown_font": 18,
+    "small_title": 21,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 49,
+    "p1": 15,
+    "unknown_font": 0,
+    "small_title": 21,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -18,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/2-4 病毒增殖技术.pptx",
+   "old": {
+    "p0": 53,
+    "p1": 20,
+    "unknown_font": 31,
+    "small_title": 5,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 53,
+    "p1": 20,
+    "unknown_font": 0,
+    "small_title": 5,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -31,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/2-6 兽医生物制品生产设备及污物处理.pptx",
+   "old": {
+    "p0": 46,
+    "p1": 6,
+    "unknown_font": 17,
+    "small_title": 0,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 46,
+    "p1": 6,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -17,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/3-1 兽医生物制品灭活剂、保护剂.pptx",
+   "old": {
+    "p0": 47,
+    "p1": 10,
+    "unknown_font": 57,
+    "small_title": 0,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 47,
+    "p1": 10,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -57,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/3-2 佐剂.pptx",
+   "old": {
+    "p0": 47,
+    "p1": 3,
+    "unknown_font": 15,
+    "small_title": 0,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 47,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -15,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/3-3  冷冻真空干燥技术.pptx",
+   "old": {
+    "p0": 46,
+    "p1": 9,
+    "unknown_font": 36,
+    "small_title": 0,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 46,
+    "p1": 9,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -36,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/4-1   细菌性疫苗生产技术.pptx",
+   "old": {
+    "p0": 47,
+    "p1": 4,
+    "unknown_font": 8,
+    "small_title": 38,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 47,
+    "p1": 4,
+    "unknown_font": 0,
+    "small_title": 38,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -8,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/4-4 诊断用兽医生物制品生产技术.pptx",
+   "old": {
+    "p0": 69,
+    "p1": 22,
+    "unknown_font": 33,
+    "small_title": 38,
+    "red_small_body": 46,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 69,
+    "p1": 22,
+    "unknown_font": 0,
+    "small_title": 38,
+    "red_small_body": 46,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -33,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/4-5治疗用兽医生物制品生产技术.pptx",
+   "old": {
+    "p0": 47,
+    "p1": 25,
+    "unknown_font": 5,
+    "small_title": 2,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 47,
+    "p1": 25,
+    "unknown_font": 0,
+    "small_title": 2,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -5,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/4-7类毒素的制备.pptx",
+   "old": {
+    "p0": 52,
+    "p1": 20,
+    "unknown_font": 11,
+    "small_title": 4,
+    "red_small_body": 31,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 52,
+    "p1": 20,
+    "unknown_font": 0,
+    "small_title": 4,
+    "red_small_body": 31,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -11,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/5-1 质量管理 5-2 质量检验.pptx",
+   "old": {
+    "p0": 47,
+    "p1": 31,
+    "unknown_font": 24,
+    "small_title": 10,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 47,
+    "p1": 31,
+    "unknown_font": 0,
+    "small_title": 10,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -24,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/6兽医生物制品的保藏与应用.pptx",
+   "old": {
+    "p0": 47,
+    "p1": 15,
+    "unknown_font": 6,
+    "small_title": 6,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 47,
+    "p1": 15,
+    "unknown_font": 0,
+    "small_title": 6,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -6,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/第6章 病毒性疫苗生产技术-陈.pptx",
+   "old": {
+    "p0": 50,
+    "p1": 14,
+    "unknown_font": 6,
+    "small_title": 0,
+    "red_small_body": 31,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 50,
+    "p1": 14,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 31,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -6,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/第6章 病毒性疫苗生产技术.pptx",
+   "old": {
+    "p0": 48,
+    "p1": 20,
+    "unknown_font": 6,
+    "small_title": 10,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "new": {
+    "p0": 48,
+    "p1": 20,
+    "unknown_font": 0,
+    "small_title": 10,
+    "red_small_body": 26,
+    "red_small_note": 16
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -6,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "剖检necrosy/家禽解剖学.pptx",
+   "old": {
+    "p0": 8,
+    "p1": 9,
+    "unknown_font": 48,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 8,
+    "p1": 9,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -48,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "剖检necrosy/禽病料检测全工作流程-李军朝202507.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 14,
+    "unknown_font": 59,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 14,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -59,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "剖检necrosy/项目8 鸡尸体剖检 带视频.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 3,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 1,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "剖检necrosy/鸭病解剖图谱.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 28,
+    "unknown_font": 25,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 28,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -25,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/00_动物疫病采样/猪的采样/[精]猪样品采集.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 94,
+    "unknown_font": 8,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 94,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -8,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/10_动物检疫概论与病原分离技术/00动物疫病检验101.pptx",
+   "old": {
+    "p0": 210,
+    "p1": 23,
+    "unknown_font": 13,
+    "small_title": 0,
+    "red_small_body": 207,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 210,
+    "p1": 23,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 207,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -13,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/10_动物检疫概论与病原分离技术/02_绪论-AI在课程中的应用.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 27,
+    "unknown_font": 26,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 27,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -26,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/10_动物检疫概论与病原分离技术/03_绪论_动物疫病检验技术原理与透视.pptx",
+   "old": {
+    "p0": 11,
+    "p1": 18,
+    "unknown_font": 37,
+    "small_title": 0,
+    "red_small_body": 9,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 11,
+    "p1": 18,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 9,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -37,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/10_动物检疫概论与病原分离技术/Fletcher-Infectious Disease.pptx",
+   "old": {
+    "p0": 13,
+    "p1": 98,
+    "unknown_font": 9,
+    "small_title": 15,
+    "red_small_body": 9,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 13,
+    "p1": 98,
+    "unknown_font": 0,
+    "small_title": 15,
+    "red_small_body": 9,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -9,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/10_动物检疫概论与病原分离技术/病原分离技术.pptx",
+   "old": {
+    "p0": 10,
+    "p1": 27,
+    "unknown_font": 11,
+    "small_title": 2,
+    "red_small_body": 1,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 10,
+    "p1": 27,
+    "unknown_font": 0,
+    "small_title": 2,
+    "red_small_body": 1,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -11,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/11_大肠杆菌分离鉴定/任务1 大肠杆菌分离鉴定.pptx",
+   "old": {
+    "p0": 15,
+    "p1": 56,
+    "unknown_font": 19,
+    "small_title": 0,
+    "red_small_body": 12,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 15,
+    "p1": 56,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 12,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -19,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/11_大肠杆菌分离鉴定/任务1 大肠杆菌分离鉴定_Youmind.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 9,
+    "unknown_font": 10,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 9,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 4,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 4,
+    "unknown_font": -10,
+    "small_title": 0,
+    "small_body": 4,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/12_NDV分离鉴定/任务2 新城疫病毒分离与鉴定.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 31,
+    "unknown_font": 27,
+    "small_title": 0,
+    "red_small_body": 2,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 31,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 2,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -27,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/21_NDV血清学水平测定/任务 3 鸡新城疫抗体水平测定.pptx",
+   "old": {
+    "p0": 18,
+    "p1": 35,
+    "unknown_font": 47,
+    "small_title": 0,
+    "red_small_body": 6,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 18,
+    "p1": 35,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 6,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -47,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/21_NDV血清学水平测定/实验 鸡血清和1%红细胞的制备.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 5,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 5,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/22_小反刍兽疫免疫胶体金试纸卡检测/任务4 小反刍兽疫免疫胶体金试纸卡检测.pptx",
+   "old": {
+    "p0": 13,
+    "p1": 42,
+    "unknown_font": 25,
+    "small_title": 0,
+    "red_small_body": 4,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 13,
+    "p1": 42,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 4,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -25,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/23_奶牛布氏杆菌病SAT诊断/任务5奶牛布病SAT诊断.pptx",
+   "old": {
+    "p0": 17,
+    "p1": 50,
+    "unknown_font": 35,
+    "small_title": 7,
+    "red_small_body": 10,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 17,
+    "p1": 50,
+    "unknown_font": 0,
+    "small_title": 7,
+    "red_small_body": 10,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -35,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/24_猪繁殖与呼吸综合征间接ELISA抗体检测/任务6 猪繁殖与呼吸综合征间接ELISA抗体检测.pptx",
+   "old": {
+    "p0": 14,
+    "p1": 31,
+    "unknown_font": 20,
+    "small_title": 0,
+    "red_small_body": 1,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 14,
+    "p1": 31,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 1,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -20,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/31_鸡肠炎沙门氏菌PCR检测/任务7鸡肠炎沙门氏菌PCR检测.pptx",
+   "old": {
+    "p0": 19,
+    "p1": 14,
+    "unknown_font": 12,
+    "small_title": 0,
+    "red_small_body": 13,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 19,
+    "p1": 14,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 13,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -12,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/31_鸡肠炎沙门氏菌PCR检测/任务8 聚合酶链式反应-琼脂糖凝胶电泳.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 13,
+    "unknown_font": 5,
+    "small_title": 0,
+    "red_small_body": 1,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 13,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 1,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -5,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/32_非洲猪瘟荧光PCR检测/任务8 非洲猪瘟荧光PCR检测.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 32,
+    "unknown_font": 25,
+    "small_title": 0,
+    "red_small_body": 1,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 32,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 1,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -25,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/EN课程建设/《动物疫病检验技术》英文精品课程验收汇报-夏爱鸿.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 2,
+    "unknown_font": 20,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 2,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -20,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/动物免疫抗体血清学检测技术(完整版).pptx",
+   "old": {
+    "p0": 2,
+    "p1": 17,
+    "unknown_font": 40,
+    "small_title": 1,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 17,
+    "unknown_font": 0,
+    "small_title": 1,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -40,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/动物疫病检测与监测/M12_动物疫病即时检测-POCT/动物疫病即时检测-POCT.pptx",
+   "old": {
+    "p0": 70,
+    "p1": 28,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 66,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 70,
+    "p1": 28,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 66,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/动物疫病检测与监测/M13&14_重要人兽共患病监测--奶牛“两病”监测/奶牛“两病”监测（布鲁氏菌病的监测）.pptx",
+   "old": {
+    "p0": 59,
+    "p1": 20,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 58,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 59,
+    "p1": 20,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 58,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/动物疫病检测与监测/M13&14_重要人兽共患病监测--奶牛“两病”监测/奶牛“两病”监测（结核病的监测）.pptx",
+   "old": {
+    "p0": 59,
+    "p1": 20,
+    "unknown_font": 3,
+    "small_title": 0,
+    "red_small_body": 58,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 59,
+    "p1": 20,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 58,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/动物疫病检测与监测/M15_动物疫病净化厂评估-朱睿/动物疫病净化场评估.pptx",
+   "old": {
+    "p0": 98,
+    "p1": 26,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 97,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 98,
+    "p1": 26,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 97,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/动物疫病检测与监测/M2_寄生虫病粪便虫卵的检测/寄生虫病粪便虫卵的检测-优化版.pptx",
+   "old": {
+    "p0": 58,
+    "p1": 19,
+    "unknown_font": 6,
+    "small_title": 0,
+    "red_small_body": 57,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 58,
+    "p1": 19,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 57,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -6,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/动物疫病检测与监测/M5&6_非洲猪瘟病原学监测/非洲猪瘟病原学监测-优化版.pptx",
+   "old": {
+    "p0": 59,
+    "p1": 70,
+    "unknown_font": 6,
+    "small_title": 0,
+    "red_small_body": 57,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 59,
+    "p1": 70,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 57,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -6,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/动物疫病检测与监测/M7&8&9_高致病性禽流感的监测/模块7 高致病性禽流感抗体监测.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 12,
+    "unknown_font": 33,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 12,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -33,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物疫病检验技术/血清学试验.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 10,
+    "unknown_font": 37,
+    "small_title": 7,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 10,
+    "unknown_font": 0,
+    "small_title": 7,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -37,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/1.1绪论 疾病病因.pptx",
+   "old": {
+    "p0": 28,
+    "p1": 8,
+    "unknown_font": 18,
+    "small_title": 0,
+    "red_small_body": 23,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 28,
+    "p1": 8,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 23,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -18,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/1.2疾病发病.pptx",
+   "old": {
+    "p0": 14,
+    "p1": 18,
+    "unknown_font": 28,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 14,
+    "p1": 18,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -28,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/1.3你必须掌握的组织学知识.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 4,
+    "unknown_font": 22,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 4,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -22,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/1.4教你如何看片.pptx",
+   "old": {
+    "p0": 26,
+    "p1": 4,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 22,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 26,
+    "p1": 4,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 22,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/10.发热.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 14,
+    "unknown_font": 10,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 14,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -10,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/11.休克.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 8,
+    "unknown_font": 5,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 8,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -5,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/12.黄疸.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 0,
+    "unknown_font": 8,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 0,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -8,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/13.0 尸体剖检技术.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 7,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 7,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/13.1 猪的尸体剖检.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 6,
+    "unknown_font": 1,
+    "small_title": 42,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 6,
+    "unknown_font": 0,
+    "small_title": 42,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/13.2 鸡的尸体剖检.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 13,
+    "unknown_font": 1,
+    "small_title": 42,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 13,
+    "unknown_font": 0,
+    "small_title": 42,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/13.3 羊的尸体剖检.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 4,
+    "small_title": 67,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 7,
+    "unknown_font": 0,
+    "small_title": 67,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/2.1充血.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 2,
+    "unknown_font": 6,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 2,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -6,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/2.2淤血.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 2,
+    "unknown_font": 8,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 2,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -8,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/2.2淤血病变的识别.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 2,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 2,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/2.3出血.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 13,
+    "unknown_font": 17,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 13,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -17,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/2.4血栓形成.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 3,
+    "unknown_font": 7,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -7,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/2.5栓塞.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 2,
+    "unknown_font": 3,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 2,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/2.6梗死.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 2,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 2,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -4,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/2.7 贫血.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 26,
+    "unknown_font": 31,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 26,
+    "unknown_font": 29,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -2,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/3.1水肿.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 12,
+    "unknown_font": 25,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 12,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -25,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/3.2水肿病理变化的识别.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 0,
+    "unknown_font": 3,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 0,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/4.1萎缩.pptx",
+   "old": {
+    "p0": 2,
+    "p1": 7,
+    "unknown_font": 3,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 2,
+    "p1": 7,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/4.2变性.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 14,
+    "unknown_font": 57,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 14,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -57,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/4.2变性病理观察.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 4,
+    "unknown_font": 9,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 4,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -9,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/4.3坏死.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 11,
+    "unknown_font": 23,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 11,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -23,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/5.1代偿.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 3,
+    "unknown_font": 8,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -8,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/5.2适应.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 2,
+    "unknown_font": 10,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 2,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -10,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/5.3修复.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 21,
+    "unknown_font": 35,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 21,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -35,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/6.1炎症的概念和病理变化.pptx",
+   "old": {
+    "p0": 8,
+    "p1": 26,
+    "unknown_font": 59,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 8,
+    "p1": 26,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -59,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/6.2炎症的类型和结局.pptx",
+   "old": {
+    "p0": 5,
+    "p1": 25,
+    "unknown_font": 84,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 5,
+    "p1": 25,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -84,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/7.1肿瘤的特点.pptx",
+   "old": {
+    "p0": 47,
+    "p1": 26,
+    "unknown_font": 33,
+    "small_title": 21,
+    "red_small_body": 38,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 47,
+    "p1": 26,
+    "unknown_font": 0,
+    "small_title": 21,
+    "red_small_body": 38,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -33,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/7.2肿瘤的病理变化.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 5,
+    "unknown_font": 3,
+    "small_title": 12,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 5,
+    "unknown_font": 0,
+    "small_title": 12,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -3,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/8.脱水与酸碱平衡.pptx",
+   "old": {
+    "p0": 13,
+    "p1": 15,
+    "unknown_font": 32,
+    "small_title": 0,
+    "red_small_body": 8,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 13,
+    "p1": 15,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 8,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -32,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/ppt成品/9.缺氧.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 8,
+    "unknown_font": 15,
+    "small_title": 0,
+    "red_small_body": 2,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 8,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 2,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -15,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "动物病理2021/常见病理变化展示.pptx",
+   "old": {
+    "p0": 7,
+    "p1": 7,
+    "unknown_font": 17,
+    "small_title": 17,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 7,
+    "p1": 7,
+    "unknown_font": 16,
+    "small_title": 17,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "微生物与免疫/01 项目一 走进微生物.pptx",
+   "old": {
+    "p0": 0,
+    "p1": 72,
+    "unknown_font": 9,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 0,
+    "p1": 72,
+    "unknown_font": 8,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "微生物与免疫/03 项目二-任务2-PPT-显微镜的使用及细菌形态观察.pptx",
+   "old": {
+    "p0": 4,
+    "p1": 3,
+    "unknown_font": 1,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 4,
+    "p1": 3,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "微生物与免疫/04 项目二-任务3-PPT-细菌的生长繁殖、代谢及实验室检查.pptx",
+   "old": {
+    "p0": 12,
+    "p1": 50,
+    "unknown_font": 18,
+    "small_title": 4,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 12,
+    "p1": 50,
+    "unknown_font": 17,
+    "small_title": 4,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "微生物与免疫/08 项目二-任务7-PPT-主要病原菌（革兰氏阴性菌）.pptx",
+   "old": {
+    "p0": 6,
+    "p1": 15,
+    "unknown_font": 4,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 6,
+    "p1": 15,
+    "unknown_font": 3,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "微生物与免疫/09 项目二-任务7-PPT- 主要病原菌（革兰阳性菌）.pptx",
+   "old": {
+    "p0": 8,
+    "p1": 20,
+    "unknown_font": 2,
+    "small_title": 5,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 8,
+    "p1": 20,
+    "unknown_font": 1,
+    "small_title": 5,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -1,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "扬大AI概述/第1章.pptx",
+   "old": {
+    "p0": 18,
+    "p1": 48,
+    "unknown_font": 32,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 18,
+    "p1": 48,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -32,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "扬大AI概述/第2章.pptx",
+   "old": {
+    "p0": 26,
+    "p1": 50,
+    "unknown_font": 58,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 26,
+    "p1": 50,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -58,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "扬大AI概述/第3章.pptx",
+   "old": {
+    "p0": 16,
+    "p1": 34,
+    "unknown_font": 67,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 16,
+    "p1": 34,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -67,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "扬大AI概述/第4章.pptx",
+   "old": {
+    "p0": 8,
+    "p1": 21,
+    "unknown_font": 13,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 8,
+    "p1": 21,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -13,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "扬大AI概述/第5章.pptx",
+   "old": {
+    "p0": 3,
+    "p1": 30,
+    "unknown_font": 83,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 3,
+    "p1": 30,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -83,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "扬大AI概述/第6章.pptx",
+   "old": {
+    "p0": 9,
+    "p1": 29,
+    "unknown_font": 17,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 9,
+    "p1": 29,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -17,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "扬大AI概述/第7章.pptx",
+   "old": {
+    "p0": 14,
+    "p1": 24,
+    "unknown_font": 34,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 14,
+    "p1": 24,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -34,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  },
+  {
+   "deck": "扬大AI概述/第8章.pptx",
+   "old": {
+    "p0": 18,
+    "p1": 38,
+    "unknown_font": 28,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "new": {
+    "p0": 18,
+    "p1": 38,
+    "unknown_font": 0,
+    "small_title": 0,
+    "red_small_body": 0,
+    "red_small_note": 0
+   },
+   "delta": {
+    "p0": 0,
+    "unknown_font": -28,
+    "small_title": 0,
+    "small_body": 0,
+    "small_note": 0
+   }
+  }
+ ]
+}
