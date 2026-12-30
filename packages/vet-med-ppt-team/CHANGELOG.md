@@ -6973,3 +6973,74 @@ r13 挂账 B5 =「hooks.json 的 `if` 真机触发链未实测（需重启 Claud
 - **⑥C** 扩展链并入判定仍未落地（前置门 477 份课件新增 153 条违规 ⇒ 退回 ⑥B）。
 - **hooks.json 改动需重启 Claude Code 才生效**（会话启动时加载）——本轮验证走 `--plugin-dir`
   起新进程，等价于「重启后」的行为。
+
+### r16 补充（2026-12-30，用户裁定⑥C 落地：扩展链并入字号判定链）
+
+用户指令（2026-12-30 14:19）：「继续推进」——即按 r13 前置门的既定门槛继续推进 ⑥C
+（扩展链并入判定）。r13 曾因前置门实测「2 份课件新增 153 条违规」而**退回 ⑥B**
+（只做只读统计）；本轮按用户「继续推进」落地并**先做完整体检**。
+
+#### Changed（判定链变更）
+- **扩展链并入字号判定**：`_resolve_run_sz` 的解析链由四环扩为**六环**——
+  `run.rPr` → `段落 defRPr` → **形状 a:lstStyle** → 版式占位符 → 母版 txStyles →
+  **presentation.xml p:defaultTextStyle**。
+  此前（r13 ⑥B 时代）后两环只做**只读统计**（`stats.unknown_font_resolvable`），
+  解析出的字号**不参与判定**——「未知不判」把真实渲染过小的文本放行＝**假绿**。
+  本轮按 OOXML 语义（这两环就是 PowerPoint 对「全链无显式字号」文本的实际渲染字号）
+  并入判定。**探针与判定链共用同一对 helper**（`_shape_lst_style_sz` /
+  `_presentation_dts_sz`）⇒ 不可能给出不同答案。
+- **残层回退（对抗审查探针 B 实证的假绿向量，已修）**：形状 lstStyle 是**按级**定义的。
+  若某形状显式声明了 lvl1=10pt 而段落处于 level 2，早期实现会**跳过该形状**去拿全局
+  dts 的 18pt ⇒ 真实渲染 10pt 的 run 被判 18pt＝**假绿**。修正：命中任一级（同级优先，
+  否则回退最近的**更低**级，再回退 lvl1 基线）后**不再**落 dts；仅当该形状 lstStyle
+  **完全没有**字号声明（空样式表）时才允许落 dts 兜底（与「无 lstStyle」同源处理）。
+  探针实测：修正前 18.0 → 修正后 **10.0**。
+- **`stats.unknown_font_resolvable` 语义翻转**：由「可解析性只读统计」退化为**残余指标**
+  （连完整扩展链都解析不了的 run）。CLI 打印随之改为「仍无法解析 → 已计入 P3」。
+  `counts_as_gate` 仍为 False ⇒ **该 stats 本身不参与 red / gate / 退出码**。
+- **`deck_surgery.fix_font` / `fix_note` 同源获得新链**（二者 `import` 裁判的
+  `_resolve_run_sz`）⇒ 修复器与裁判同一实现，不出现口径分叉。**行为面扩大**：
+  此前记 `font_unresolved`（不写盘）的 run 现在解析出真实渲染字号 ⇒ **低于下限者被抬升**
+  （只抬不降，方向不变）、≥下限者静默放行。`deck_surgery.py` docstring 已同步六环链。
+
+#### Fixed（修复）
+- **`test_deck_surgery` T18 哨兵失效（对抗审查 high）**：T18 前提「整条解析链都取不到字号」
+  在 ⑥C 后**已过时**（默认模板 dts lvl1=18pt ⇒ 裸 run 解析出 18pt）⇒ 该用例打红，
+  而它在**两层回归名单**内（pre_commit + full）⇒ 收批门禁会被阻断。修正手法与
+  `verify_deck` t30 同款：**删掉 presentation.xml 的 defaultTextStyle** 造真残余 ⇒
+  哨兵语义（`font_unresolved` + 不写盘）保持不变。实测：`44 passed, 24 subtests passed`。
+- **`test_verify_deck` t29 丢失精确值哨兵（对抗审查 low）**：r13 的 t29 曾钉
+  `sizes == {"18.0":1, "22.0":1}`（钉住百磅分之 pt → pt 的换算值），重写后只钉 0/{}。
+  已恢复为**直接断言解析值含 18.0 与 22.0**（换算错一位立即被抓住）。
+- **测试夹具 helper 硬化（对抗审查 low）**：`_set_shape_lststyle` 的 `a:lvlNpPr` 改为
+  **按级升序插入**（此前先插 lvl2 再插 lvl1 会产出乱序 XML——良构但违反 schema 序）；
+  `_set_dts` 清掉重复 import 与死代码；t33/t34 的两处 `if False else None` 死代码删除。
+
+#### Verified（验证）
+- **TDD**：先写红 ⇒ **RED 6 failed**（t29/t30/t32/t33/t34/t36）→ 落实现 ⇒ **GREEN 50 passed**；
+  探针 B 修复后补 t37/t38（缺层回退 / 空 lstStyle 不阻断兜底）⇒ **52 passed**；
+  `test_deck_surgery` 44 passed（24 subtests）；`test_postwrite_gate_hook` 40 passed；
+  `test_harness` 28 passed。
+- **480 份课件库全量「旧链(HEAD) vs 新链」双通道只读实测**：measured 480/480、errors 0；
+  **p0 上升 deck 2 份共 153 条**（`蛋白质的分析纯化.pptx` +149、`任务1 大肠杆菌分离鉴定_Youmind.pptx` +4）
+  ——与 r13 前置门**逐位一致**；p0 下降 0；**unknown_font 上升 deck 0**、下降 306 份
+  （P3 明示减少，判定更准）；`small_title` 变化 0；其余 304 份判定零变化。
+  证据归档 `outputs/pregate_6c_merged_r16.json`（306 份变化 deck 明细）。
+- **dts 缓存语义安全**：缓存挂在 **per-Presentation** 实例（`_vetmed_dts_cache`），
+  不跨实例共享、键为 0-based level → pt（映射 lvl1..lvl9 正确）、setattr 失败有兜底。
+- **消费方兼容**：`stats.unknown_font_resolvable` 的读取方**只有** verify_deck 自身与
+  配套测试（grep 全库确认）⇒ 体检第 19 项 / loop_contract `_FALLBACK` / harness gate /
+  deck_surgery 均不消费该键 ⇒ 语义翻转零外溢。
+
+#### 待审 / 未验证（如实保留）
+- **[medium] normAutofit / fontScale 零建模（对抗审查探针 A 实证）**：`verify_deck.py`
+  全文件无 `normAutofit`/`fontScale` 处理 ⇒ 带自动缩排的形状（PowerPoint 按 fontScale
+  实际缩小渲染，如 12pt×50%＝6pt）其真实渲染字号**裁判观测不到**。该缺口对**显式**
+  字号早已存在；⑥C 的净效应是把一批「继承字号」的 run 从 P3 可见人群移入零标记人群，
+  **该类假绿在本证据体系内结构性不可见**（480 份实测只测「判定变化」，测不出「渲染层」）。
+  ⇒ 「其余判定零变化」不应被读成「渲染层已覆盖」。**本轮未建模**（属独立议题，
+  需另立项），如实挂账。
+- **[low] `claude plugin validate` 投影**：其 `provides.hooks` 是 4 字段投影（不列 `if`/`timeout`）
+  且按 (event,matcher,type,command) 去重 ⇒ 不能用它判断 `if` 是否被拒（r15 已记）。
+- **⑥C 之外的挂账**：r11/r12 队列其余（ENS-F2..F8、HAR-F4..F10、MIR-F3..F8、JD-F5..F8、
+  RGF-F1、MACRO-05/07/08）；**B5**（hooks.json 真机触发链）已于 r15 闭环。
