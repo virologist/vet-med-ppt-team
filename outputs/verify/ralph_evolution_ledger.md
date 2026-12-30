@@ -1084,3 +1084,159 @@ batch_extend 事件后 test_trace_events 缺触发 ⇒ 56/57 失败，现 57/57�
   手工解析 `sys.argv[1:]` 只认 `--batch` / `--start-commit`，其余参数（含
   `--help`、拼错的 flag）一律忽略 ⇒ 静默执行全量回归（约 72 s）而不报用法
   错——本轮查 `--help` 时实测触发一次完整回归。失败静默 + 可用性，下轮接续。
+
+## 第 13 轮｜2026-12-30
+
+**范围裁定**：用户裁定轮（承接第 12 轮「待用户裁定」七项）。用户指令 06:45 →
+07:29「按推荐执行」，批准 **1A 2B 3D 4B 5A 6C（带前置门）7A**。本轮闭环：七项裁定
+全部落地（⑥C 经前置门实测否决 ⇒ 退回 ⑥B），新增插件级写后门禁 hooks，提版 3.31.6，
+回归名单 14→17，并经独立代理只读审查（code-auditor）闭环 A 栏 9 条。
+
+批次 **b1798587154**（start_commit 8051fe6，声明 29 文件）→ closed/confirmed
+（confirmed_reason=evidence_ok）。台账本体在 `loop_a.scope` 之外 ⇒ 按惯例只记
+note，不进批次声明集。
+
+### 裁定对照与落地
+
+| 裁定 | 对应用户条目 | 落地 | 判据 |
+|---|---|---|---|
+| ①A | ②JD-F1 升级案 / ⑥标题口径 | 标题字号违规终端可见（`⚪ 标题字号过小（<24pt，只报告不阻断…）`）；**red 字典 / `_count_by_level` / gate / 退出码未动** | JD-F1 的口径是「是否纳入 gate 阻断」——本轮裁定维持 r1 口径不升级，但补可见性（可见性缺口是 r11 挂账的实证） |
+| ②B | ③MACRO-04 | 「企业培训」「养殖场技术员」→ `jiceng_yixian` 层 `aliases` | 不另立层：企业培训与养殖场技术员是同一岗位面向的两种叫法，阈值同层 20pt |
+| ③D | ③MACRO-03 | schema 四层各补 `font.body_min_pt`（20/20/18/14）；`verify_deck --audience` 只报告 | 受众轴此前只作人工口径（零机器消费）⇒ 本轮接线但**只报告**，不进 red/gate/退出码 |
+| ④B | ④hooks | `hooks/hooks.json`（4 个 PostToolUse group）+ `scripts/postwrite_gate_hook.py`（306 行，只读） | 插件级 hook 在会话启动时加载；写后只读复验、仅告警 |
+| ⑤A | ⑤提版 | 3.31.5 → 3.31.6：15 处版本位 + README 第 16 处（人工）+ `test_cc_capability_probe.py:116/122` | 体检第 14 项 `ensure_settings --quick` rc=0「✅ 全部通过，可发布」 |
+| ⑥B | ⑦A4 | `stats.unknown_font_resolvable` 只读统计（`counts_as_gate: False`） | 判定链不动（unknown_font/red/gate/退出码一字未改） |
+| ⑦A | ① | 获批改动一并 commit+push | 与 ① 同口径，覆盖任务书 §5「严禁 commit/push」红线 |
+
+### Phase 1-2｜七项裁定落地
+
+**JD-F1（裁定①A）**：`stats.small_title` 此前只在 JSON 里，终端报告看不见（r11 挂账
+实证）。现终端打印 `⚪ 标题字号过小（<24pt，只报告不阻断、不进门禁计数） N`。
+门禁口径不变——**未升级为阻断**（若升级需同步改 red 字典 + `_count_by_level` +
+`deck_surgery` 消费口径，本轮不升级）。test_verify_deck +3 例（t20–t22）。
+
+**A4 扩展链（裁定⑥B，⑥C 经前置门否决）**：
+- 探针：`_probe_extended_sz`（形状 txBody/`a:lstStyle` 的 `a:lvlNpPr/defRPr@sz` →
+  presentation.xml `p:defaultTextStyle`）+ `_probe_unresolved_runs`（只探非空 run），
+  只写 `stats.unknown_font_resolvable`。判定链不动。
+- 样本实测：未知字号中 **98 个 run** 可由扩展链解析（18.0pt×78、22.0pt×10、
+  28.0pt×4、44.0pt×6）。
+- **前置门（用户预先授权：新增违规为 0 才落地；>0 则退回 B 并把数字给用户）**：
+  OneDrive 课件库全量只读实测——**total=477 / measured=477 / errors=0**；
+  **decks with NEW violations: 2，total new violations: 153**；
+  p0 增加 2 份、p0 减少 0；decks with resolved>0: 306、total resolved shapes 6879；
+  **decks where unknown_font INCREASED: 0**；decks with other red-key deltas: 0。
+  - `兽医生物制品/蛋白纯化/蛋白质的分析纯化.pptx`：**+149**（p0 9→158，resolved 23）
+    ——该 deck 的 `defaultTextStyle` 九级全是 10pt，扩展链会把 149 个正文 run 判成
+    10pt 违规。
+  - `动物疫病检验技术/11_大肠杆菌分离鉴定/任务1 大肠杆菌分离鉴定_Youmind.pptx`：
+    **+4**（p0 2→6，resolved 10）。
+  - ⇒ **按门槛退回 ⑥B**（只读量化），扩展链并入判定**不得**以「只读统计」名义夹带。
+
+**MACRO-03/04（裁定②B + ③D）**：`references/audience-profile-schema.yaml` 四层补
+`font.body_min_pt`（dazhuan 20 / jiceng_yixian 20 / zhiye_benke_benke 18 /
+yanjiusheng 14），②层加 `aliases: [企业培训, 养殖场技术员]`；
+`references/course-profile-defaults.md` §1.2 切换规则 + §4.3 下限机器可读源 +
+`--audience` 只报告说明；`task-intake-checklist.md` / `loop-master-prompt.md` 别名
+→ `jiceng_yixian`。`verify_deck --audience` 未知受众回落默认层并 stderr 明示。
+
+**写后门禁 hooks（裁定④B）**：`hooks/hooks.json` 4 个 PostToolUse group
+（matcher=Bash，`if` = `Bash(*deck_surgery.py*)` 等四条权限规则 glob，timeout=60）+
+`scripts/postwrite_gate_hook.py`：
+- 命令匹配：`_split`（shlex + punctuation）→ `_segments`（只对 wrapper 的 `-c/-lc`
+  参数再切分）→ `_match`（只认命令位置：段首或解释器后）。
+- 规则表 `RULES`：`deck_surgery.py`（需 `--apply`，禁 `--dry-run`，目标 `--deck`）/
+  `surgery_deck.py`（禁 `--dry-run`，目标 `--base`）/ `inject_notes.py`（禁 `--dry-run`，
+  目标 `--base`）/ `template_migrate.py`（需 `migrate --confirm`，目标 `--out`）。
+- 出口：lint rc=1（ERROR≥1）/rc=2（zip 损坏）⇒ stderr 告警 + **exit 2**；
+  rc=0/3/4 静默（按裁定原文）；**「未覆盖 ≠ 通过」**——超上限（25）/超时（30s/份、
+  45s 预算）/shell 展开（`$ * ? \``）⇒ stderr 点名未复验课件 + 要求手工复验，exit 2。
+- **绝不写文件、绝不执行被匹配的命令**（独立审查实跑验证：写盘命令前后目标目录
+  文件集合/sha256/mtime 零变化）。
+
+### 对抗式审查｜独立代理只读审查（code-auditor）→ A 栏 9 条同轮闭环
+
+回报：A 栏 9 条（证据确凿）/ B 栏 6 条（需裁决）/ 测试断言偏弱 5 条 + 覆盖盲区。
+逐条处置：
+
+| # | 病灶 | 处置 | 守卫 |
+|---|---|---|---|
+| A1 | `bash -c "cd … && python3 scripts/deck_surgery.py --apply --deck corrupt.pptx"` → rc=0 静默 | `_segments` 对 wrapper 的 `-c/-lc` 参数再切分 | h17 |
+| A2 | 目标按 payload cwd 解析，不跟随命令内 `cd`（假阴性 + 假阳性） | 段内推进 `cd` 目录 | h18 |
+| A3 | shell 展开不解析 ⇒ 目标不存在 ⇒ 静默 | `_magic()` 检出 `$ * ? \` ~` ⇒ 记「目标含 shell 展开，静态无法确定」并出声 | h19 |
+| A4 | `_opt_value` 取首个 `--deck`，argparse 取末个 | 改取末个同名选项 | h20 |
+| A5 | `need` 精确 token vs `forbid` 容忍 `=`（`--confirm=1` 漏判） | 拆 `_has_exact()` / `_has()` | h21 |
+| A6 | 两个 stat 的 `unresolved_runs` 同名不同义 | 前者改名 `unresolved_run_level`；后者拆 `run_level_unresolved` / `fallback_unprobed` | 契约测试锁键名 |
+| A7 | 图片/XML 兜底适配器未声明 `unresolved_probe` | 两处补声明 | — |
+| A8 | 回归名单四处同步无机器守卫（r1 MICRO-06、r12 MIR-F9 两次同坑） | 新增 `TestT6RosterSync` 4 例（`_FALLBACK` == yaml、SUITES == yaml、pre_commit ⊆ full、文件存在性） | 4 例 |
+| A9 | 假阳性：带引号整串 `echo "…deck_surgery.py…"` 与 `--ref scripts/deck_surgery.py` | `_match` 只认命令位置 | h22 |
+
+B 栏处置：**B1 已修**（超上限/超时提示原走 stdout ⇒ 模型看不见，等于零信号；改
+stderr + exit 2，并把被截断的课件点名）；**B3 已修**（A6 改名）；**B4 已修**（A8 守卫）；
+**B6 已修**（`_fallback_unprobed()`：`pairs is None` ⇒ 计入形状级 unresolved，
+`pairs` 非空 ⇒ 0，避免与探测计数（已剔空 run）口径混用而高估 `still_unknown`）；
+**B2 未改·待用户裁决**（rc=4 静默与 ooxml_lint 自身 fail-closed 契约相反——按裁定
+原文保留，不擅自改判）；**B5 未实测·需复核**（hooks.json 的 `if` 真机触发链）。
+
+### 测试基线变化
+
+- test_verify_deck 32→**45**（+t20–t22 标题可见性、+t23–t28 受众可读性、
+  +t29/t29b/t30/t31 未知字号统计）；test_postwrite_gate_hook **26**（新建，含真
+  ERROR 夹具：重复 `p:sldId` ⇒ ID-001、损坏 zip ⇒ rc=2）；test_loop_contract
+  97→**101**（+`TestT6RosterSync` 4 条；另修 `test_T6_reverse_required_list_from_yaml`
+  的哨兵名——原用 `test_loop_contract`，而该套件自 r13 起已入列 ⇒ 追加等于没追加
+  ⇒ 假红，改用 `test_sentinel_not_in_roster`）；回归名单 14→**17** 套件。
+
+### Phase 3｜真实样本端到端（只读量化）
+
+- 样本 `禽流感防控_wip/禽流感防控_工作副本.pptx`：`verify_deck` 扩展链只读统计——
+  未知字号中 98 个 run 可解析（18.0pt×78、22.0pt×10、28.0pt×4、44.0pt×6）；
+  判定链输出与本轮改动前**逐键一致**（独立审查 132 组新旧逐键差分 × 10 夹具 ×
+  7 受众 × strict，剔除两个新增 stats 键后 0 差异；40 次 CLI 对比）。
+- 写后门禁对真实样本（43.7 MB 工作副本）冒烟：rc=0、0.31 s、目标文件 sha256
+  前后不变、零输出。
+
+### Phase 4｜回归与同步
+
+- 全量 17 套件：**17/17 rc=0**（`run_regression.py --batch b1798587154
+  --start-commit 8051fe6`；证据 `.workbuddy/regression_evidence.json` 带
+  batch_id/start_commit 绑定，generated_at 2026-12-30T08:38:28）。
+- 收批：首次 batch-close rc=1 `patch_discipline_violation`（`scripts/test_loop_contract.py`
+  未在声明集内）→ `batch-extend` 补声明（28→29）→ 重跑 **rc=0 / ok:true /
+  closed=True / confirmed=True**（confirmed_reason=evidence_ok）。另注「另有 27 个
+  改动在 loop_a.scope 之外」（packages/ 镜像文件，不阻断）。
+- 镜像 `mirror_sync.py --confirm`：**223 受管文件零差异**；zone registry 经
+  `sync_zone_registry.py --confirm` 刷新（keys_sha256 三轮变更，key_count 63→67）。
+- 插件缓存：`claude plugin update vet-med-ppt-team@vet-med-ppt-team --json -y` →
+  `outcome: ok, updated, 3.31.5 → 3.31.6`（marketplace source = 本地目录，非
+  git ⇒ 拉到的是工作树当前态）；新缓存目录 `…/3.31.6/` 与镜像 `diff -rq` **零差异**；
+  `installed_plugins.json` 的 installPath/version 同步为 3.31.6。旧 `3.31.5/` 目录
+  **保留**（12 MB，作回滚保险，不删——本会话仍从该目录加载插件）。
+- 终态 `ensure_settings --quick` rc=0「✅ 全部通过，可发布」。
+
+### Phase 5｜退出条件实判（任务书 §6）
+
+| 条件 | 实测 | 判定 |
+|---|---|---|
+| P0 清零 | 本轮无新 P0（全部为挂账闭环与新增只读统计） | ✓ |
+| 规划 P1 全落地 | JD-F1 裁定为「不升级为阻断 + 补可见性」；B2 待裁决 | ✗（B2 待用户裁决） |
+| 真实样本端到端 | 样本只读量化 98 run 可解析；判定链逐键差分 0 差异 | ✓ |
+| 回归无新增失败 | 17/17 rc=0 | ✓ |
+| 同步检查 | 镜像 223 零差异 + 插件缓存 3.31.6 与镜像零差异 | ✓ |
+
+**结论**：七项裁定全部落地（⑥C 经前置门实测否决后退回 ⑥B，数字已回报）；独立代理
+对抗式审查 A 栏 9 条同轮全修，B 栏 B1/B3/B4/B6 已修、B2 待裁决、B5 未实测。
+**不输出 `<promise>E2E_VERIFIED</promise>`**（B2 待裁决 + hooks 真机触发未实测 +
+JD-F1 未升级为阻断）。
+
+### 挂账（r11/r12 队列剩余，未动）
+
+- ensure：ENS-F2..F8；harness：HAR-F4..F10；mirror：MIR-F3..F8；judge：JD-F5..F8。
+- 回归器维：**RGF-F1**（P3）`.workbuddy/run_regression.py` 手工解析 argv，其余参数
+  （含 `--help`）静默忽略 ⇒ 误触发全量回归而不报用法错。
+- MACRO-05（code-auditor/code-wright 是否注册为插件 agent）、MACRO-07（agent front
+  matter 缺 tools 白名单）、MACRO-08（会话层实探回填）。
+- **新增待裁决 B2**：ooxml_lint rc=4（检查器自身异常）静默 vs fail-closed 口径冲突
+  （按裁定原文保留静默）。
+- **新增未实测 B5**：hooks.json 的 `if` 真机触发链（headless CLI 冒烟 rc=1「Not logged
+  in」；debug 日志已证 hooks.json 被读取）——需重启 Claude Code 后复验。
