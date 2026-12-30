@@ -82,7 +82,11 @@ _FALLBACK = [
                              # 2026-12-26（r3）：批次开工快照 + tpa 契约机器校验
                              "test_batch_pre_edit", "test_tpa_contract",
                              # 2026-12-29（r12 · MIR-F9）：镜像同步纪律套件
-                             "test_mirror_sync"]),
+                             "test_mirror_sync",
+                             # 2026-12-30（r13 · 用户裁定）：裁判本体 + 写后门禁 hook
+                             "test_verify_deck", "test_postwrite_gate_hook",
+                             # 2026-12-30（r13 · 对抗审查 A8）：回归名单四处同步守卫
+                             "test_loop_contract"]),
     ("baseline_fields", ["p0", "p1", "p2", "pages_physical", "pages_visible", "md5"]),
     ("report_format", "P0=6（基线 6，自引入 0）"),
     ("enabled", True),

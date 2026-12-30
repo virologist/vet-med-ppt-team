@@ -1,5 +1,5 @@
 digest_scheme: indexed-set-v2
-version: 3.31.5
+version: 3.31.6
 segments:
 - id: domain-profiles.yaml#domain_pack_exemptions
   file: domain-profiles.yaml
@@ -340,10 +340,10 @@ segments:
 - id: harness.yaml#loop_a
   file: harness.yaml
   prefix: loop_a
-  key_count: 63
-  keys_sha256: d19aeb75e79ad4db1f3c379c804e63c4beeb8cda
-  leaf_unused: 13
-  leaf_weak: 49
+  key_count: 67
+  keys_sha256: 99e71236ff5d2bcdddf620b75c8ebc94ff278a88
+  leaf_unused: 16
+  leaf_weak: 50
   consumer: 脚本
   disposition: 新增键须接线
   note: 双层 Loop 契约（A 环：目录越界/只读范围）。loop_contract.py 逐键取值器承接。

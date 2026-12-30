@@ -571,6 +571,11 @@ loop_a:
     - "<包>/docs/v3.19.4-key-qualification.md"
     - "<包>/docs/v3.20.0-verification-report.md"
     - "<包>/docs/v3.23.0-verification-report.md"
+    # ── 2026-12-30（r13 · 用户裁定④B）：hooks/ 纳入白名单（目录级，同 skills/ avatars/ 先例）──
+    # 缘由：用户批准装插件级写后门禁 hook ⇒ 包根新增 hooks/hooks.json（随镜像分发到
+    #   插件根）。hooks/ 不在 scope ⇒「建得了守卫脚本却声明不了 hooks.json」＝无解漂移
+    #   （同 skills/ 先例）。边界：只放开 hooks/（插件钩子配置目录），不放开包根其它内容。
+    - "<包>/hooks"
   forbidden_paths:                # 绝对禁区：Loop A 任何行为不得触碰用户课件目录
     - "<工作区>/**/*.pptx"
     - "<工作区>/**/*.ppt"
@@ -598,7 +603,14 @@ loop_a:
                         "test_batch_pre_edit", "test_tpa_contract",
                         # 2026-12-29（r12 · MIR-F9）：镜像同步纪律套件（D6/D9/D10 守卫）
                         # 此前不在任何自动化门 ⇒ 守卫写完即沉睡
-                        "test_mirror_sync"]
+                        "test_mirror_sync",
+                        # 2026-12-30（r13 · 用户裁定）：裁判本体回归（test_verify_deck 此前十二轮
+                        # 不在任何回归名单 ⇒ 裁判口径改动无门禁保护）+ 写后门禁 hook 回归
+                        "test_verify_deck", "test_postwrite_gate_hook",
+                        # 2026-12-30（r13 · 对抗审查 A8）：回归名单**四处同步守卫**——
+                        #   本套件正是该守卫的宿主；若它自己不在名单里 ⇒ 守卫写完即沉睡
+                        #   （r1 MICRO-06 / r12 MIR-F9 两次同坑的根因）
+                        "test_loop_contract"]
   # v3.31.4 方案A（B1.3 裁决）：收批证据两层化——
   #   · regression_required          = 完整层（commit 后跑，含体检 [26] 提交态检查）
   #   · regression_required_pre_commit = 纯回归层（commit 前跑，**不含体检**——
@@ -614,7 +626,11 @@ loop_a:
                                    "test_audit_evidence_gate",
                                    "test_batch_pre_edit", "test_tpa_contract",
                                    # 2026-12-29（r12 · MIR-F9）：镜像同步纪律套件
-                                   "test_mirror_sync"]
+                                   "test_mirror_sync",
+                                   # 2026-12-30（r13 · 用户裁定）：裁判本体 + 写后门禁 hook
+                                   "test_verify_deck", "test_postwrite_gate_hook",
+                                   # 2026-12-30（r13 · 对抗审查 A8）：回归名单四处同步守卫
+                                   "test_loop_contract"]
   # R18-续（v3.28.8）：**单个回归套件的超时阈值**（秒）——体检第 7 项
   #   跑每个 test_*.py 时的单套件上限。
   #   病灶：此前是裸 `timeout=180` 硬编码 ⇒ 慢机/重负载下真套件被误判超时

@@ -345,13 +345,17 @@ class TestT6Regression(_Base):
         req = self._required_now()
         cfg2 = dict(self.cfg)
         la2 = dict(cfg2.get("loop_a") or {})
-        la2["regression_required"] = req + ["test_loop_contract"]
+        # ⚠ 追加的哨兵名必须是**清单里没有的**——早前版本用 "test_loop_contract"，
+        #   而 r13 起该套件已正式入列 ⇒ 追加它等于没追加 ⇒ 反例失效（实测假红）。
+        sentinel = "test_sentinel_not_in_roster"
+        self.assertNotIn(sentinel, req)
+        la2["regression_required"] = req + [sentinel]
         cfg2["loop_a"] = la2
         ok, missing, required, _ = LC.regression_check(
             cfg2, list(req))
         self.assertFalse(ok, "清单加一项后原组合仍判合格——清单不是从配置读的")
-        self.assertEqual(missing, ["test_loop_contract"])
-        self.assertIn("test_loop_contract", required)
+        self.assertEqual(missing, [sentinel])
+        self.assertIn(sentinel, required)
 
 
 class TestT7PatchDiscipline(_Base):
@@ -1448,8 +1452,62 @@ class TestPatchDisciplineTwoState(_Base):
                             "若仍为红，说明 T26 是恒真断言")
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
+class TestT6RosterSync(_Base):
+    """r13（对抗审查 A8）：**回归名单四处同步必须机器可判**。
+
+    病灶史（两次同坑）：r1 MICRO-06（yaml 加两项、回落表漏同步）与 r12 MIR-F9
+    （test_mirror_sync 未入名单）——两次都是「靠人记得改四个地方」。本次独立审查
+    实测：全仓 `scripts/test_*.py` **没有任何一条测试比对回归名单**⇒ 守卫写完即沉睡，
+    下一轮扩容必然再次漂移。
+
+    判据（本套件即守卫）：
+      ① yaml `loop_a.regression_required` == `loop_contract._FALLBACK` 同名项；
+      ② yaml `regression_required` == `.workbuddy/run_regression.py` 的
+         `SUITES + D5_SUITE + BODY_CHECK`（**集合**相等；顺序不同是设计：
+         ensure_settings 放最后，体检慢）；
+      ③ `regression_required_pre_commit` ⊆ `regression_required`（子集纪律）；
+      ④ 每个名单项在 `scripts/` 下**确有对应文件**（防写了名字没有套件）。
+    """
+
+    def _yaml_lists(self):
+        with open(HARNESS_YAML, encoding="utf-8") as f:
+            la = (yaml.safe_load(f) or {}).get("loop_a") or {}
+        return (list(la.get("regression_required") or []),
+                list(la.get("regression_required_pre_commit") or []))
+
+    def _runner_suites(self):
+        path = os.path.join(PKG, ".workbuddy", "run_regression.py")
+        spec = importlib.util.spec_from_file_location("run_regression_ut", path)
+        m = importlib.util.module_from_spec(spec)
+        sys.modules["run_regression_ut"] = m
+        spec.loader.exec_module(m)
+        return list(m.SUITES) + [m.D5_SUITE, m.BODY_CHECK]
+
+    def test_T6R1_fallback_table_matches_yaml(self):
+        req, _pre = self._yaml_lists()
+        fb = dict(LC._FALLBACK).get("regression_required")
+        self.assertEqual(list(fb or []), req,
+                         "loop_contract._FALLBACK 的回归名单与 yaml 不一致——"
+                         "yaml 读失败时的降级态会静默少跑套件")
+
+    def test_T6R2_runner_suites_match_yaml(self):
+        req, _pre = self._yaml_lists()
+        self.assertEqual(sorted(set(self._runner_suites())), sorted(set(req)),
+                         ".workbuddy/run_regression.py 的 SUITES 与 yaml 名单不一致——"
+                         "收批门禁实际跑的套件与声明的套件不是同一批")
+
+    def test_T6R3_pre_commit_is_subset(self):
+        req, pre = self._yaml_lists()
+        self.assertTrue(set(pre) <= set(req),
+                        f"pre_commit 不是完整层的子集：多出 {sorted(set(pre) - set(req))}")
+
+    def test_T6R4_every_named_suite_has_a_file(self):
+        req, pre = self._yaml_lists()
+        for name in list(req) + list(pre):
+            # 名单项即脚本文件名主干（run_regression.py 用 `name + ".py"` 拼路径）
+            p = os.path.join(PKG, "scripts", f"{name}.py")
+            self.assertTrue(os.path.isfile(p),
+                            f"名单里的 {name} 在 scripts/ 下没有对应文件：{p}")
 
 
 if __name__ == "__main__":

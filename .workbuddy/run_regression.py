@@ -69,6 +69,11 @@ SUITES = [
     "test_tpa_contract",
     # 2026-12-29（r12 · MIR-F9）：镜像同步纪律套件（D6/D9/D10 守卫）接入回归门
     "test_mirror_sync",
+    # 2026-12-30（r13 · 用户裁定）：裁判本体回归 + 写后门禁 hook 回归
+    "test_verify_deck",
+    "test_postwrite_gate_hook",
+    # 2026-12-30（r13 · 对抗审查 A8）：回归名单四处同步守卫（本套件即该守卫的宿主）
+    "test_loop_contract",
 ]
 
 #: 体检脚本（慢，放最后；rc 单独看，不混入 7 套件结论）
