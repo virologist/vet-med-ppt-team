@@ -7044,3 +7044,123 @@ r13 挂账 B5 =「hooks.json 的 `if` 真机触发链未实测（需重启 Claud
   且按 (event,matcher,type,command) 去重 ⇒ 不能用它判断 `if` 是否被拒（r15 已记）。
 - **⑥C 之外的挂账**：r11/r12 队列其余（ENS-F2..F8、HAR-F4..F10、MIR-F3..F8、JD-F5..F8、
   RGF-F1、MACRO-05/07/08）；**B5**（hooks.json 真机触发链）已于 r15 闭环。
+
+### r17 补充（2026-12-30，r11/r12 队列 29 项挂账现状核验与 22 项落地）
+
+用户指令（2026-12-30 15:36）：「先清 r11/r12 队列其余挂账」；
+裁定（16:18）：**MIR-F5 选 A（N=5）**、**ENS-F2 下轮单独做**、其余按推荐执行。
+
+#### 现状核验（先查证再动手）
+
+29 项历史挂账经**六路只读 Workflow 核验**（6 代理 / 672 工具调用）逐项判定
+**当前真实状态**（后续多轮可能已部分闭环 ⇒ 不凭旧台账假设）：
+- **已闭环，仅留档** 8 项：ENS-F1 / MIR-F1 / JD-F4 / JD-F3 / HAR-F2 / HAR-F3 / MACRO-05 / MIR-F9。
+- **仍 OPEN/PARTIAL** 21 项：ENS-F2..F8、HAR-F4..F10、JD-F1升级/F2/F5..F8、MIR-F3..F8、
+  RGF-F1、MACRO-07/08。
+- git 历史核对：ENS-F2..F8 所在 `ensure_settings.py` 自 r12 未动、`mirror_sync.py` 自 r11 未动
+  ⇒ **真病灶，非记录过时**。
+
+#### Fixed（修复，本轮落地）
+
+**A 组 · 体检 + 镜像层**
+- **ENS-F5（P3）体检自描述漂移四处**：模块 docstring 条目清单缺 24/25/27/28 四项、
+  第 18 项「提示·不阻断」实为**阻断**、`--no-governance` 实际跳 8/9/10/**11**、
+  耗时写死「约 120 秒」与实测（--quick 62s / 全量 470s）不符 ⇒ **只改文案**，判定逻辑零改动。
+- **ENS-F6（P3）28 项体检无逐项异常隔离**：main 里 28 处 `rc |= check_x(path)` 裸调，
+  一项抛异常 ⇒ 后续项全不跑且无结论行（掩盖真实失败原因）。修法：新增 `_run_check(num, fn)`
+  捕获 Exception（不捕 KeyboardInterrupt/SystemExit）⇒ 打印「本项异常（类型: 消息）——已隔离，
+  后续检查继续」并 return 1；28 处逐一包裹，**项号与现有 `[k/N]` 一致**。
+- **ENS-F7（P3）`git ls-tree` 无 timeout**：慢网/大仓挂死体检 ⇒ 加 `timeout=30`
+  （与 ensure 侧 `git rev-parse` 一致），`TimeoutExpired` ⇒ 显式抛出让上层判红
+  （沿用 r12 ENS-F1「探测受阻不得洗成通过」，**不得**静默回落 None）。
+- **MIR-F3（P2）basename 级排除使目录内残留对所有清理机制不可见** ⇒ 排除判定改为逐路径生效，
+  被排除目录内的残留可被 prune/残留扫描看见。
+- **MIR-F4（P2）主同步路径 OSError 零防护**（半程崩溃＝半新半旧）⇒ 捕获后报错并**非零退出**，
+  不留半成品当成功。
+- **MIR-F5（P2）`.mirror_backups` 无上限线性膨胀** ⇒ **用户裁定方案 A、N=5**：
+  每次同步前按时间戳只保留**最新 5 份**，其余删除；只删本脚本自建的备份目录；非备份目录一律跳过；
+  打印删除清单（可审计）；提供 `--no-backup-prune` 显式开关可关闭自动清理。
+  实测：**删除 37 个旧备份、保留 5 份**（运行时残留另清 72 个）。
+- **ENS-F3（P2）「未验证」透传只覆盖第 7 项**：新增 `UNVERIFIED` 清单（item + 原因），
+  各检查项在「探测受阻/未判」分支写入，最终结论逐项列出。⚠ 口径纪律：**正常跳过**
+  （非 git 仓库 / 无 packages / 无工作区 / 非安装态）**不算未验证**，否则满屏噪音。
+- **ENS-F8（P3）悬空引用检查双轨两套豁免**：两轨（体检第 17 项 / 契约 C8）豁免规则
+  **互不相通** ⇒ 同一份文档两轨可能给出不同结论 ⇒「两轨都绿」不能证明「无悬空」。
+  修法：豁免口径下沉为**单一源** `scripts/dangling_ref_exemptions.py`
+  （`EXTERNAL_SCRIPTS` 外部脚本白名单 + `FUTURE_MARKERS`/`QUOTE_MARKERS` 行级标记 +
+  `PLACEHOLDER_PREFIXES`/`GLOB_CHARS` 形态豁免 + `is_exempt_ref()` 纯函数），两轨**同源读取**；
+  新增 `TestDanglingRefExemptionUnified` 4 例（单一源存在 + 双轨一致性三向：真悬空两轨都红、
+  已登记外部脚本两轨都不红、前瞻性引用两轨都不红）。
+  ⚠ **共享模块必须惰性加载**（实测踩到）：`ensure_settings.py` / `check_contracts.py` 会被测试
+  **单独复制**到临时目录后按路径加载 ⇒ 导入期就加载共享模块 ⇒ FileNotFoundError
+  ⇒ `test_dead_config_disposition` **11 例连锁报错**（失败原因与被测行为无关）。
+  ⇒ 改为**首次真正用到时**才加载（并缓存）⇒ 导入期零依赖，复制单文件仍可加载。
+
+**B 组 · harness 状态层**
+- **HAR-F4（P2）`loop start` 绕过状态锁** ⇒ 读-判-写整段纳入 `with _StateLock(w,"b")`。
+- **HAR-F5（P2）`_StateLock` flock 失败静默继续且不写 trace**（违反 require_disclosure）
+  ⇒ 新增 `_StateLockError`；flock 改 `LOCK_EX|LOCK_NB` 轮询兑现 timeout；
+  OSError/超时 ⇒ stderr 告警 + trace `event=degrade` + 抛异常（`run_command` 转 rc=4）。
+- **HAR-F6（P2）`gate1_check` 硬编码 state 路径绕过唯一源** ⇒ 改走 `_loop_state_path(w,"b")` /
+  `state_path(w)`。
+- **HAR-F7（P3）`--loop a` 非批次动作读写 Loop B** ⇒ 状态读/锁/写按 `--loop` 分流；
+  `start --loop a` 改用法错误 rc=2。
+- **HAR-F8（P3）`sweep` 写 deck_registry 未走原子写** ⇒ 改走 `_atomic_write_json`。
+- **HAR-F9（P3）trace report 解析失败静默 continue** ⇒ 统计解析失败行并输出
+  `parse_failures` + `parse_failures_hint`，stderr 告警。
+- **HAR-F11（新发现，high）批次门与 `--loop a` 动作写同一账本但**锁不同** ⇒ 并发丢更新
+  ⇒ `_loop_batch` 写路径纳入同一把 `_StateLock(w,"a")`，且**状态读取移入锁内**。
+  （根因：HAR-F7 的分流让 `--loop a` 非批次动作指向了批次门的账本。）
+
+**C 组 · 判定层**
+- **JD-F2（P2）`--strict`「未解析字号也判 P0」虚假宣称** ⇒ **只如实化文案**
+  （「额外计入 issues 供人工复核，不判 P0 不阻断」）；**不改判 P0**（会误伤继承字号合法形态）。
+- **JD-F5（P2）越界容差数据源二分**：`offcanvas_tolerance_in` 此前**裁判零读取**、
+  只被修复器读（`deck_surgery.py` / `surgery_deck.py`）⇒ 修法**四处同步**：
+  yaml（键已在）→ `_FALLBACK`（同值 0.25）→ 裁判侧改读 `THRESHOLD` → **体检第 19 项巡检 pairs
+  加入该键**（否则「改了 yaml 忘改回退值」的漂移静默存在——正是 r2 口径漂移 P0 的活通道）。
+  ⚠ **数值行为不得变**（0.25 → 0.25），只换来源。
+- **JD-F6（P3）三参数硬编码**：图注 80 字 / 页脚 0.92×页高 / 页脚密度 20 字 外置为
+  `font.note_max_chars` / `geometry.footer_pos_ratio` / `geometry.footer_density_max_chars`
+  （值全部不变）⇒ yaml + `_FALLBACK` + 裁判侧 + 第 19 项 pairs 四处同步。
+- **JD-F7（P3）`_resolve_run_sz` 每 run 跑两遍无 memo** ⇒ 加 memo，**key 必须含 slide 身份**
+  （跨页占位符继承与 slide 相关，用 shape id 会给错字号）。
+- **JD-F8（P3）`verify_deck` 导入期经 THREE_SOURCE 拉起 harness**（连带 1 万行内核）⇒ 惰性求值，
+  取值与消费方式完全等价。
+
+#### Changed（口径变更，必须知晓）
+
+- **JD-F5/F6 的数据源统一触发一处登记口径变更**：`visual-rules.yaml#geometry` 段的四个键
+  自 2026-12-30 起全部由裁判侧**路径级**读取 ⇒ 不再是「父级被整块取走」的块级消费
+  ⇒ 第 18 项不再产出该段 ⇒ **登记表 `references/inspection-zones.yaml` 把 geometry 段移出
+  免检区**（57 段，58 → 57）。
+  ⚠ **保护未丢**：几何段**新增**的无人读取键仍由第 18 项死配置巡检判红
+  （实测探针键 `probe_unread_key` 被报「末段键名 0 出现：1」）⇒ 该段只承担「块级免检」义务，
+  不承担「无人读取」检测职责。
+  ⚠ 若不改登记表：`test_inspection_zone_registry_red` **4 例必红**（实测）⇒ 判据变成恒真守卫＝假绿。
+
+#### Verified（验证）
+
+- **TDD**：先写红 ⇒ 落实现 ⇒ 绿；ENS-F8 新增 `TestDanglingRefExemptionUnified` 4 例（先 RED 2 failed
+  ⇒ GREEN 4 passed）。
+- **全量回归 17/17 rc=0**（batch `b1798618808` / start_commit `cc694a9`），
+  `ensure_settings` rc=0「✅ 全部通过，可发布」。
+- **漂移守卫能红**（实证）：临时把 `_FALLBACK.offcanvas_tolerance_in` 改成 0.3 ⇒
+  第 19 项判红「`_FALLBACK=0.3 ≠ yaml=0.25`」⇒ 新键进巡检后漂移**不再静默**。
+- **真包两轨零告警**：悬空引用检查改前改后一致（C8 0 处、第 17 项 rc=0）⇒ 统一豁免**未引入假阳性**。
+- **zone 守卫 21 passed**；`test_dead_config_disposition` 36 passed；`test_verify_deck` 67 passed；
+  `test_harness` 35 passed；`test_mirror_sync` 54 passed + 2 subtests；`test_loop_contract` 101 passed。
+- **镜像同步零差异**（228 受管文件逐字节一致）；**MIR-F5 实证**：删 37 旧备份、留 5 份。
+
+#### 待审 / 未验证（如实保留）
+
+- **[既有失败·非本轮引入] `test_contracts.py::TestNextCommand::test_T7_positive_runs_and_reports`**：
+  `harness.py next` 输出无「卡住」字样 ⇒ 该用例红。**HEAD 干净 worktree 同样红**（实测）
+  ⇒ 与本轮改动无关，**本轮不修**，留待单独处置。
+- **[medium] normAutofit / fontScale 零建模**（r16 记，渲染层假绿）。
+- **[medium] 4 项需裁定的挂账**（本轮按推荐执行）：
+  ENS-F8（已按「共享单一源 + 不放宽」落地）、MACRO-07（**维持现状**——可能违背「不要再加回去」的
+  平台铁律且共享 agents 单一源无法按平台分叉 ⇒ 只靠代码层防线）、MIR-F5（已按 A/N=5 落地）、
+  ENS-F3（已按「只记探测受阻、不记正常跳过」落地）。
+- **[low] 4 项需单独轮次**：ENS-F2（体检并行化，用户裁定**下轮单独做**）、ENS-F4（镜像提交态三漏检）、
+  HAR-F10（三源子系统 ~840 行零 CLI 调用者，结构性）、MACRO-08（能力报告无会话层实探回填机制）。
