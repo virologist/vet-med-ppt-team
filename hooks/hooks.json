@@ -1,7 +1,53 @@
 {
-  "description": "vet-med-ppt-team 写后门禁（r13 用户裁定④B）：写课件命令执行后只读跑 ooxml_lint --level ERROR，仅告警（exit 2），绝不写文件、绝不执行被匹配的命令。hooks 在会话启动时加载，改动需重启 Claude Code 生效。",
+  "description": "vet-med-ppt-team 写后门禁（r13 用户裁定④B / r15 B5 真机复验补强）：写课件命令执行后只读跑 ooxml_lint --level ERROR，仅告警（exit 2），绝不写文件、绝不执行被匹配的命令。同时注册 PostToolUse 与 PostToolUseFailure——B5 真机实证：写盘命令非零退出时 Claude Code 只发 PostToolUseFailure，缺它则失败场景门禁静默＝假绿。hooks 在会话启动时加载，改动需重启 Claude Code 生效。",
   "hooks": {
     "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(*deck_surgery.py*)",
+            "command": "python3 -I \"$CLAUDE_PLUGIN_ROOT/scripts/postwrite_gate_hook.py\"",
+            "timeout": 60
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(*surgery_deck.py*)",
+            "command": "python3 -I \"$CLAUDE_PLUGIN_ROOT/scripts/postwrite_gate_hook.py\"",
+            "timeout": 60
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(*inject_notes.py*)",
+            "command": "python3 -I \"$CLAUDE_PLUGIN_ROOT/scripts/postwrite_gate_hook.py\"",
+            "timeout": 60
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(*template_migrate.py*)",
+            "command": "python3 -I \"$CLAUDE_PLUGIN_ROOT/scripts/postwrite_gate_hook.py\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
       {
         "matcher": "Bash",
         "hooks": [
