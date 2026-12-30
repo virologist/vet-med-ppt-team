@@ -584,8 +584,9 @@ class TestHooksManifest(unittest.TestCase):
     def test_m01_wrapper_and_event(self):
         d = self._load()
         self.assertIn("hooks", d, "插件 hooks.json 必须是 {description?, hooks:{...}} 包装格式")
-        self.assertEqual(sorted(d["hooks"].keys()), ["PostToolUse"],
-                         "本轮只装 PostToolUse（只告警，不做 PreToolUse 强拦截）")
+        self.assertEqual(sorted(d["hooks"].keys()), ["PostToolUse", "PostToolUseFailure"],
+                         "只装 PostToolUse + PostToolUseFailure（只告警，不做 PreToolUse 强拦截）；"
+                         "B5 真机实证：失败命令只发 PostToolUseFailure")
 
     def test_m02_entries_are_bash_command_hooks(self):
         d = self._load()
@@ -619,6 +620,37 @@ class TestHooksManifest(unittest.TestCase):
                      "template_migrate.py"):
             hits = [i for i in ifs if name in i]
             self.assertEqual(len(hits), 1, f"if 白名单缺 {name}：{ifs}")
+
+    def test_m05_failure_event_mirrors_success_event(self):
+        """B5 真机复验：写盘命令**失败**时走 PostToolUseFailure 事件，PostToolUse 不触发。
+        只注册 PostToolUse ⇒ 失败场景门禁完全不响＝假绿。两事件必须同规则、同覆盖。"""
+        d = self._load()
+        self.assertIn("PostToolUseFailure", d["hooks"],
+                      "必须注册 PostToolUseFailure：写盘命令非零退出时 Claude Code 只发 "
+                      "PostToolUseFailure（B5 真机实证），缺它 ⇒ 失败场景门禁静默＝假绿")
+        fail_ifs = [h.get("if", "") for g in d["hooks"]["PostToolUseFailure"]
+                    for h in g.get("hooks", [])]
+        ok_ifs = [h.get("if", "") for g in d["hooks"]["PostToolUse"]
+                   for h in g.get("hooks", [])]
+        self.assertEqual(sorted(fail_ifs), sorted(ok_ifs),
+                         "两个事件的 if 白名单必须完全一致（同一批写盘脚本，两个事件都守）")
+        for name in ("deck_surgery.py", "surgery_deck.py", "inject_notes.py",
+                     "template_migrate.py"):
+            hits = [i for i in fail_ifs if name in i]
+            self.assertEqual(len(hits), 1, f"PostToolUseFailure 缺 {name}：{fail_ifs}")
+
+    def test_m06_failure_event_entries_are_bash_command_hooks(self):
+        d = self._load()
+        for g in d["hooks"]["PostToolUseFailure"]:
+            self.assertEqual(g.get("matcher"), "Bash")
+            for h in g.get("hooks", []):
+                self.assertEqual(h.get("type"), "command")
+                self.assertIn("$CLAUDE_PLUGIN_ROOT/scripts/postwrite_gate_hook.py",
+                              h.get("command", ""), "必须用插件根变量，不得硬编码路径")
+                self.assertIn("python3 -I", h.get("command", ""))
+                t_ = h.get("timeout")
+                self.assertIsInstance(t_, int)
+                self.assertTrue(30 <= t_ <= 60, f"timeout={t_} 超出裁定区间 30–60s")
 
     def test_m04_hook_script_and_lint_resolve(self):
         self.assertTrue(HOOK.exists(), "清单指向的 scripts/postwrite_gate_hook.py 不存在")
