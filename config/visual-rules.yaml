@@ -21,12 +21,14 @@ font:
   #   ⚠ **为什么不放宽密度检查的页脚判据**（`_is_footer_frame` 的 20 字上限）：
   #   密度检查靠它排除页脚，放宽 = **放松既有判据**（本包铁律：既有限度不得放弱）。
   #   ⇒ 字号检查用**独立的、更宽的**页脚长度上限（footer_max_chars），
-  #     密度检查的 20 字上限**一字不改**。
+  #     密度检查的 20 字上限**一字不改**（r17 外置到 geometry.footer_density_max_chars，值仍 20）。
   footer_min_pt: 8.0       # 页脚/页码最小字号（装饰性信息，不承载教学内容）
   footer_max_chars: 40     # 判定"这是页脚"的最大文本长度（课程名·专业名这类；超过则按正文判）
+  # r17（JD-F6）：图注上限外置（原 _is_note_candidate 硬编码 len(text) <= 80，值不变）。
+  note_max_chars: 80       # 图注/来源长度上限（len ≤ 此值才按图注阈值判）
   # r2（2026-12-26，评审原子层 A2）：图注/来源判定关键词表——**外置单一数据源**。
   #   消费者：verify_deck._is_note_candidate（唯一裁判）与 deck_surgery.fix_font/fix_note
-  #   （import 裁判函数 ⇒ 自动同源）。判据 = 命中任一关键词 ∧ len≤80，大小写不敏感。
+  #   （import 裁判函数 ⇒ 自动同源）。判据 = 命中任一关键词 ∧ len≤font.note_max_chars，大小写不敏感。
   #   扩键实证（r1 评审 A2 confirmed）：'CC BY 4.0'（空格形）/DOI/PMID/许可/出处/小写
   #   source 此前不命中 ⇒ 合规许可行被当正文判 P0 并被 fix_font 抬到 12pt。
   note_keywords: [来源, Source, 图注, PMC, CC-BY, CC BY, 参考文献, 数据来, 引自, http, DOI, PMID, 许可, 出处]
@@ -61,6 +63,9 @@ theme:
 geometry:
   overlap_ratio: 0.15      # 文本框重叠面积占较小框比例阈值（超出=违规）
   offcanvas_tolerance_in: 0.25  # 文字越界容差（装饰性出血不计）
+  # r17（JD-F6）：页脚位置/密度判据外置（原 _is_footer_frame / _is_footer_frame_for_font 硬编码）。
+  footer_pos_ratio: 0.92        # 页脚纵向位置阈值：top ≥ 此比例 × 页高（值同原硬编码 0.92）
+  footer_density_max_chars: 20  # 密度检查的页脚长度上限（值同原硬编码 20；与 font.footer_max_chars 独立）
 
 # ── 课时-页数标准（苏学法课时表同源）──
 # ══════════════════════════════════════════════════════════

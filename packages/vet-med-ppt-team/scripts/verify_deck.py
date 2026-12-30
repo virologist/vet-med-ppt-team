@@ -77,10 +77,17 @@ _FALLBACK = {
     #   ⇒ 合规课件凭空造 P0。**不放宽密度检查的页脚判据**（那会放松既有判据）。
     "footer_min_pt": 8.0,
     "footer_max_chars": 40,
+    # r17（JD-F6）：原硬编码参数的回退副本（与 yaml 同值；第 19 项漂移巡检比对）
+    "note_max_chars": 80,
     "max_colors_per_slide": 5,
     "max_chars_per_slide": 400,
     "max_body_chars_per_slide": 150,      # v3.16.0：主框密度（v3.5.0 起配了一直没人读，本版 wiring）
     "overlap_ratio": 0.15,
+    # r17（JD-F5）：越界容差回退副本（yaml#geometry.offcanvas_tolerance_in 此前裁判零读取）
+    "offcanvas_tolerance_in": 0.25,
+    # r17（JD-F6）：页脚位置/密度判据回退副本（原 _is_footer_frame 硬编码 0.92 / 20）
+    "footer_pos_ratio": 0.92,
+    "footer_density_max_chars": 20,
     "hours_page_range": {
         1: (18, 28),
         1.5: (35, 50),
@@ -238,11 +245,18 @@ def _load_threshold():
             # v3.19.0：title_min_pt **首次接线**（此前 yaml 配了 28.0 但零消费者——
             #   死配置；而屠明熙 MD:35 早已把它当红线写 ⇒ "文档当红线、机器不设防"）
             "title_min_pt": float(rules["font"].get("title_min_pt", 28.0)),
+            # r17（JD-F6）：图注上限外置（原 _is_note_candidate 硬编码 80，值不变）
+            "note_max_chars": int(rules["font"]["note_max_chars"]),
             "max_colors_per_slide": int(rules["density"]["max_colors_per_slide"]),
             "max_chars_per_slide": int(rules["density"]["max_chars_per_slide"]),
             # v3.16.0：主框密度终于有代码读取者了（此前 yaml 配了 150 但无人消费）
             "max_body_chars_per_slide": int(rules["density"]["max_body_chars_per_slide"]),
             "overlap_ratio": float(rules["geometry"]["overlap_ratio"]),
+            # r17（JD-F5）：越界容差首次接线（原裁判侧硬编码 0.25，yaml 配了零读取）
+            "offcanvas_tolerance_in": float(rules["geometry"]["offcanvas_tolerance_in"]),
+            # r17（JD-F6）：页脚位置/密度判据外置（原硬编码 0.92 / 20，值不变）
+            "footer_pos_ratio": float(rules["geometry"]["footer_pos_ratio"]),
+            "footer_density_max_chars": int(rules["geometry"]["footer_density_max_chars"]),
             "hours_page_range": hpr,                              # 口径 A
             "hours_page_range_single_ppt": hpr_single,            # 口径 B（v3.16.0）
             "page_caliber_default": str(rules.get("page_caliber_default", "course")),
@@ -335,7 +349,20 @@ def _load_three_source_thresholds():
         return dict(fallback)
 
 
-THREE_SOURCE = _load_three_source_thresholds()
+def __getattr__(name):
+    """模块属性惰性求值（PEP 562，r17 / JD-F8）：`THREE_SOURCE` 首次访问才加载。
+
+    为什么惰性：模块导入期直接 `THREE_SOURCE = _load_three_source_thresholds()`
+    会经 _load_three_source_kernel() 拉起 harness（1 万行内核）——违反上方
+    `_load_three_source_kernel` 的惰性声明，且任何 `import verify_deck` 的调用方
+    （deck_surgery 等）都连带付费。首次访问后写入模块 globals，此后等价于模块常量
+    （同一对象、同一取值、重复访问零额外开销）。
+    """
+    if name == "THREE_SOURCE":
+        val = _load_three_source_thresholds()
+        globals()["THREE_SOURCE"] = val
+        return val
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 # v3.0.0：机器草稿标记（与 inject_notes.py 注入的标记一致）。
 # 裁决④：机器草稿**计入** P2 覆盖率，但必须单独统计占比并在交付物明示。
@@ -466,7 +493,73 @@ def _layout_ph_sz(slide, shape):
         return None
 
 
+_RUN_SZ_MEMO_ATTR = "_vetmed_run_sz_memo"
+
+
+def _run_explicit_sz(run):
+    """run 自身的显式字号（a:rPr/@sz，单位 1/100 pt）；无 ⇒ None。
+
+    为什么非物化读取：走 `run.font.size` 会触发 python-pptx 的 `get_or_add_rPr()`
+    ——**新建**一个空 a:rPr 改写文档；这里只读属性、不改文档。
+    """
+    try:
+        rPr = run._r.find(qn("a:rPr"))
+        if rPr is None:
+            return None
+        sz = rPr.get("sz")
+        return int(sz) if sz is not None else None
+    except Exception:
+        return None
+
+
 def _resolve_run_sz(para, run, shape, slide):
+    """run 字号解析（r17 / JD-F7：带 per-presentation memo 的薄包装）。
+
+    为什么加 memo：同一 run 的字号在一次 verify 里会被解析多遍
+    （`_shape_font_sizes` / `_shape_run_pairs` 各一遍；存在未解析 run 时
+    `_probe_unresolved_runs` 再一遍）——占裁判耗时约一半。
+    缓存挂在 Presentation 对象上（与 deck 同生命周期，避免跨 deck 串号）；
+    key = (slide_id, 该 run 的 a:r XML 元素, 该 run 当前显式字号)：
+      · **必须含 slide 身份**（slide_id）——占位符继承与 slide 相关，
+        只用 shape id 这类跨页键会让不同页的同 id 形状互相污染。
+      · **必须含显式字号**（`_run_explicit_sz`）——memo 挂在 Presentation 上，
+        生命周期跨整个进程；修复器（deck_surgery.fix_font / fix_note、
+        inject_notes）会**改写 run.font.size**（抬到下限），
+        同一进程内随后的解析若命中旧值 ⇒ 拿到抬升前的字号 ⇒
+        把刚抬上去的 run 再判成「低于 note_min_pt」⇒ **降字号**
+        （违反「只抬不降」）。显式字号一变 ⇒ key 变 ⇒ 自动失效。
+    为什么用元素对象而不是 id()/下标：
+      · `id(run._r)` 不可靠——lxml 代理对象可被回收，id 会被新代理复用（实测 H10：
+        10.5pt 被另一 run 的 9pt 污染）；
+      · 段落/run 的 XML 下标也不可靠——读 para.level 会在缺 pPr 时物化 a:pPr 并插到
+        段首，后续 run 下标整体漂移（实测休克课件 24→25 unknown_font）；
+      · 把元素对象本身作为 key 由缓存持有引用 ⇒ lxml 后续访问返回同一代理（同一对象、
+        同一 hash），跨 pass 稳定命中，且元素身份在 deck 内唯一。
+    None 结果同样缓存——残余探测路径对「解析不出」的 run 也会再次走全链。
+    """
+    cache = None
+    key = None
+    try:
+        prs = slide.part.package.presentation_part.presentation
+        cache = getattr(prs, _RUN_SZ_MEMO_ATTR, None)
+        if cache is None:
+            cache = {}
+            setattr(prs, _RUN_SZ_MEMO_ATTR, cache)
+        key = (slide.slide_id, run._r, _run_explicit_sz(run))
+        if key in cache:
+            return cache[key]
+    except Exception:
+        cache = None                  # 缓存不可用不阻断判定，退回无 memo 路径
+    pt = _resolve_run_sz_uncached(para, run, shape, slide)
+    if cache is not None:
+        try:
+            cache[key] = pt
+        except Exception:
+            pass
+    return pt
+
+
+def _resolve_run_sz_uncached(para, run, shape, slide):
     """run 字号解析链（r16 用户裁定⑥C 并入后全序）：
     run.rPr → 段落 defRPr → 形状自身 lstStyle → 版式占位符 → 母版 txStyles
     → presentation.xml defaultTextStyle；全空返回 None。
@@ -683,7 +776,8 @@ def _is_note_candidate(text):
     v3.5.1（迭代四原则④「检出≠判定」实证修正）：旧判据 `len(text) <= 40`
     过窄，把 48 字的"（资料截至 …；来源：WHO/WOAH/…）"这类合规来源注
     误判为"正文字号过小"，单份课件凭空造出 32 条 P0。
-    新判据改为语义优先：必须命中来源/图注关键词，且长度 ≤80（图注上限）。
+    新判据改为语义优先：必须命中来源/图注关键词，且长度 ≤ 图注上限（r17 外置
+    visual-rules.yaml#font.note_max_chars，值 80 不变）。
     纯正文不含关键词 → 永不降级；含"来源"的超长正文（>80）→ 仍按正文判定。
     r2（A2）：关键词表外置 visual-rules.yaml#font.note_keywords（NOTE_KEYWORDS），
     匹配**大小写不敏感**（Source/source、DOI/doi、PMID/pmid 同判）。
@@ -691,7 +785,7 @@ def _is_note_candidate(text):
     low = text.lower()
     if not any(str(k).lower() in low for k in NOTE_KEYWORDS):
         return False
-    return len(text) <= 80
+    return len(text) <= THRESHOLD["note_max_chars"]
 
 
 # ── 主框密度（v3.16.0）：把 density.max_body_chars_per_slide 接到 statutory机器上 ──
@@ -724,18 +818,19 @@ def _xml_is_title_ph(elm):
 
 
 def _is_footer_frame(text, rect, slide_height):
-    """页脚/页码框判定：top ≥ 0.92×页高 **且** 文本 ≤20 字。
+    """页脚/页码框判定：top ≥ footer_pos_ratio×页高 **且** 文本 ≤ footer_density_max_chars。
 
     两个条件必须同时满足，缺一不可判为页脚：
       · 只看位置 → 真页脚之外的底部正文引文会被误排除；
       · 只看字数 → 正文里的短引导语会被误排除。
-    20 字上限对应"第 N 页""1 / 24""课程名·章节"这类页脚语义的长度上限。
+    20 字上限（r17 外置 geometry.footer_density_max_chars，值不变）对应"第 N 页"
+    "1 / 24""课程名·章节"这类页脚语义的长度上限。
     """
     if rect is None or not text:
         return False
     top = rect[1]
-    if slide_height and top is not None and top >= 0.92 * slide_height:
-        return len(text) <= 20
+    if slide_height and top is not None and top >= THRESHOLD["footer_pos_ratio"] * slide_height:
+        return len(text) <= THRESHOLD["footer_density_max_chars"]
     return False
 
 
@@ -747,13 +842,13 @@ def _is_footer_frame_for_font(text, rect, slide_height, max_chars):
         （本包铁律：既有限度不得放弱）⇒ 一个字都不改；
       · 字号检查需要覆盖"课程名·专业名 + 页码"这类**长页脚**（实测 24 字），
         20 字放不下 ⇒ 用**可配的** footer_max_chars（默认 40）。
-      · 位置条件与密度检查一致（top ≥ 0.92×页高）：只看长度会把正文里的短引导语误当页脚。
+      · 位置条件与密度检查一致（top ≥ geometry.footer_pos_ratio×页高）：只看长度会把正文里的短引导语误当页脚。
     位置与长度**双条件**，缺一不可判为页脚。
     """
     if rect is None or not text:
         return False
     top = rect[1]
-    if slide_height and top is not None and top >= 0.92 * slide_height:
+    if slide_height and top is not None and top >= THRESHOLD["footer_pos_ratio"] * slide_height:
         return len(text) <= max_chars
     return False
 
@@ -1572,7 +1667,8 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
                     "snippet": txt[:30],
                 })
             elif strict and a["unresolved_runs"]:
-                # 严格模式：仍有 run 解析不出字号 → 视为 P0 违规
+                # 严格模式：未解析字号只追加 issues 供人工复核，不判 P0 不阻断
+                # （落 stats.unknown_font → gate.p3；r11 JD-F2 已如实化）
                 stats["unknown_font"] += 1
                 issues.append({
                     "slide": idx, "type": "字号过小",
@@ -1585,7 +1681,7 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
                 _aud_slides.add(idx)
 
         # ---------- 2. 越界（只判有文本的元素；无文本装饰按"出血设计"放行）----------
-        tol = EMU_PER_INCH * 0.25
+        tol = EMU_PER_INCH * THRESHOLD["offcanvas_tolerance_in"]
         for a in adapters:
             r = a["rect"]
             if r is None or not a["text"]:

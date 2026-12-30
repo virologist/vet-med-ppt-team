@@ -1022,5 +1022,326 @@ class TestExtensionChainMerged(unittest.TestCase):
         t36self.assertEqual(r["gate"]["p0"], 0, "标题字号只报告不阻断（r1 口径不变）")
 
 
+@unittest.skipUnless(PPTX_AVAILABLE, "需要 python-pptx")
+class TestStrictTruthfulWording(unittest.TestCase):
+    """r17 / JD-F2：--strict 只追加 issues 供人工复核，**不判 P0 不阻断**。
+    文案（help + 分支注释）不得再宣称「也判 P0」。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_strict_help_and_branch_comment_truthful(self):
+        import subprocess
+        p = subprocess.run([sys.executable, str(HERE / "verify_deck.py"), "--help"],
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0)
+        self.assertIn("--strict", p.stdout)
+        self.assertIn("不判 P0", p.stdout, "help 必须如实说明不判 P0")
+        self.assertNotIn("也判 P0", p.stdout)
+        src = (HERE / "verify_deck.py").read_text(encoding="utf-8")
+        self.assertNotIn("视为 P0 违规", src,
+                         "分支注释仍宣称 strict 判 P0 = 虚假宣称（JD-F2）")
+
+    def test_strict_adds_issues_only_never_p0(self):
+        """行为侧锁定：strict 千真万确只追加 issues，red/gate P0 不变、只进 P3。"""
+        import shutil as _sh
+        from pptx.oxml.ns import qn as _qn
+        deck = _make_deck(self.tmp.name, 20)
+        clean = os.path.join(self.tmp.name, "clean_copy.pptx")
+        _sh.copyfile(deck, clean)
+        prs = Presentation(clean)
+        s = prs.slides[1]
+        s.placeholders[1].height = Inches(2.0)
+        tb = s.shapes.add_textbox(Inches(1), Inches(4.5), Inches(6), Inches(0.8))
+        tb.text_frame.text = "删掉全局默认后无法解析的说明文字"
+        dts = prs._element.find(_qn("p:defaultTextStyle"))
+        self.assertIsNotNone(dts)
+        prs._element.remove(dts)
+        prs.save(clean)
+        r0 = vd.verify(clean, hours=1, strict=False)
+        r1 = vd.verify(clean, hours=1, strict=True)
+        self.assertEqual(r1["stats"]["unknown_font"], 1)
+        self.assertEqual(r1["gate"]["p0"], r0["gate"]["p0"], "strict 不得抬高 P0")
+        self.assertEqual(r1["gate"]["p0"], 0)
+        self.assertEqual(r1["gate"]["p3"], 1, "未解析字号必须落 gate.p3")
+        self.assertEqual(r1["red"], r0["red"], "strict 不得改变 red")
+        strict_issues = [i for i in r1["issues"] if "strict" in i.get("detail", "")]
+        self.assertEqual(len(strict_issues), 1)
+        self.assertEqual(r0["issues"], [i for i in r1["issues"] if i not in strict_issues])
+
+
+class TestThresholdSingleSource(unittest.TestCase):
+    """r17 / JD-F5 + JD-F6：越界容差与图注/页脚三参数必须单一数据源（yaml ↔ _FALLBACK
+    ↔ THRESHOLD ↔ 裁判读取点），不得再硬编码。数值保持 0.25 / 80 / 0.92 / 20 不变。"""
+
+    NEW_KEYS = {
+        "offcanvas_tolerance_in": (("geometry", "offcanvas_tolerance_in"), 0.25),
+        "note_max_chars": (("font", "note_max_chars"), 80),
+        "footer_pos_ratio": (("geometry", "footer_pos_ratio"), 0.92),
+        "footer_density_max_chars": (("geometry", "footer_density_max_chars"), 20),
+    }
+
+    def test_new_keys_yaml_fallback_threshold_in_sync(self):
+        import yaml
+        rules = yaml.safe_load(open(RULES_YAML, encoding="utf-8"))
+        for key, (path, want) in self.NEW_KEYS.items():
+            node = rules
+            for seg in path:
+                self.assertIn(seg, node, f"visual-rules.yaml 缺 {'.'.join(path)}")
+                node = node[seg]
+            self.assertEqual(node, want, f"yaml {'.'.join(path)} 数值须保持 {want}")
+            self.assertIn(key, vd._FALLBACK, f"_FALLBACK 缺 {key}")
+            self.assertEqual(vd._FALLBACK[key], want)
+            self.assertIn(key, vd.THRESHOLD, f"THRESHOLD 缺 {key}（裁判未读 yaml）")
+            self.assertEqual(vd.THRESHOLD[key], want)
+
+    def _restore_threshold(self, key, old, had):
+        if had:
+            vd.THRESHOLD[key] = old
+        else:
+            vd.THRESHOLD.pop(key, None)
+
+    def test_offcanvas_tolerance_comes_from_threshold(self):
+        # 越界 0.1in：默认容差 0.25in 内不判；把 THRESHOLD 调到 0.05in 必须改判
+        tmp = tempfile.TemporaryDirectory()
+        try:
+            deck = _make_deck(tmp.name, 20)
+            prs = Presentation(deck)
+            s = prs.slides[1]
+            tb = s.shapes.add_textbox(Inches(9.5), Inches(3.0), Inches(0.6), Inches(0.4))
+            tb.text_frame.text = "越界容差测试"
+            prs.save(deck)
+            r0 = vd.verify(deck, hours=1)
+            self.assertEqual(r0["stats"]["offcanvas"], 0, "0.1in 越界在 0.25in 容差内")
+            had = "offcanvas_tolerance_in" in vd.THRESHOLD
+            old = vd.THRESHOLD.get("offcanvas_tolerance_in")
+            try:
+                vd.THRESHOLD["offcanvas_tolerance_in"] = 0.05
+                r1 = vd.verify(deck, hours=1)
+            finally:
+                self._restore_threshold("offcanvas_tolerance_in", old, had)
+            self.assertEqual(r1["stats"]["offcanvas"], 1,
+                             "裁判侧必须读 THRESHOLD['offcanvas_tolerance_in']，不得硬编码 0.25")
+        finally:
+            tmp.cleanup()
+
+    def test_note_max_chars_comes_from_threshold(self):
+        t80 = "来源：" + "甲" * 77
+        t81 = "来源：" + "甲" * 78
+        self.assertEqual(len(t80), 80)
+        self.assertEqual(len(t81), 81)
+        self.assertTrue(vd._is_note_candidate(t80), "默认 80 字边界必须保持")
+        self.assertFalse(vd._is_note_candidate(t81))
+        had = "note_max_chars" in vd.THRESHOLD
+        old = vd.THRESHOLD.get("note_max_chars")
+        try:
+            vd.THRESHOLD["note_max_chars"] = 100
+            self.assertTrue(vd._is_note_candidate(t81),
+                            "图注上限必须读 THRESHOLD['note_max_chars']，不得硬编码 80")
+        finally:
+            self._restore_threshold("note_max_chars", old, had)
+
+    def test_footer_ratio_comes_from_threshold(self):
+        h = int(7.5 * vd.EMU_PER_INCH)
+        top = int(0.93 * h)                 # 0.92 ≤ 0.93 < 0.95
+        rect = (0, top, 100, 100)
+        self.assertTrue(vd._is_footer_frame("12 / 23", rect, h))
+        self.assertTrue(vd._is_footer_frame_for_font("12 / 23", rect, h, 40))
+        had = "footer_pos_ratio" in vd.THRESHOLD
+        old = vd.THRESHOLD.get("footer_pos_ratio")
+        try:
+            vd.THRESHOLD["footer_pos_ratio"] = 0.95
+            self.assertFalse(vd._is_footer_frame("12 / 23", rect, h),
+                             "密度页脚判定必须读 THRESHOLD['footer_pos_ratio']")
+            self.assertFalse(vd._is_footer_frame_for_font("12 / 23", rect, h, 40),
+                             "字号页脚判定必须读 THRESHOLD['footer_pos_ratio']")
+        finally:
+            self._restore_threshold("footer_pos_ratio", old, had)
+
+    def test_footer_density_max_chars_comes_from_threshold(self):
+        h = int(7.5 * vd.EMU_PER_INCH)
+        top = int(0.93 * h)
+        self.assertTrue(vd._is_footer_frame("甲" * 20, (0, top, 100, 100), h),
+                        "默认 20 字边界必须保持")
+        self.assertFalse(vd._is_footer_frame("甲" * 21, (0, top, 100, 100), h))
+        had = "footer_density_max_chars" in vd.THRESHOLD
+        old = vd.THRESHOLD.get("footer_density_max_chars")
+        try:
+            vd.THRESHOLD["footer_density_max_chars"] = 30
+            self.assertTrue(vd._is_footer_frame("甲" * 25, (0, top, 100, 100), h),
+                            "页脚密度上限必须读 THRESHOLD['footer_density_max_chars']")
+        finally:
+            self._restore_threshold("footer_density_max_chars", old, had)
+
+
+@unittest.skipUnless(PPTX_AVAILABLE, "需要 python-pptx")
+class TestRunSzMemo(unittest.TestCase):
+    """r17 / JD-F7：_resolve_run_sz 加 memo（key 必须含 slide 身份，防跨页串号）。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.prs = Presentation()
+        self.prs.slides.add_slide(self.prs.slide_layouts[6])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _add_tb(self, prs_or_slide, text, sz_cp=None):
+        s = prs_or_slide
+        tb = s.shapes.add_textbox(Inches(1), Inches(1), Inches(5), Inches(0.8))
+        tb.text_frame.text = text
+        if sz_cp is not None:
+            _set_shape_lststyle(tb, sz_cp)
+        para = tb.text_frame.paragraphs[0]
+        return tb, para, para.runs[0]
+
+    def test_repeated_resolution_hits_memo(self):
+        s = self.prs.slides[0]
+        tb, para, run = self._add_tb(s, "记忆化测试文本", sz_cp=2000)
+        calls = []
+        orig = vd._shape_lst_style_sz
+
+        def spy(para_, shape_):
+            calls.append(1)
+            return orig(para_, shape_)
+
+        vd._shape_lst_style_sz = spy
+        try:
+            a = vd._resolve_run_sz(para, run, tb, s)
+            b = vd._resolve_run_sz(para, run, tb, s)
+        finally:
+            vd._shape_lst_style_sz = orig
+        self.assertEqual((a, b), (20.0, 20.0))
+        self.assertEqual(len(calls), 1,
+                         "同一 slide 同一 run 第二次解析必须命中 memo（不得重跑解析链）")
+
+    def test_memo_caches_none_for_unresolved_run(self):
+        s = self.prs.slides[0]
+        tb, para, run = self._add_tb(s, "无字号声明的裸文本")
+        # 去掉 presentation defaultTextStyle ⇒ 全链无字号，解析为 None
+        from pptx.oxml.ns import qn as _qn
+        dts = self.prs._element.find(_qn("p:defaultTextStyle"))
+        self.prs._element.remove(dts)
+        calls = []
+        orig = vd._presentation_dts_sz
+
+        def spy(para_, slide_):
+            calls.append(1)
+            return orig(para_, slide_)
+
+        vd._presentation_dts_sz = spy
+        try:
+            a = vd._resolve_run_sz(para, run, tb, s)
+            b = vd._resolve_run_sz(para, run, tb, s)
+        finally:
+            vd._presentation_dts_sz = orig
+        self.assertIsNone(a)
+        self.assertIsNone(b)
+        self.assertEqual(len(calls), 1, "None 也必须进 memo（否则残余探测路径仍重复解析）")
+
+    def test_memo_key_includes_slide_identity(self):
+        """两页各放同形状 id 的文本框、字号不同 ⇒ 必须各解析各的。"""
+        s2 = self.prs.slides.add_slide(self.prs.slide_layouts[6])
+        s1 = self.prs.slides[0]
+        tb1, p1, r1 = self._add_tb(s1, "第一页文本框", sz_cp=1000)
+        tb2, p2, r2 = self._add_tb(s2, "第二页文本框", sz_cp=2000)
+        self.assertEqual(tb1.shape_id, tb2.shape_id,
+                         "夹具前提：两页形状 id 相同（否则测不出跨页键冲突）")
+        self.assertEqual(vd._resolve_run_sz(p1, r1, tb1, s1), 10.0)
+        self.assertEqual(vd._resolve_run_sz(p2, r2, tb2, s2), 20.0)
+        self.assertEqual(vd._resolve_run_sz(p1, r1, tb1, s1), 10.0)
+
+    def test_memo_invalidated_when_run_size_mutated(self):
+        """memo 不得在 run 字号被**改写**后返回改写前的旧值。
+
+        场景：deck_surgery.fix_font 把标题 run 抬到 28pt 并写盘，随后 fix_note
+        对**同一 run** 再解析一次（同一进程、同一 Presentation ⇒ 命中 memo）。
+        若 memo key 不含 run 当前显式字号 ⇒ fix_note 拿到抬升前的旧值（8pt）
+        ⇒ 判「低于 note_min_pt」⇒ **把刚抬上去的标题降回 9pt**（违反只抬不降）。
+
+        红：memo key = (slide_id, run 元素) ⇒ 第二次解析命中旧值 8.0。
+        """
+        s = self.prs.slides[0]
+        tb, para, run = self._add_tb(s, "记忆化失效测试", sz_cp=800)
+        self.assertEqual(vd._resolve_run_sz(para, run, tb, s), 8.0)
+        run.font.size = Pt(28)          # 模拟 deck_surgery.fix_font 抬升并写盘
+        self.assertEqual(vd._resolve_run_sz(para, run, tb, s), 28.0,
+                         "run 字号被改写后 memo 必须失效（不得返回改写前的旧值）")
+
+    def test_memo_does_not_mix_inherited_sizes_across_shapes(self):
+        """同页多文本框不同继承字号 ⇒ memo 不得串号（H10 实测回归：10.5pt 被 9pt 污染）。
+        同形状连跑三遍真实提取路径（sizes→run_pairs→resolve），覆盖两 pass 都走 memo。"""
+        s = self.prs.slides[0]
+        sizes = [900, 1050, 2000] * 5
+        tbs = []
+        for i, sz in enumerate(sizes):
+            tb, _, _ = self._add_tb(s, f"形状{i}", sz_cp=sz)
+            tbs.append(tb)
+        for tb, sz in zip(tbs, sizes):
+            got_sizes, unresolved = vd._shape_font_sizes(tb, s)
+            self.assertEqual((got_sizes, unresolved), ([sz / 100.0], 0))
+            pairs, _ = vd._shape_run_pairs(tb, s)
+            self.assertEqual(pairs[0][1], sz / 100.0)
+        got2 = []
+        for tb in tbs:
+            para = tb.text_frame.paragraphs[0]
+            got2.append(vd._resolve_run_sz(para, para.runs[0], tb, s))
+        self.assertEqual(got2, [sz / 100.0 for sz in sizes])
+
+
+class TestLazyThreeSource(unittest.TestCase):
+    """r17 / JD-F8：导入 verify_deck 不得拉起 harness；THREE_SOURCE 首次访问才求值且缓存。"""
+
+    def _run(self, code):
+        import subprocess
+        return subprocess.run([sys.executable, "-c", code],
+                              capture_output=True, text=True)
+
+    def test_import_does_not_load_harness(self):
+        code = (f"import sys; sys.path.insert(0, {str(HERE)!r}); "
+                "import verify_deck; print('HARNESS=' + str('harness' in sys.modules))")
+        p = self._run(code)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("HARNESS=False", p.stdout,
+                      "模块导入期不得经 THREE_SOURCE 拉起 harness（JD-F8）")
+
+    def test_three_source_lazy_cached_and_equivalent(self):
+        code = (
+            f"import sys, json; sys.path.insert(0, {str(HERE)!r}); import verify_deck as vd\n"
+            "calls = []\n"
+            "orig = vd._load_three_source_thresholds\n"
+            "def spy():\n"
+            "    calls.append(1)\n"
+            "    return orig()\n"
+            "vd._load_three_source_thresholds = spy\n"
+            "a = vd.THREE_SOURCE\n"
+            "b = vd.THREE_SOURCE\n"
+            "fresh = orig()\n"
+            "print(json.dumps({'calls': len(calls), 'same': a is b, 'equal': a == b,"
+            " 'equal_fresh': a == fresh, 'harness': 'harness' in sys.modules,"
+            " 'keys': sorted(a.keys())}, ensure_ascii=False))\n"
+        )
+        p = self._run(code)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        got = json.loads(p.stdout.strip().splitlines()[-1])
+        self.assertEqual(got["calls"], 1, "首次访问求值一次并缓存")
+        self.assertTrue(got["same"], "重复访问必须返回同一对象（等价于模块级常量）")
+        self.assertTrue(got["equal"] and got["equal_fresh"], "取值必须与直接加载完全等价")
+        self.assertTrue(got["harness"], "首次访问后应已加载 harness（惰性而非移除）")
+        self.assertIn("sample_rate", got["keys"])
+        self.assertIn("pass_threshold", got["keys"])
+
+    def test_from_import_three_source_still_works(self):
+        code = (f"import sys; sys.path.insert(0, {str(HERE)!r}); "
+                "from verify_deck import THREE_SOURCE; "
+                "print(sorted(THREE_SOURCE.keys()))")
+        p = self._run(code)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("sample_rate", p.stdout)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
