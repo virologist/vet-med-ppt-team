@@ -113,13 +113,13 @@ def _make_env(root: Path, *, mcp=None, skill=True, skill_scripts=True,
         for a in AGENTS:
             _w(pkg / "agents" / f"{a}.md", _agent_md(a))
     _w(pkg / ".claude-plugin" / "plugin.json", json.dumps({
-        "name": "vet-med-ppt-team", "version": "3.31.5",
+        "name": "vet-med-ppt-team", "version": "3.31.6",
         "agents": [f"./agents/{a}.md" for a in AGENTS],
         "skills": ["./skills/pedagogical-design-requirements"]}))
 
     if plugin_agents:
         cache = (home / ".claude" / "plugins" / "cache" / "vet-med-ppt-team"
-                 / "vet-med-ppt-team" / "3.31.5" / "agents")
+                 / "vet-med-ppt-team" / "3.31.6" / "agents")
         for a in AGENTS:
             _w(cache / f"{a}.md", _agent_md(a))
     if home_agents:
