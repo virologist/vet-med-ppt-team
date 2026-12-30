@@ -209,7 +209,8 @@ def fix_font(prs, rules, pages=None):
       run 归属与字号取值**复用唯一裁判** `verify_deck`：`_shape_is_title_ph()`、
       `_is_footer_frame_for_font()`、`_is_note_candidate()`、`_resolve_run_sz()`、
       `_rect()`（单一数据源），判定顺序与裁判一致（标题 > 页脚 > 图注 > 正文）。
-      裁判剔除的空 run 同样不动；整条解析链都取不到字号的 run 记 font_unresolved，
+      裁判剔除的空 run 同样不动；整条解析链（含 r16 ⑥C 的形状 lstStyle 与
+      defaultTextStyle 两环）都取不到字号的 run 记 font_unresolved，
       不再静默跳过——否则裁判判红而修复器报「无事可做」。
 
     2026-12-25 真实课件实测（可复现）：此前此处用旧判据「≤40 字且含来源标记」，
@@ -224,6 +225,14 @@ def fix_font(prs, rules, pages=None):
 
     2026-12-25 r1 评审补：补页脚档（此前合规 8pt 页脚会被当正文抬到 12pt）、空 run
     不抬、字号改走裁判的继承解析链（run → 段落 defRPr → 版式占位符 → 母版 txStyles）。
+
+    2026-12-30 r16（用户裁定⑥C）：裁判的解析链并入**形状 a:lstStyle** 与
+    **presentation.xml p:defaultTextStyle** 两环（r13 ⑥B 时代只读统计不判定），
+    本函数 import 的 `_resolve_run_sz` 同源获得 ⇒ 修复器与裁判**同一实现**，
+    不会出现「裁判判过小、修复器解析不出」的口径分叉。
+    ⚠ 行为面扩大：此前解析不出的 run（font_unresolved，不写盘）现在会解析出真实渲染
+    字号 ⇒ **低于下限者会被抬升**（只抬不降，方向不变）、≥下限者静默放行。
+    完整链序：run → 段落 defRPr → 形状 lstStyle → 版式占位符 → 母版 txStyles → defaultTextStyle。
     """
     from pptx.util import Pt
     from verify_deck import (_is_footer_frame_for_font, _is_note_candidate,   # 同目录；裁判判定
