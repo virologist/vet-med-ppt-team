@@ -41,18 +41,22 @@ ensure_settings.py — vet-med-ppt-team 专家包 体检 + 自愈器（doctor）
   15 agent frontmatter 闭合（双平台解析兼容）   → 未闭合则告警【只读】★新
   16 受众分层单一数据源（v3.11.0）             → 层数/深度档/时间结构/唯一默认/旧层名残留【只读】★新
   17 悬空脚本引用（v3.12.0）                       → MD 引用了 scripts/ 里没有的 .py【只读】★new
-  18 死配置巡检（v3.12.0）                            → config/ 里的键在 scripts/ 中无读取者【提示·不阻断】
+  18 死配置巡检（v3.12.0）                            → config/ 里的键在 scripts/ 中无读取者【只读·阻断】★新（v3.20.0 起由提示改阻断）
   19 回退阈值漂移巡检（v3.14.0）                      → _FALLBACK 与 visual-rules.yaml 不一致【只读】★新
   20 跨成员交接落盘契约巡检（v3.14.0）                → 交接指令未给载体（issues/落盘/中转/禁直连）【只读】★新
   21 三源阈值双重声明防线（v3.16.0）                  → harness.yaml#budgets 重复声明 + budget check 运行时值 ≠ domain_config【只读】★新
   22 闸3 交叉复检领域映射（v3.17.0）                  → sop-stages.md 实际写法 ≠ config/guard.yaml 登记值【只读·阻断】★新
  23 域绑定残留巡检（v3.17.0）                       → agents/references 里的学科专有词应下沉到域档案【提示·不阻断】★新
+ 24 阶段顺序漂移守卫（v3.19.3）                      → harness.yaml#stages.N.next 与 current_stage+1 推进分叉【只读·阻断】★新
+ 25 harness 副本结构比对（v3.25.0）                  → harness.py#_FALLBACK 与 harness.yaml 结构漂移（降级时闸门行为静默改变）【只读·阻断】★新
  26 根⇄镜像提交态一致性（v3.27.0 L-7）            → 提交态漂移则告警【只读·阻断】★new
+ 27 YAML 1.1 布尔键陷阱（v3.28.2）                  → config 键位被解析成布尔（如 no→False）⇒ 读取恒 None【只读·阻断】★新
+ 28 契约巡检（v3.31.0）                            → 工作地图/文档口径/学习门禁/认可样例库契约不一致【只读·阻断】★新
 
 用法：
     python3 scripts/ensure_settings.py [专家包路径]     # 0=全通过  1=有告警
     python3 scripts/ensure_settings.py <路径> --quick    # 跳过第 7 项（耗时项）
-    python3 scripts/ensure_settings.py <路径> --no-governance  # 跳过 8/9/10（治理项）
+    python3 scripts/ensure_settings.py <路径> --no-governance  # 跳过 8/9/10/11（治理项）
 
 默认路径：~/.workbuddy/plugins/marketplaces/my-experts/plugins/vet-med-ppt-team
 退出码：0 = 全部通过（可发布）  1 = 存在需人工处理的告警
@@ -398,6 +402,17 @@ REGRESSION_SKIP_BLOCKS_RELEASE = True
 #:   挤进一个 int 会丢掉后者 ⇒ 就会留下"结论写着『全部通过』、实际有跳过"
 #:   的假绿形态 —— 那正是本项要消灭的东西。
 REGRESSION_UNVERIFIED = {"suites": [], "cases": 0}
+
+#: 除第 7 项之外的「未验证」清单（v3.32.0 ENS-F3）：条目为 ``(项号, 原因)``。
+#:
+#: ⚠ 只记录「本应能判、但探测受阻/未判」而 **return 0** 的分支——旧实现这类分支
+#:   只打印一行「跳过 / 未判」就 return 0 ⇒ 结论区仍走「✅ 全部通过，可发布」
+#:   ⇒ **假绿**（未验被显示成已验）。
+#: ⚠ **正常跳过不记**：无工作区 / 非安装态（无 shared-core）/ 非 git 仓库或无 HEAD /
+#:   无 packages 镜像目录 / --quick / --no-governance —— 那些是本来就没这个对象或
+#:   使用者显式选择跳过；记进去只会满屏噪音、淹没真正受阻的项。
+#: ⚠ 用 list（可重复项号）：同一检查项可能有多个受阻子分支各记一条（原因不同）。
+UNVERIFIED = []
 
 #: 套件级状态常量（四态，供分级报告使用）
 REG_PASS = "pass"                          # 真通过：rc=0 且未检出跳过
@@ -848,12 +863,14 @@ def collect_unverified(results):
     return suites, cases
 
 
-def format_final_conclusion(rc, unverified):
-    """渲染体检最终结论（**纯函数**，v3.27.0 P0 收尾）。
+def format_final_conclusion(rc, unverified, unverified_items=None):
+    """渲染体检最终结论（**纯函数**，v3.27.0 P0 收尾；v3.32.0 ENS-F3 扩为双来源）。
 
     参数：
-      rc        : int —— 体检聚合退出码
-      unverified: dict —— 「未验证」累加器（`REGRESSION_UNVERIFIED` 同构）
+      rc              : int —— 体检聚合退出码
+      unverified      : dict —— 第 7 项「未验证」累加器（`REGRESSION_UNVERIFIED` 同构）
+      unverified_items: list —— 其它检查项的「探测受阻/未判」清单（`UNVERIFIED` 同构，
+                               条目 ``(项号, 原因)``）——与第 7 项**合并**后逐项列出
 
     返回：list[str]（待打印的行，不带换行）
 
@@ -865,6 +882,10 @@ def format_final_conclusion(rc, unverified):
       **判据红了假绿**（变异后 8 passed，判据没抓住）。
       ⇒ 抽成纯函数后，判据可**真正执行**并断言输出内容 ⇒ 变异必红。
 
+    ⚠ **ENS-F3（v3.32.0）**：此前「未验证」透传只覆盖第 7 项 ⇒ 其它项「探测受阻」
+      只打印一行就 return 0，结论区仍「✅ 全部通过」⇒ 假绿通道。
+      现把第 7 项（suites/cases）与 `unverified_items` 合并渲染；任一非空即降级。
+
     ⚠ 三档语义（与 `check_regression` 的返值语义一致）：
       · rc=0 且无未验证项 ⇒ 「✅ 全部通过，可发布」
       · rc=0 但有未验证项 ⇒ 「⚠️ 存在**未验证项**」——**降级但不阻断**
@@ -873,17 +894,33 @@ def format_final_conclusion(rc, unverified):
     """
     suites = (unverified or {}).get("suites") or []
     cases = (unverified or {}).get("cases") or 0
-    if rc == 0 and suites:
+    items = list(unverified_items or [])
+    if rc == 0 and (suites or items):
+        parts = []
+        if suites:
+            parts.append(
+                f"{len(suites)} 个套件 / {cases} 个用例因环境限制未验证："
+                f"或被跳过、或受宿主环境受限、或超时未跑完")
+        if items:
+            parts.append(f"{len(items)} 个检查项探测受阻/未判")
         lines = [
-            f"结论：⚠️ 存在**未验证项**（{len(suites)} 个套件 / {cases} 个用例"
-            f"因环境限制未验证：或被跳过、或受宿主环境受限、或超时未跑完）——**未验 ≠ 已验**，"
+            f"结论：⚠️ 存在**未验证项**（{'；'.join(parts)}）——**未验 ≠ 已验**，"
             f"勿据此认为相关守卫的『能红』属性有效",
         ]
         for s in suites:
             lines.append(f"     未验证套件：{s}")
-        lines.append("     → 处置：环境限制所致（宿主 broker 拦 mkdir / TMPDIR 不可写）"
-                     "或套件超时（阈值见 harness.yaml#loop_a.regression_timeout_s），"
-                     "**不是包缺陷**；解除后重跑该套件再判")
+        for it in items:
+            if isinstance(it, (tuple, list)) and len(it) == 2:
+                lines.append(f"     未验证检查项：[{it[0]}/{N}] {it[1]}")
+            else:
+                lines.append(f"     未验证检查项：{it}")
+        if suites:
+            lines.append("     → 处置：环境限制所致（宿主 broker 拦 mkdir / TMPDIR 不可写）"
+                         "或套件超时（阈值见 harness.yaml#loop_a.regression_timeout_s），"
+                         "**不是包缺陷**；解除后重跑该套件再判")
+        if items:
+            lines.append("     → 处置：以上检查项属**探测受阻（未判）而非通过**；"
+                         "恢复探测条件后重跑体检逐项复核")
         return lines
     if rc == 0:
         return ["结论：✅ 全部通过，可发布 / 可运行 validate_expert.py"]
@@ -1036,6 +1073,7 @@ def check_doc_implementation_drift(expert_dir):
     hrns = os.path.join(expert_dir, "scripts", "harness.py")
     if not os.path.exists(chlog) or not os.path.exists(hrns):
         print(f"[12/{N}] – CHANGELOG/harness.py 不存在，跳过")
+        UNVERIFIED.append((12, "文档-实现一致性未判：CHANGELOG.md 或 scripts/harness.py 不存在"))
         return 0
     # 1) 扫 CHANGELOG 声称的子命令
     chlog_text = open(chlog, encoding="utf-8").read()
@@ -1085,6 +1123,7 @@ def check_doc_implementation_drift(expert_dir):
         print(f"[12/{N}] ℹ 文档-实现一致性**未判**（探测受阻，非漂移）：{probe_err}")
         print(f"     → 不阻断：探测侧故障 ≠ 实现侧缺陷（假阳性必须为零）；"
               f"请在资源充裕时重跑本项复核")
+        UNVERIFIED.append((12, f"文档-实现一致性未判（探测受阻，非漂移）：{probe_err}"))
         return 0
     missing = [(c, f"doctor 列出 {len(reg_names)} 个子命令，无 {c}")
                for c in claimed if c not in reg_names]
@@ -1350,6 +1389,7 @@ def check_version_consistency(expert_dir):
     mpath = os.path.join(expert_dir, ".codebuddy-plugin", "plugin.json")
     if not os.path.isfile(mpath):
         print(f"[14/{N}] – 缺主清单，跳过")
+        UNVERIFIED.append((14, "版本号一致性未判：缺主清单 .codebuddy-plugin/plugin.json"))
         return 0
     main_ver = _norm(str(_load(mpath).get("version", "")))
     rows.append((".codebuddy-plugin/plugin.json", main_ver or "<空>"))
@@ -1541,11 +1581,13 @@ def check_agent_frontmatter(expert_dir):
     agents_dir = os.path.join(expert_dir, "agents")
     if not os.path.isdir(agents_dir):
         print(f"[15/{N}] – 无 agents/ 目录，跳过")
+        UNVERIFIED.append((15, "agent frontmatter 未判：无 agents/ 目录"))
         return 0
     try:
         import yaml
     except ImportError:
         print(f"[15/{N}] – 无 yaml 模块，跳过")
+        UNVERIFIED.append((15, "agent frontmatter 未判：无 yaml 模块（PyYAML 不可用）"))
         return 0
     bad = []
     checked = 0
@@ -1730,6 +1772,50 @@ def check_audience_profile(expert_dir):
     return 0
 
 
+def _load_dangling_exemptions():
+    """按路径加载共享豁免单一源（scripts/dangling_ref_exemptions.py）。
+
+    ⚠ 按路径加载而非 `import`：本文件被当作**脚本**直接运行
+    （`python3 scripts/ensure_settings.py`），此时包内相对 import 未必成立。
+    """
+    import importlib.util
+    _p = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                       "dangling_ref_exemptions.py")
+    spec = importlib.util.spec_from_file_location("_dangling_ref_exemptions", _p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+#: r17（ENS-F8）：共享豁免源的**惰性**单例。
+#:   ⚠ **为什么必须惰性**（实测踩到）：`ensure_settings.py` 被多个测试**单独复制**到
+#:   临时目录后按路径加载（test_dead_config_disposition 的 11 例、zone 守卫的变异体…）
+#:   ⇒ 若在**模块导入期**就加载共享模块，临时目录里没有该文件 ⇒ FileNotFoundError
+#:   ⇒ **11 个测试连锁报错**（且失败原因与被测行为无关）。
+#:   ⇒ 改为**首次真正用到时**才加载（并缓存）⇒ 导入期零依赖，复制单文件仍可加载。
+_DEX_SINGLETON = None
+
+
+def _dangling_exemptions():
+    """取共享豁免单一源（scripts/dangling_ref_exemptions.py），首次调用时加载并缓存。"""
+    global _DEX_SINGLETON
+    if _DEX_SINGLETON is None:
+        _DEX_SINGLETON = _load_dangling_exemptions()
+    return _DEX_SINGLETON
+
+def _rel_line_no(text, rel):
+    """取 `rel` 在 text 中首次出现的那一行文本（行级豁免判定用）。
+
+    返回 None 表示找不到（⇒ 不用行级豁免，只用路径/白名单判定）。
+    """
+    i = text.find(rel)
+    if i < 0:
+        return None
+    ls = text.rfind("\n", 0, i)
+    le = text.find("\n", i)
+    return text[ls + 1:le if le > 0 else len(text)]
+
+
 def check_dangling_script_ref(expert_dir):
     """v3.12.0：悬空脚本引用巡检（第 17 项）。
 
@@ -1744,23 +1830,14 @@ def check_dangling_script_ref(expert_dir):
     scripts_dir = os.path.join(expert_dir, "scripts")
     if not os.path.isdir(scripts_dir):
         print(f"[17/{N}] – 无 scripts/ 目录，跳过")
+        UNVERIFIED.append((17, "悬空脚本引用未判：无 scripts/ 目录（本地脚本清单不可得）"))
         return 0
     local = {f for f in os.listdir(scripts_dir) if f.endswith(".py")}
     # 显式登记的外部脚本（课程工作区等），登记即"承认这是外部依赖"
-    known_external = {"registry_rebuild.py", "repair_p0_v200.py",
-                      "validate_expert.py",   # 外部：WorkBuddy 内置 expert-manager skill
-                      # v3.25.0 补：联邦共享件（**不随本包分发**，只存在于安装态/仓库结构下）
-                      #   `assemble_spawn_prompt.py` 由 shared-core/ 提供，本包 scripts/ 下只有
-                      #   同名 shim（转发到 shared-core）⇒ 文档里引用 shared-core/ 下的真实文件
-                      #   是正确的，不是悬空引用。
-                      "assemble_spawn_prompt.py",
-                      # r2（2026-12-26）补：teaching-pptx-architect（tpa）外部 skill 的脚本——
-                      #   引用出自 references/tpa-integration.md 的调用契约（§1 脚本清单），
-                      #   源码在 tpa skill 目录（<tpa>/scripts/），按任务书 §1 解耦原则
-                      #   **不进本包分发** ⇒ 属外部依赖，与 shared-core 同口径登记。
-                      "inspect_pptx.py", "pptx_common.py", "find_sources.py",
-                      "fetch_images.py", "render_diagram.py", "workspace_mgr.py",
-                      "build_pptx.py", "audit_pptx.py", "mcp_probe.py"}
+    # r17（ENS-F8）：白名单下沉为**共享单一源**（scripts/dangling_ref_exemptions.py）——
+    #   与契约 C8 同源 ⇒ 同一份文档在两轨不会给出不同结论（此前两套豁免互不相通）。
+    _dex = _dangling_exemptions()
+    known_external = set(_dex.EXTERNAL_SCRIPTS)
 
     import re as _re
     # v3.17.0 补强（两轮，共三个盲区——**这个检查连自己的同类缺陷都抓不住，
@@ -1793,6 +1870,10 @@ def check_dangling_script_ref(expert_dir):
     #     剥掉前缀后看似"相对包根不存在"，但**它们本就是合法引用**。
     #     处置：**跳过**这类路径（前面紧邻 `$` / `<` 时不判），并在此登记为人工复核项——
     #     静默跳过不等于放行，路径真断时用户按文档执行会立刻撞墙（那属于文档责任，不是本检查能判的）。
+    # r17（ENS-F8）：形态豁免（变量/占位符/绝对路径/glob）改走共享单一源。
+    #   ⚠ 正则仍保留 `(?<![\w/$-<>])` 与 `(?![/~])` 的**边界**约束——那两条不是
+    #   「整串跳过」而是「**不在这类前缀之后才算引用**」，与共享源的「整串豁免」
+    #   是两种机制（前者防子串误配，后者防静态不可判定的形态）⇒ 两者并存。
     pat_path = _re.compile(
         r"(?<![\w/$-<>])(?![/~])[A-Za-z_][A-Za-z0-9_-]*(?:/[A-Za-z0-9_.-]+)+\.py")
     dangling = []
@@ -1837,6 +1918,11 @@ def check_dangling_script_ref(expert_dir):
                 #   白名单按 **basename** 匹配（登记项是文件名，不是全路径）——
                 #   否则登记了也命中不了，白名单就成了摆设。
                 if os.path.basename(rel) in known_external:
+                    continue
+                # r17（ENS-F8）：行级豁免（前瞻性引用 / 引述旧文本）与 C8 **同源**——
+                #   本行说的不是「现在应存在的文件」⇒ 不判悬空。
+                _ln = _rel_line_no(txt, rel)
+                if _ln and _dex.is_exempt_ref(rel, _ln):
                     continue
                 dangling.append(f"{label} 引用 `{rel}`（相对包根不存在该文件）")
 
@@ -2200,12 +2286,14 @@ def check_dead_config_keys(expert_dir):
     scripts_dir = os.path.join(expert_dir, "scripts")
     if not os.path.isdir(cfg_dir) or not os.path.isdir(scripts_dir):
         print(f"[18/{N}] – 无 config/ 或 scripts/ 目录，跳过")
+        UNVERIFIED.append((18, "死配置巡检未判：无 config/ 或 scripts/ 目录"))
         return 0
 
     try:
         import yaml
     except ImportError:
         print(f"[18/{N}] – 无 yaml 模块，跳过")
+        UNVERIFIED.append((18, "死配置巡检未判：无 yaml 模块（PyYAML 不可用）"))
         return 0
 
     # v3.15.0（FEAT-001）：改用 AST 真实读取点，替换原先的纯文本搜索。
@@ -3095,6 +3183,7 @@ def check_yaml_bool_keys(expert_dir):
     cfg_dir = os.path.join(expert_dir, "config")
     if not os.path.isdir(cfg_dir):
         print(f"[27/{N}] – 无 config/ 目录，跳过")
+        UNVERIFIED.append((27, "YAML 1.1 布尔键巡检未判：无 config/ 目录"))
         return 0
     try:
         hits = scan_yaml_bool_keys(cfg_dir)
@@ -3413,6 +3502,7 @@ def check_fallback_drift(expert_dir):
     rules_p = os.path.join(expert_dir, "config", "visual-rules.yaml")
     if not os.path.exists(vd) or not os.path.exists(rules_p):
         print(f"[19/{N}] – 缺 verify_deck.py 或 visual-rules.yaml，跳过")
+        UNVERIFIED.append((19, "回退阈值漂移未判：缺 scripts/verify_deck.py 或 config/visual-rules.yaml"))
         return 0
     try:
         import yaml
@@ -3434,6 +3524,7 @@ def check_fallback_drift(expert_dir):
                 break
         if fb is None:
             print(f"[19/{N}] – verify_deck.py 中未找到 _FALLBACK 字面量，跳过")
+            UNVERIFIED.append((19, "回退阈值漂移未判：verify_deck.py 中未找到 _FALLBACK 字面量"))
             return 0
     except Exception as e:
         print(f"[19/{N}] ⚠ 解析 _FALLBACK 失败：{e}")
@@ -3457,6 +3548,15 @@ def check_fallback_drift(expert_dir):
         ("max_body_chars_per_slide", yget(("density", "max_body_chars_per_slide")),
          "density.max_body_chars_per_slide"),
         ("overlap_ratio", yget(("geometry", "overlap_ratio")), "geometry.overlap_ratio"),
+        # r17（JD-F5/JD-F6）：四个键 2026-12-30 起由 yaml 供给、裁判侧读取
+        # （此前裁判硬编码 0.25/0.92/20/80 ⇒ 数据源二分，体检看不见漂移）。
+        # 纳入本巡检 ⇒ 「改了 yaml 忘改 _FALLBACK」的漂移不再静默存在。
+        ("offcanvas_tolerance_in", yget(("geometry", "offcanvas_tolerance_in")),
+         "geometry.offcanvas_tolerance_in"),
+        ("note_max_chars", yget(("font", "note_max_chars")), "font.note_max_chars"),
+        ("footer_pos_ratio", yget(("geometry", "footer_pos_ratio")), "geometry.footer_pos_ratio"),
+        ("footer_density_max_chars", yget(("geometry", "footer_density_max_chars")),
+         "geometry.footer_density_max_chars"),
         ("p2_note_coverage", yget(("gate", "p2_note_coverage")), "gate.p2_note_coverage"),
         # v3.16.0：默认页数口径（字符串；走下面的等值比较分支）
         ("page_caliber_default", rules.get("page_caliber_default"), "page_caliber_default"),
@@ -3691,6 +3791,7 @@ def check_three_source_single_source(expert_dir):
     hpy = os.path.join(expert_dir, "scripts", "harness.py")
     if not (os.path.exists(har) and os.path.exists(dom)):
         print(f"[21/{N}] – 缺 harness.yaml 或 domain_config.yaml，跳过")
+        UNVERIFIED.append((21, "三源阈值防线未判：缺 config/harness.yaml 或 config/domain_config.yaml"))
         return 0
     try:
         import yaml
@@ -3742,6 +3843,8 @@ def check_three_source_single_source(expert_dir):
     literals = find_three_source_hardcoded_literals(vd_src)
     if literals and literals[0].startswith("__PARSE_ERROR__"):
         print(f"[21/{N}] ⚠ verify_deck.py 解析失败，未判（探测受阻，非漂移）：{literals[0]}")
+        UNVERIFIED.append(
+            (21, f"三源阈值判定点字面量检查未判（verify_deck.py 解析失败）：{literals[0][:80]}"))
         literals = []
     if literals:
         print(f"[21/{N}] 🔴 三源阈值判定点有 {len(literals)} 处内联字面量默认值"
@@ -3817,6 +3920,9 @@ def check_three_source_single_source(expert_dir):
             print(f"     {b_}")
         print("     → 处置：确认子进程可正常起（宿主拦截建目录时本项无法判定）；"
               "解除后再跑一次本项")
+        UNVERIFIED.append(
+            (21, "三源阈值运行时断言未判（budget check 探测受阻）："
+                 + "；".join(probe_blocked)[:160]))
         return 0
 
     shown = "、".join(f"{k}={tsc.get(v)}" for k, v in checks if v in tsc) or "无可用阈值"
@@ -4058,6 +4164,7 @@ def check_cross_review_mapping(expert_dir):
     guard_path = os.path.join(expert_dir, "config", "guard.yaml")
     if not os.path.exists(guard_path):
         print(f"[22/{N}] – 缺 config/guard.yaml（交叉复检映射唯一源），跳过")
+        UNVERIFIED.append((22, "闸3 交叉复检映射未判：缺 config/guard.yaml（映射唯一源）"))
         return 0
     try:
         import yaml
@@ -4089,9 +4196,11 @@ def check_cross_review_mapping(expert_dir):
     doc_path = os.path.join(expert_dir, doc_rel)
     if not os.path.exists(doc_path):
         print(f"[22/{N}] – 缺 {doc_rel}（交叉复检映射的落地文档），跳过")
+        UNVERIFIED.append((22, f"闸3 交叉复检映射未判：缺落地文档 {doc_rel}"))
         return 0
     if not os.path.isdir(os.path.join(expert_dir, "agents")):
         print(f"[22/{N}] – 无 agents/ 目录（取不到成员显示名），跳过")
+        UNVERIFIED.append((22, "闸3 交叉复检映射未判：无 agents/ 目录（取不到成员显示名）"))
         return 0
 
     # 成员注册表（复检人 id 必须在册）
@@ -4305,6 +4414,7 @@ def check_domain_binding_residue(expert_dir):
     hy_path = os.path.join(expert_dir, "config", "hygiene-words.yaml")
     if not os.path.exists(hy_path):
         print(f"[23/{N}] – 缺 config/hygiene-words.yaml（域绑定残留词表唯一源），跳过")
+        UNVERIFIED.append((23, "域绑定残留巡检未判：缺 config/hygiene-words.yaml（词表唯一源）"))
         return 0
     try:
         import yaml
@@ -4444,6 +4554,7 @@ def check_stage_order_drift(expert_dir):
     hp = os.path.join(expert_dir, "config", "harness.yaml")
     if not os.path.exists(hp):
         print(f"[24/{N}] – 缺 harness.yaml，跳过")
+        UNVERIFIED.append((24, "阶段顺序漂移未判：缺 config/harness.yaml"))
         return 0
     try:
         import yaml
@@ -4454,6 +4565,7 @@ def check_stage_order_drift(expert_dir):
     stages = cfg.get("stages") or {}
     if not isinstance(stages, dict) or not stages:
         print(f"[24/{N}] – stages 段缺失或非 dict，跳过")
+        UNVERIFIED.append((24, "阶段顺序漂移未判：harness.yaml 无 stages 段（或非 dict）"))
         return 0
     # ⚠ 键归一化：YAML 里 `0:` 会被解析成 **int**，直接 stages.get("0") 恒取到 None
     #   （harness.py 里早有同款归一化与注释，此处必须照做——否则守卫会把
@@ -4510,6 +4622,7 @@ def check_harness_fallback_structure(expert_dir):
     hpy = os.path.join(expert_dir, "scripts", "harness.py")
     if not os.path.exists(hp) or not os.path.exists(hpy):
         print(f"[25/{N}] – 缺 harness.yaml 或 harness.py，跳过")
+        UNVERIFIED.append((25, "harness 副本结构比对未判：缺 config/harness.yaml 或 scripts/harness.py"))
         return 0
     try:
         import yaml
@@ -4529,6 +4642,7 @@ def check_harness_fallback_structure(expert_dir):
         return 1
     if not isinstance(fb, dict):
         print(f"[25/{N}] – harness.py 无 _FALLBACK（可能已改为硬失败），跳过")
+        UNVERIFIED.append((25, "harness 副本结构比对未判：harness.py 无 _FALLBACK（可能已改为硬失败）"))
         return 0
     problems = []
     # ① gate_exit_codes 键集（键归一化为 str：yaml 里 `0:` 是 int）
@@ -4662,6 +4776,23 @@ def check_mirror_committed_parity(expert_dir):
     return 0
 
 
+def _run_check(num, fn, *args):
+    """执行单个检查项；单项异常**隔离**为失败（rc=1），不拖垮后续检查（v3.32.0 ENS-F6）。
+
+    ⚠ 为什么必须隔离：main() 原先 28 处 `rc |= check_x(path)` 裸调——任一项抛
+      未捕获异常 ⇒ 进程直接崩溃 ⇒ 后续项全不跑、无结论行 ⇒ 真实失败原因被
+      「无结论」掩盖（最糟的排查体验）。
+    ⚠ 只捕 Exception（**不捕** KeyboardInterrupt / SystemExit）：后两者是进程
+      控制流（用户 Ctrl-C / 显式退出），吞掉会让体检在收到中断后继续跑完。
+    """
+    try:
+        return fn(*args)
+    except Exception as e:
+        print(f"[{num}/{N}] ✗ 本项异常（{type(e).__name__}: {str(e)[:200]}）"
+              f"——已隔离，后续检查继续")
+        return 1
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     quick = "--quick" in sys.argv
@@ -4702,9 +4833,11 @@ def main():
         return 0
 
     print(f"体检目标：{path}\n")
+    UNVERIFIED.clear()   # 同一进程内重复调用 main() 时不串状态（模块级清单）
     if not quick:
-        print("ℹ️ 本次为**全量体检**（含第 7 项回归测试，会串行跑全部 test_*.py，实测约 120 秒）。\n"
-              "   日常改包可用快速体检：`python3 scripts/ensure_settings.py --quick`（约 16 秒，跳过回归测试）。\n")
+        # ⚠ 不写死秒数：实测耗时随机器/套件数漂移（旧文案写死的两档数字已与实测脱节）
+        print("ℹ️ 本次为**全量体检**（含第 7 项回归测试，会串行跑全部 test_*.py，耗时随套件数与机器而定）。\n"
+              "   日常改包可用快速体检：`python3 scripts/ensure_settings.py --quick`（跳过回归测试，耗时随包规模而定）。\n")
     mpath = os.path.join(path, ".codebuddy-plugin", "plugin.json")
     if not os.path.exists(mpath):
         print(f"✗ 找不到主清单：{mpath}", file=sys.stderr)
@@ -4720,60 +4853,63 @@ def main():
         return 1
 
     rc = 0
-    rc |= guard_settings(path, agent_name)
-    rc |= check_version_parity(path)
-    rc |= check_agents(path)
-    rc |= check_judge(path)
-    rc |= check_all_scripts(path)
-    rc |= check_single_judge(path)
+    # ⚠ v3.32.0（ENS-F6）：28 项一律经 _run_check 编号包裹——
+    #   项号必须与各检查项内部的 [k/N] 标注一致；单项异常只判本项失败（rc=1），
+    #   不影响后续项继续跑与最终结论输出（旧裸调：一项抛异常 ⇒ 后续全不跑、无结论）。
+    rc |= _run_check(1, guard_settings, path, agent_name)
+    rc |= _run_check(2, check_version_parity, path)
+    rc |= _run_check(3, check_agents, path)
+    rc |= _run_check(4, check_judge, path)
+    rc |= _run_check(5, check_all_scripts, path)
+    rc |= _run_check(6, check_single_judge, path)
     if not quick:
-        rc |= check_regression(path)
+        rc |= _run_check(7, check_regression, path)
     else:
         print(f"[7/{N}] – 已按 --quick 跳过回归测试")
     # v3.2.0-batch2：3 项治理自检（D12 备份膨胀）
     no_governance = "--no-governance" in sys.argv
     if not no_governance:
-        rc |= check_active_dir_files(path)
-        rc |= check_scratch_expiry(path)
-        rc |= check_snapshot_size(path)
-        rc |= check_bypass_versions(path)
+        rc |= _run_check(8, check_active_dir_files, path)
+        rc |= _run_check(9, check_scratch_expiry, path)
+        rc |= _run_check(10, check_snapshot_size, path)
+        rc |= _run_check(11, check_bypass_versions, path)
     else:
         print(f"[8/{N}] – 已按 --no-governance 跳过")
     # v3.4.2 P2-4：文档-实现一致性（无论 quick/no-governance 均跑）
-    rc |= check_doc_implementation_drift(path)
+    rc |= _run_check(12, check_doc_implementation_drift, path)
     # v3.4.3 B3：联邦 shim 巡检（无论 quick/no-governance 均跑）
-    rc |= check_federation_sync(path)
+    rc |= _run_check(13, check_federation_sync, path)
     # v3.8.0 P-2：版本号四处一致性巡检（无论 quick/no-governance 均跑；补 [12] 盲区）
-    rc |= check_version_consistency(path)
+    rc |= _run_check(14, check_version_consistency, path)
     # v3.8.0：agent frontmatter 闭合巡检（无论 quick/no-governance 均跑）
-    rc |= check_agent_frontmatter(path)
+    rc |= _run_check(15, check_agent_frontmatter, path)
     # v3.11.0：受众分层单一数据源巡检（防 11 处引用各自漂移）
-    rc |= check_audience_profile(path)
+    rc |= _run_check(16, check_audience_profile, path)
     # v3.12.0：悬空脚本引用巡检（防拿包外脚本当包内论据）
-    rc |= check_dangling_script_ref(path)
-    # v3.12.0：死配置巡检（防「配了没人读」；提示不阻断）
-    rc |= check_dead_config_keys(path)
+    rc |= _run_check(17, check_dangling_script_ref, path)
+    # v3.12.0：死配置巡检（防「配了没人读」；v3.20.0 起阻断）
+    rc |= _run_check(18, check_dead_config_keys, path)
     # v3.14.0：回退阈值漂移巡检（防 yaml 改了忘改 _FALLBACK）
-    rc |= check_fallback_drift(path)
+    rc |= _run_check(19, check_fallback_drift, path)
     # v3.14.0：跨成员交接落盘契约巡检（防「交XX」不写路径复现）
-    rc |= check_handoff_paths(path)
+    rc |= _run_check(20, check_handoff_paths, path)
     # v3.16.0：三源阈值双重声明防线（防重复声明复发 + 运行时值断言补 AST 盲区）
-    rc |= check_three_source_single_source(path)
+    rc |= _run_check(21, check_three_source_single_source, path)
     # v3.17.0：闸3 交叉复检领域↔复检人映射（阻断；防"把关人被派给被禁止接活的人"）
-    rc |= check_cross_review_mapping(path)
+    rc |= _run_check(22, check_cross_review_mapping, path)
     # v3.17.0：域绑定残留巡检（**提示级·不阻断**——词表天然会误伤正当举例，
     #   先积累一轮证据再谈阻断；与本轮「假阳性必须为零」的纪律一致）
-    rc |= check_domain_binding_residue(path)
+    rc |= _run_check(23, check_domain_binding_residue, path)
     # v3.19.3（L3）：阶段顺序漂移守卫（阻断；防 stages.N.next 与 current_stage+1 分叉）
-    rc |= check_stage_order_drift(path)
+    rc |= _run_check(24, check_stage_order_drift, path)
     # v3.25.0：harness.py#_FALLBACK ↔ harness.yaml 结构比对（阻断；防降级副本结构漂移）
-    rc |= check_harness_fallback_structure(path)
+    rc |= _run_check(25, check_harness_fallback_structure, path)
     # v3.27.0（L-7）：根 ⇄ 分发镜像 提交态一致性（阻断；防镜像漂移进入发布）
-    rc |= check_mirror_committed_parity(path)
+    rc |= _run_check(26, check_mirror_committed_parity, path)
     # v3.28.2（D17）：YAML 1.1 布尔键陷阱（阻断；防「写 no: 得到 False 键」静默失效）
-    rc |= check_yaml_bool_keys(path)
+    rc |= _run_check(27, check_yaml_bool_keys, path)
     # v3.31.0：契约巡检（阻断；把「仅有文字说明」的要求转为机器判据）
-    rc |= check_contracts(path)
+    rc |= _run_check(28, check_contracts, path)
 
     print()
     #: ⚠ **v3.27.0 收尾：把「未验证」透传到最终结论**。
@@ -4785,8 +4921,10 @@ def main():
     #:     · rc=0 且无未验证项 ⇒ ✅ 全部通过（沿用 v3.26.0 字面，避免破坏既有日志对照）
     #:     · rc=0 但有未验证项 ⇒ ⚠️ **未验≠已验**：结论**降级**，但 rc 仍为 0
     #:       （返值语义见 `check_regression` docstring：环境问题不阻断发布）
+    #:     · v3.32.0（ENS-F3）：第 7 项之外的「探测受阻/未判」项在 `UNVERIFIED` 里，
+    #:       与第 7 项**合并**后逐项列出（此前只透传第 7 项 ⇒ 假绿通道）
     #:     · rc≠0 ⇒ ⚠️ 存在告警（沿用）
-    for _ln in format_final_conclusion(rc, REGRESSION_UNVERIFIED):
+    for _ln in format_final_conclusion(rc, REGRESSION_UNVERIFIED, UNVERIFIED):
         print(_ln)
     return rc
 

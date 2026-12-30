@@ -42,6 +42,25 @@ def _load_module():
     return mod
 
 
+def _load_exemptions():
+    """按路径加载共享豁免单一源（scripts/dangling_ref_exemptions.py）。"""
+    spec = importlib.util.spec_from_file_location(
+        "_dangling_ref_exemptions", os.path.join(HERE, "dangling_ref_exemptions.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _load_ensure_settings():
+    """按路径加载 ensure_settings.py（避免包内相对 import 失败）。"""
+    spec = importlib.util.spec_from_file_location(
+        "_ensure_settings", os.path.join(HERE, "ensure_settings.py"))
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_ensure_settings"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
 cc = _load_module()
 
 
@@ -588,6 +607,119 @@ class TestDanglingRefs(unittest.TestCase):
             dangling = cc.collect_dangling_refs(tmp)
             self.assertEqual([], [(d["doc"], d["ref"]) for d in dangling],
                              "outputs/（不随包跟踪）被误判为悬空——假阳性")
+        finally:
+            _sh.rmtree(tmp, ignore_errors=True)
+
+
+class TestDanglingRefExemptionUnified(unittest.TestCase):
+    """T12（r17 ENS-F8）：悬空引用检查**双轨豁免统一**。
+
+    病灶：体检第 17 项（`ensure_settings.check_dangling_script_ref`）与契约 C8
+    （`check_contracts.collect_dangling_refs`）**各有各的豁免规则**、互不相通——
+    `known_external` 白名单不作用于 C8，C8 的前瞻/引述标记不作用于第 17 项 ⇒
+    同一份文档在两轨可能给出**不同结论** ⇒ 「两轨都绿」不能证明「无悬空」。
+
+    修法：豁免规则下沉为**单一源**（`check_contracts.py` 的 `DANGLING_EXEMPT_*`），
+    两轨同源读取；并加本类「双轨一致性」测试（同一 fixture ⇒ 两轨判定必须一致）。
+    """
+
+    def _pkg(self, tmp, body):
+        # ⚠ 第 17 项需要 scripts/ 目录（无它 ⇒ 该项直接「跳过」返回 0 ⇒ 假绿）
+        os.makedirs(os.path.join(tmp, "references"), exist_ok=True)
+        os.makedirs(os.path.join(tmp, "scripts"), exist_ok=True)
+        open(os.path.join(tmp, "scripts", "real_local.py"), "w", encoding="utf-8").write("# 本地脚本\n")
+        open(os.path.join(tmp, "references", "probe.md"), "w", encoding="utf-8").write(body)
+        return tmp
+
+    def test_T12_shared_exemption_source_exists(self):
+        """单一源必须存在且被两轨引用（否则「同源」只是口号）。"""
+        import inspect
+        # 共享源是**独立模块**（dangling_ref_exemptions.py）——两侧都被当作脚本直接
+        # 运行 ⇒ 按路径加载的独立常量模块是唯一能同时被两侧读取的形态。
+        self.assertTrue(os.path.isfile(os.path.join(HERE, "dangling_ref_exemptions.py")),
+                        "缺少共享豁免单一源 scripts/dangling_ref_exemptions.py")
+        # C8 必须读共享源（不得内联自己的副本）
+        src_cc = inspect.getsource(cc.collect_dangling_refs)
+        self.assertIn("is_exempt_ref", src_cc,
+                      "C8 必须调共享源的 is_exempt_ref，不得内联自己的副本")
+        self.assertNotIn("_FUTURE_MARKERS = (", src_cc,
+                         "C8 不得再内联前瞻标记副本（豁免口径必须单一源）")
+        # 体检第 17 项也必须读共享源
+        es = _load_ensure_settings()
+        src_es = inspect.getsource(es.check_dangling_script_ref)
+        self.assertIn("is_exempt_ref", src_es,
+                      "体检第 17 项必须调共享源的 is_exempt_ref")
+        self.assertNotIn("known_external = {", src_es,
+                         "体检第 17 项不得再内联 known_external 副本")
+        # 两轨读到的**豁免集合必须相等**（这才是「同源」的实质）——
+        # ⚠ `known_external` 是函数内局部变量（不是模块属性）⇒ 用**行为**核对：
+        #   共享源登记的每个外部脚本，两轨都必须**同时**豁免它。
+        ex = _load_exemptions()
+        import shutil as _sh
+        import tempfile as _tf
+        for _name in sorted(ex.EXTERNAL_SCRIPTS):
+            tmp = _tf.mkdtemp(prefix="vtmp_ex_")
+            try:
+                self._pkg(tmp, "# 探针\n本文件引用 `%s` 作为外部依赖论据。\n" % _name)
+                # C8 侧：外部脚本不在包内 ⇒ 不得判悬空
+                self.assertEqual([], cc.collect_dangling_refs(tmp),
+                                 "C8 把已登记的外部脚本 `%s` 判成悬空" % _name)
+                # 第 17 项侧：同样不得判悬空
+                es2 = _load_ensure_settings()
+                self.assertEqual(0, es2.check_dangling_script_ref(tmp),
+                                 "体检第 17 项把已登记的外部脚本 `%s` 判成悬空" % _name)
+            finally:
+                _sh.rmtree(tmp, ignore_errors=True)
+
+    def test_T12_dual_track_agreement_on_real_dangling_ref(self):
+        """双轨一致性（能红侧）：真悬空 ⇒ 两轨**都**必须判红。"""
+        import shutil as _sh
+        import tempfile as _tf
+        tmp = _tf.mkdtemp(prefix="vtmp_dual_")
+        try:
+            # ⚠ 两轨的判据形态不同 ⇒ 同一 fixture 要能同时触发两轨：
+            #   C8 判「相对包根不存在的**包内路径**」；第 17 项判「包内 scripts/ 无此
+            #   **.py** 文件」⇒ 用一个**既在包内路径形态、又是 .py** 的引用。
+            body = ("# 探针\n"
+                    "本文件引用 `scripts/definitely_not_exist.py` 作为配套契约。\n")
+            self._pkg(tmp, body)
+            c8 = [d["ref"] for d in cc.collect_dangling_refs(tmp)]
+            self.assertIn("scripts/definitely_not_exist.py", c8,
+                          "C8 未检出真悬空——反例失效")
+            es = _load_ensure_settings()
+            rc = es.check_dangling_script_ref(tmp)
+            self.assertEqual(1, rc, "体检第 17 项未检出同一真悬空 ⇒ 两轨不一致")
+        finally:
+            _sh.rmtree(tmp, ignore_errors=True)
+
+    def test_T12_dual_track_agreement_on_exempt_ref(self):
+        """双轨一致性（不过度判红侧）：已登记的外部脚本 ⇒ 两轨**都**不得判红。"""
+        import shutil as _sh
+        import tempfile as _tf
+        tmp = _tf.mkdtemp(prefix="vtmp_dual_ex_")
+        try:
+            self._pkg(tmp, "# 探针\n本文件引用 `registry_rebuild.py` 作为历史论据。\n")
+            c8 = [d["ref"] for d in cc.collect_dangling_refs(tmp)]
+            self.assertNotIn("registry_rebuild.py", c8,
+                             "C8 把已登记的外部脚本判成悬空——假阳性")
+            es = _load_ensure_settings()
+            self.assertEqual(0, es.check_dangling_script_ref(tmp),
+                             "体检第 17 项把已登记的外部脚本判成悬空——假阳性")
+        finally:
+            _sh.rmtree(tmp, ignore_errors=True)
+
+    def test_T12_dual_track_agreement_on_future_ref(self):
+        """双轨一致性（前瞻性引用）：两轨都不得判红。"""
+        import shutil as _sh
+        import tempfile as _tf
+        tmp = _tf.mkdtemp(prefix="vtmp_dual_fut_")
+        try:
+            self._pkg(tmp, "# 探针\n本域尚无本地导航锚点——首次接单时按需建 references/to-be-created.md\n")
+            self.assertEqual([], cc.collect_dangling_refs(tmp),
+                             "C8 把前瞻性引用判成悬空——假阳性")
+            es = _load_ensure_settings()
+            self.assertEqual(0, es.check_dangling_script_ref(tmp),
+                             "体检第 17 项把前瞻性引用判成悬空——假阳性")
         finally:
             _sh.rmtree(tmp, ignore_errors=True)
 

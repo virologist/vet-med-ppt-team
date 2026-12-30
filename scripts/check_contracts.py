@@ -707,6 +707,36 @@ _REF_PATH_RE = re.compile(
     r"[A-Za-z0-9_./\-一-鿿]+\.(?:md|py|yaml|yml|json|txt))")
 
 
+def _load_exemptions():
+    """按路径加载共享豁免单一源（scripts/dangling_ref_exemptions.py）。
+
+    ⚠ 为什么按路径加载而不是 `import`：本脚本与 `ensure_settings.py` 都被当作
+    **脚本**直接运行（`python3 scripts/xxx.py`），此时包内相对 import 未必成立
+    ⇒ 按路径加载对两种调用方式都成立，且不引入循环依赖。
+    """
+    import importlib.util
+    _p = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                       "dangling_ref_exemptions.py")
+    spec = importlib.util.spec_from_file_location("_dangling_ref_exemptions", _p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+#: r17（ENS-F8）：共享豁免源的**惰性**单例（与 ensure_settings 同款纪律）。
+#:   ⚠ **为什么必须惰性**：`check_contracts.py` 也会被测试**单独复制**到临时目录后
+#:   按路径加载 ⇒ 若在导入期就加载共享模块，临时目录里没有该文件 ⇒ FileNotFoundError
+#:   ⇒ 失败原因与被测行为无关。改为**首次真正用到时**才加载 ⇒ 导入期零依赖。
+_EX_SINGLETON = None
+
+
+def _exemptions():
+    """取共享豁免单一源（scripts/dangling_ref_exemptions.py），首次调用时加载并缓存。"""
+    global _EX_SINGLETON
+    if _EX_SINGLETON is None:
+        _EX_SINGLETON = _load_exemptions()
+    return _EX_SINGLETON
+
 def collect_dangling_refs(pkg_root=PKG_ROOT, docs=None):
     """扫描文档中的包内路径引用，返回**不存在的**引用列表（纯函数，可测）。
 
@@ -744,14 +774,11 @@ def collect_dangling_refs(pkg_root=PKG_ROOT, docs=None):
             if os.path.isfile(p):
                 docs.append(p)
 
-    #: 前瞻性引用标记：该行在说「将来要建的文件」，不是「现在应存在的文件」
-    _FUTURE_MARKERS = ("首次接单", "按需建", "待建", "将来", "尚未建立", "创建后",
-                       "本域尚无", "原文依据见", "含 PDF 归档路径", "本地摘要文件",
-                       "本地归档", "示例", "例如", "eg.", "如 `")
-    #: **引述标记**：该行在**转述旧文本**（如"初版注释写 xxx（已更正）"），
-    #:   提到的路径是「历史状态」，不是「当前应存在的文件」⇒ 不判。
-    _QUOTE_MARKERS = ("初版", "更正", "此前写", "原为", "曾写", "旧注释",
-                      "已改为", "改为「", "原写")
+    # r17（ENS-F8）：豁免口径下沉为**共享单一源**（scripts/dangling_ref_exemptions.py）——
+    #   体检第 17 项与本轨 C8 **同源读取** ⇒ 同一份文档在两轨不会给出不同结论
+    #   （此前两套豁免互不相通 ⇒ 「两轨都绿」不能证明「无悬空」）。
+    _FUTURE_MARKERS = _exemptions().FUTURE_MARKERS
+    _QUOTE_MARKERS = _exemptions().QUOTE_MARKERS
 
     dangling = []
     for doc in docs:
@@ -770,19 +797,12 @@ def collect_dangling_refs(pkg_root=PKG_ROOT, docs=None):
             if ref in seen:
                 continue
             seen.add(ref)
-            # 豁免形态
-            if "**" in ref or "<" in ref or "*" in ref:
-                continue
-            # 含 glob 通配（test_*.py 等）→ 跳过
-            if "*" in os.path.basename(ref):
-                continue
             if os.path.exists(os.path.join(pkg_root, ref)):
                 continue
             line_no = text.count("\n", 0, m.start()) + 1
             line = lines[line_no - 1] if 0 < line_no <= len(lines) else ""
-            if any(k in line for k in _FUTURE_MARKERS):
-                continue
-            if any(k in line for k in _QUOTE_MARKERS):
+            # r17（ENS-F8）：豁免统一走**共享单一源**（形态豁免 + 外部脚本 + 行级标记）。
+            if _exemptions().is_exempt_ref(ref, line):
                 continue
             dangling.append({"doc": rel_doc, "line": line_no, "ref": ref})
     return dangling

@@ -19,12 +19,14 @@
     —— 只有显式 `--prune` 才会删，且逐条列出待删文件供人工确认。
   · **同步前自动备份**：将被覆盖的文件先备份到 `packages/.mirror_backups/<时间戳>/`。
     —— 镜像漂移意味着镜像里可能有根上不存在的内容，覆盖会丢东西。
+    —— 备份按时间戳名只保留最新 5 份（MIR-F5），超出自动清理；`--no-backup-prune` 可显式关闭。
   · **同步后逐文件校验**：用 `diff -q` 比对根与镜像，打印「零差异」或差异清单。
 
 用法：
     python3 scripts/mirror_sync.py                 # dry-run（默认，不写任何文件）
     python3 scripts/mirror_sync.py --confirm       # 真正执行同步
     python3 scripts/mirror_sync.py --prune         # 额外允许删除镜像多出的文件
+    python3 scripts/mirror_sync.py --no-backup-prune  # 关闭备份目录自动清理（默认保留最新 5 份）
     python3 scripts/mirror_sync.py --pkg-root DIR  # 指定包根（默认由脚本位置推导）
 
 退出码：
@@ -42,6 +44,7 @@ import argparse
 import filecmp
 import fnmatch
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -148,6 +151,18 @@ BACKUP_DIRNAME = ".mirror_backups"
 #: 镜像目录名在**包根内**的父目录名。
 MIRROR_PARENT = "packages"
 
+#: 备份目录名的时间戳格式（`<YYYYMMDD-HHMMSS>`）：**只认这种名字** =
+#:   本脚本自己建的备份目录（MIR-F5 护栏①：非此格式的条目一律不删）。
+BACKUP_TS_RE = re.compile(r"^\d{8}-\d{6}$")
+
+#: 备份目录保留份数（MIR-F5 · 用户裁定方案 A，N=5）。
+BACKUP_KEEP_DEFAULT = 5
+
+#: 子进程探测超时（秒）——与 ensure_settings 侧 `git rev-parse` 的 timeout=30 同口径。
+#: ⚠ ENS-F7：无 timeout ⇒ 慢网/大仓挂死体检；超时属「探测受阻」，必须显式判红。
+GIT_LS_TREE_TIMEOUT_S = 30
+DIFF_QUERY_TIMEOUT_S = 30
+
 
 # ───────────────────────────────────────────────────── 基础工具
 def is_excluded(name: str) -> bool:
@@ -191,6 +206,25 @@ def is_reincluded(rel_path: str) -> bool:
         p = p[2:]
     p = p.lstrip("/")
     return p in REINCLUDE_REL_FILES
+
+
+def is_excluded_path(rel_path: str) -> bool:
+    """该**相对路径**是否整体命中排除规则（逐路径判定，MIR-F3）。
+
+    语义：**任一**路径组件命中 basename 排除清单 ⇒ 整条路径被排除
+    （与 iter_files 的目录剪枝一致：排除目录本身 ⇒ 其下文件也排除）；
+    另含路径级排除 EXCLUDE_REL_PATHS（`.versionctl/...`）。
+    ⚠ REINCLUDE_REL_FILES 的例外不在这里判定——调用方须先用 is_reincluded() 放行。
+    """
+    p = str(rel_path).replace("\\", "/")
+    while p.startswith("./"):
+        p = p[2:]
+    p = p.lstrip("/")
+    if not p:
+        return False
+    if any(is_excluded(part) for part in p.split("/")):
+        return True
+    return is_excluded_rel(p)
 
 
 def iter_files(root: Path):
@@ -322,10 +356,63 @@ def backup_files(mirror_root: Path, rels, backup_dir: Path):
     return n
 
 
+# ───────────────────────────────────────────────────── 备份保留（MIR-F5）
+def prune_old_backups(backup_root: Path, keep: int = BACKUP_KEEP_DEFAULT):
+    """只保留最新 `keep` 个「本脚本自己建的」备份目录，删除更旧的（MIR-F5）。
+
+    返回 (removed, kept, skipped) 三个名字列表：
+      · removed —— 已删除的旧备份目录名（升序）
+      · kept    —— 保留的时间戳备份目录名（升序）
+      · skipped —— 未被触碰的非备份条目（名字不合格式/非目录/符号链接）+ 删除失败的
+
+    ⚠ 删除不可逆 ⇒ 三条硬护栏：
+      ① 只删名字**严格**匹配 `<YYYYMMDD-HHMMSS>` 且是真目录（非符号链接）的条目
+         —— `.mirror_backups/` 下人手放置的其他东西一律不碰；
+      ② 按名字排序保留最新 keep 个（时间戳名的字典序 == 时间序）；
+      ③ keep <= 0 ⇒ 视为关闭清理，不删任何东西（只回报现状供审计）。
+    """
+    if not backup_root.is_dir():
+        return [], [], []
+    ts_dirs, skipped = [], []
+    for p in sorted(backup_root.iterdir(), key=lambda x: x.name):
+        if p.is_dir() and not p.is_symlink() and BACKUP_TS_RE.match(p.name):
+            ts_dirs.append(p)
+        else:
+            skipped.append(p.name)
+    if keep <= 0:
+        return [], [p.name for p in ts_dirs], skipped
+    keep_dirs = ts_dirs[-keep:]
+    removed = []
+    for p in ts_dirs[:-keep]:
+        try:
+            shutil.rmtree(str(p))
+            removed.append(p.name)
+        except OSError:
+            # 删不掉 ⇒ 如实并入 skipped（不静默、也不假装已删）
+            skipped.append(p.name)
+    return removed, [p.name for p in keep_dirs], sorted(skipped)
+
+
+def _report_backup_prune(backup_root: Path, keep: int):
+    """执行一次备份保留清理并打印可审计结果（删了几个 / 保留了哪些）。"""
+    removed, kept, skipped = prune_old_backups(backup_root, keep)
+    print(f"  备份保留：上限 {keep} 份 · 删除 {len(removed)} 个旧备份 · "
+          f"保留 {len(kept)} 个：{', '.join(kept) if kept else '（无）'}")
+    if removed:
+        print(f"    已删除（不可逆）：{', '.join(removed)}")
+    if skipped:
+        print(f"    跳过/未处理（未删除）：{', '.join(skipped[:10])}"
+              + (f" …… 另 {len(skipped) - 10} 项" if len(skipped) > 10 else ""))
+
+
 # ───────────────────────────────────────────────────── 同步执行
 def do_sync(src_root: Path, mirror_root: Path, missing, differing, extra,
-            prune: bool, backup_root: Path):
-    """真正执行同步。返回 (新增数, 覆盖数, 删除数, 备份目录 或 None)。"""
+            prune: bool, backup_root: Path, backup_keep=None):
+    """真正执行同步。返回 (新增数, 覆盖数, 删除数, 备份目录 或 None)。
+
+    `backup_keep`：None = 关闭备份目录清理；int = 同步写入镜像前把备份目录裁剪到
+    最多保留 keep 份（MIR-F5：本轮新建的备份也计入保留集合 ⇒ 同步后总数 ≤ keep）。
+    """
     ts = time.strftime("%Y%m%d-%H%M%S")
     backup_dir = backup_root / ts
 
@@ -334,6 +421,11 @@ def do_sync(src_root: Path, mirror_root: Path, missing, differing, extra,
     if prune:
         to_backup += list(extra)
     n_backup = backup_files(mirror_root, to_backup, backup_dir)
+
+    # ①b MIR-F5：备份有界（用户裁定方案 A · N=5）——在写入镜像**前**裁剪，
+    #     本轮新建的备份已落盘 ⇒ 也计入保留集合（不会 5 份旧 + 1 份新 = 6 份）。
+    if backup_keep is not None:
+        _report_backup_prune(backup_root, backup_keep)
 
     # ② 新增 + 覆盖
     n_new = 0
@@ -396,24 +488,28 @@ def find_runtime_residue(mirror_root: Path):
          但磁盘上 `packages/vet-med-ppt-team/.versionctl/config.json` 仍在。
 
       ⇒ 本函数**独立**于受管集，直接扫描镜像里的排除路径 ⇒ 找出残留。
+
+    ★★ v3.32.0（MIR-F3）：旧实现只扫 EXCLUDE_REL_PATHS（`.versionctl`）——
+      basename 级排除**目录**（`__pycache__` / `.pytest_cache` / `.workbuddy` /
+      `.snapshots` / `.harness-runs` / `.omc` …）内部的残留对 prune / 残留扫描 /
+      备份**全部不可见**：iter_files 在目录处整棵剪掉 ⇒ 既不在 extra，也不在本
+      函数旧扫描范围 ⇒ `--purge-runtime` 永远清不掉。
+      ⇒ 改为**逐路径判定**（is_excluded_path）：镜像里任一路径组件命中排除清单
+        （且不是 REINCLUDE 例外）⇒ 记入残留。
     """
     residue = []
     if not mirror_root.is_dir():
         return residue
-    for pat in EXCLUDE_REL_PATHS:
-        target = mirror_root / pat
-        if not target.exists():
-            continue
-        if target.is_file():
-            residue.append(pat)
-            continue
-        for dirpath, dirnames, filenames in os.walk(target):
-            dirnames[:] = [d for d in dirnames if not is_excluded(d)]
-            for fn in filenames:
-                if is_excluded(fn):
-                    continue
-                full = Path(dirpath) / fn
-                residue.append(str(full.relative_to(mirror_root)))
+    for dirpath, _dirnames, filenames in os.walk(mirror_root):
+        rel_dir = str(Path(dirpath).relative_to(mirror_root)).replace("\\", "/")
+        if rel_dir == ".":
+            rel_dir = ""
+        for fn in filenames:
+            rel = f"{rel_dir}/{fn}" if rel_dir else fn
+            if is_reincluded(rel):
+                continue          # `.workbuddy/run_regression.py` 按设计进镜像 ⇒ 非残留
+            if is_excluded_path(rel):
+                residue.append(rel)
     return sorted(residue)
 
 
@@ -443,8 +539,17 @@ def verify_with_diff(src_root: Path, mirror_root: Path):
             continue
         n += 1
         # 用系统 diff -q 做**独立于本脚本 copy 逻辑**的内容比对
-        rc = subprocess.run(["diff", "-q", str(s), str(d)],
-                            capture_output=True).returncode
+        try:
+            rc = subprocess.run(["diff", "-q", str(s), str(d)],
+                                capture_output=True,
+                                timeout=DIFF_QUERY_TIMEOUT_S).returncode
+        except subprocess.TimeoutExpired:
+            # ⚠ ENS-F7：超时属「探测受阻」⇒ **不得**洗成「一致」（假绿）；
+            #   归入必须修的差异 ⇒ 调用方据此判红（rc=1）并提示人工复核。
+            print(f"  ⚠ diff -q 超时（>{DIFF_QUERY_TIMEOUT_S}s）：{rel} "
+                  f"—— 按差异判红（探测受阻不得洗成通过）", file=sys.stderr)
+            differing.append(rel)
+            continue
         if rc != 0:
             differing.append(rel)
     extra = sorted(rel for rel in dst if rel not in src)
@@ -478,7 +583,16 @@ def git_committed_parity(repo_root: Path):
     try:
         raw = subprocess.run(
             ["git", "-C", str(repo_root), "ls-tree", "-r", "-z", "HEAD"],
-            capture_output=True).stdout.decode("utf-8", "surrogateescape")
+            capture_output=True,
+            timeout=GIT_LS_TREE_TIMEOUT_S).stdout.decode(
+                "utf-8", "surrogateescape")
+    except subprocess.TimeoutExpired as e:
+        # ⚠ ENS-F7：超时 = 探测受阻。**不得**静默回落 None —— 上层会把 None
+        #   当成「非 git 仓库」而跳过（假绿）；显式抛出 ⇒ 上层 check_mirror_committed_parity
+        #   的 except Exception 分支判红（沿用 r12 ENS-F1「探测受阻不得洗成通过」口径）。
+        raise TimeoutError(
+            f"git ls-tree 超时（>{GIT_LS_TREE_TIMEOUT_S}s）——探测受阻不得洗成通过"
+        ) from e
     except OSError:
         return None
     if not raw:
@@ -573,6 +687,10 @@ def main(argv=None, pkg_root=None) -> int:
                     help="清理镜像里「本应被排除却仍残留」的运行时文件"
                          "（如 .versionctl/）—— --prune 清不掉它们，"
                          "因为它们根本不在受管文件集里")
+    ap.add_argument("--no-backup-prune", action="store_true",
+                    help=f"关闭备份目录自动清理（默认开启：.mirror_backups/ 按时间戳"
+                         f"只保留最新 {BACKUP_KEEP_DEFAULT} 份，其余删除）——"
+                         f"需要人工接管备份时显式加此开关")
     ap.add_argument("--pkg-root", default=None,
                     help="指定包根（默认由脚本位置推导；也可用环境变量 "
                          "VETMED_MIRROR_PKG_ROOT）")
@@ -597,6 +715,8 @@ def main(argv=None, pkg_root=None) -> int:
     print(f"镜像（目标）：{mirror_root}")
     print(f"排除清单    ：{', '.join(EXCLUDE_PATTERNS)}")
     print(f"删除传播    ：{'开启（--prune）' if args.prune else '关闭（默认·仅报告不删）'}")
+    print(f"备份保留    ："
+          f"{'关闭（--no-backup-prune）' if args.no_backup_prune else f'最多 {BACKUP_KEEP_DEFAULT} 份（超出自动清理）'}")
     print()
 
     missing, differing, extra = compute_diff(root, mirror_root)
@@ -640,9 +760,22 @@ def main(argv=None, pkg_root=None) -> int:
     # ── 真正执行
     print("─" * 66)
     print("开始同步……")
-    n_new, n_upd, n_del, backup_dir = do_sync(
-        root, mirror_root, missing, differing, extra,
-        prune=args.prune, backup_root=backup_root)
+    # ⚠ MIR-F4：主同步路径（备份/复制/删除）可能中途抛 OSError ⇒ 必须显式报错并
+    #   **非零退出**——绝不能让半新半旧的镜像假装成功。为何不做自动回滚：
+    #   回滚本身要再写磁盘（同一故障盘上可能同样失败）、会抹掉人工同时段的改动，
+    #   且「已备份旧内容在 backup_root」已足以人工恢复 ⇒ 选「明确报错 + 非零 rc」。
+    try:
+        n_new, n_upd, n_del, backup_dir = do_sync(
+            root, mirror_root, missing, differing, extra,
+            prune=args.prune, backup_root=backup_root,
+            backup_keep=None if args.no_backup_prune else BACKUP_KEEP_DEFAULT)
+    except OSError as e:
+        print(f"✗ 同步中断：{type(e).__name__}: {e}", file=sys.stderr)
+        print("   ⚠ 镜像可能处于「半新半旧」状态（已完成的写入未回滚）——**这不是成功**。",
+              file=sys.stderr)
+        print(f"   → 处置：排除磁盘/权限故障后重跑 `--confirm`；被覆盖的旧文件"
+              f"已尽力备份在 {backup_root} 下的时间戳目录。", file=sys.stderr)
+        return 1
     # ── 运行时残留清理（**独立于 --prune**；先备份再删）
     n_purge = 0
     if args.purge_runtime and residue:

@@ -10,26 +10,31 @@
   D4 真同步前**有备份** ⇒ 被覆盖的文件留有副本且内容与原文件一致
   D5 真同步后**零差异** ⇒ 根与镜像逐字节一致
   D6 **嵌套防护** ⇒ 脚本执行后不得产出 `packages/packages/`
+  r17：MIR-F3（排除目录内残留可见）/ MIR-F4（同步 OSError 非零）/ MIR-F5（备份只留最新 5 份）
+       + ENS-F3/F5/F6/F7（见 TestEnsure* 与 TestMirrorFixesR17）
 
 ⚠ **本文件绝不污染生产 `packages/vet-med-ppt-team/`**：
   所有用例都在 `tempfile` 造的**沙盒包根**里跑（沙盒自带一个假的 `packages/` 子目录），
   通过 `main(argv, pkg_root=...)` 注入包根 ⇒ 生产目录零写入。
-  末尾的 T8 专门断言「生产镜像未被本套件改动」。
+  `TestProductionNotPolluted` 里的 T8 专门断言「生产镜像未被本套件改动」。
 
 运行：
     python3 -m pytest scripts/test_mirror_sync.py -q
     python3 scripts/test_mirror_sync.py          # 直跑（体检第 7 项按此方式）
 """
 
+import ast
 import contextlib
 import hashlib
 import importlib.util
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -788,6 +793,406 @@ class TestDoctorCommittedParityGuard(unittest.TestCase):
         rc, out = self._run_check(nested)
         self.assertEqual(rc, 0,
                          f"嵌套于外部 git 仓库的完好包被误红（假红）\n{out}")
+
+
+class TestEnsureSelfDescription(unittest.TestCase):
+    """ENS-F5（r17 · v3.32.0）：模块 docstring / 耗时文案必须与真实检查项与行为一致。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = (HERE / "ensure_settings.py").read_text(encoding="utf-8")
+        cls.doc = ast.get_docstring(ast.parse(cls.src)) or ""
+
+    def test_ENS_F5_docstring_lists_all_item_numbers(self):
+        """docstring 的检查项清单必须覆盖 1..28（此前 23 直接跳到 26，缺 24/25/27/28）。"""
+        nums = {int(m.group(1)) for m in
+                re.finditer(r"^\s{1,3}(\d{1,2})\s+\S", self.doc, re.M)}
+        missing = sorted(set(range(1, 29)) - nums)
+        self.assertEqual(missing, [],
+                         f"模块 docstring 条目清单缺编号：{missing}")
+
+    def test_ENS_F5_item18_docstring_matches_blocking_behavior(self):
+        """第 18 项代码实际 return 1（v3.20.0 起阻断），docstring 不得再写「提示·不阻断」。"""
+        line18 = next((ln for ln in self.doc.splitlines()
+                       if re.match(r"^\s{1,3}18\s", ln)), "")
+        self.assertTrue(line18, "docstring 里找不到第 18 项条目")
+        self.assertNotIn("提示·不阻断", line18,
+                         "第 18 项实际为阻断（return 1），docstring 仍写「提示·不阻断」")
+        self.assertIn("阻断", line18)
+
+    def test_ENS_F5_no_governance_doc_mentions_item_11(self):
+        """--no-governance 实际跳过 8/9/10/11 四项，docstring 不得只写 8/9/10。"""
+        line = next((ln for ln in self.doc.splitlines()
+                     if "--no-governance" in ln), "")
+        self.assertTrue(line, "docstring 缺 --no-governance 用法说明")
+        self.assertIn("11", line,
+                      "--no-governance 实际跳过 8/9/10/11 四项，docstring 只写 8/9/10")
+
+    def test_ENS_F5_no_hardcoded_seconds_in_timing_text(self):
+        """耗时描述不得写死秒数（实测 --quick 62s / 全量 470s，与旧文案 16s/120s 不符）。"""
+        self.assertNotIn("约 120 秒", self.src, "耗时描述写死了「约 120 秒」")
+        self.assertNotIn("约 16 秒", self.src, "耗时描述写死了「约 16 秒」")
+
+
+class TestEnsureCheckIsolation(unittest.TestCase):
+    """ENS-F6（r17 · v3.32.0）：main() 28 项检查逐项异常隔离，一项崩溃不得拖垮后续项。"""
+
+    def _load_es(self, name):
+        spec = importlib.util.spec_from_file_location(name, HERE / "ensure_settings.py")
+        es = importlib.util.module_from_spec(spec)
+        sys.modules[name] = es
+        spec.loader.exec_module(es)
+        return es
+
+    def test_ENS_F6_run_check_isolates_exception(self):
+        """_run_check 必须捕获 Exception ⇒ 打印隔离提示并 return 1（不中断后续检查）。"""
+        es = self._load_es("es_f6_ut1")
+        self.assertTrue(hasattr(es, "_run_check"),
+                        "ensure_settings 缺异常隔离助手 _run_check")
+        def boom(_path):
+            raise RuntimeError("模拟某项崩溃")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = es._run_check(3, boom, "/tmp")
+        out = buf.getvalue()
+        self.assertEqual(rc, 1, "被隔离的异常必须计为失败（rc=1）")
+        self.assertIn("本项异常", out)
+        self.assertIn("RuntimeError", out)
+        self.assertIn("模拟某项崩溃", out)
+        self.assertIn("已隔离", out)
+        self.assertIn("后续检查继续", out)
+        self.assertEqual(es._run_check(4, lambda: 0), 0,
+                         "正常返回必须原样透传")
+
+    def test_ENS_F6_run_check_does_not_swallow_interrupts(self):
+        """KeyboardInterrupt / SystemExit 是进程控制流，不得被吞。"""
+        es = self._load_es("es_f6_ut2")
+        def kb(_path):
+            raise KeyboardInterrupt()
+        def ex(_path):
+            raise SystemExit(2)
+        with self.assertRaises(KeyboardInterrupt):
+            es._run_check(1, kb, "/tmp")
+        with self.assertRaises(SystemExit):
+            es._run_check(1, ex, "/tmp")
+
+    def test_ENS_F6_main_wraps_all_28_checks_with_matching_numbers(self):
+        """main() 28 处检查必须逐一经 _run_check 编号包裹，且项号↔函数名逐项对齐。"""
+        src = (HERE / "ensure_settings.py").read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        main_fn = next(n for n in ast.walk(tree)
+                       if isinstance(n, ast.FunctionDef) and n.name == "main")
+        found = {}
+        for node in ast.walk(main_fn):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                    and node.func.id == "_run_check"
+                    and len(node.args) >= 2
+                    and isinstance(node.args[0], ast.Constant)
+                    and isinstance(node.args[1], ast.Name)):
+                found[node.args[0].value] = node.args[1].id
+        expected = {
+            1: "guard_settings", 2: "check_version_parity", 3: "check_agents",
+            4: "check_judge", 5: "check_all_scripts", 6: "check_single_judge",
+            7: "check_regression", 8: "check_active_dir_files",
+            9: "check_scratch_expiry", 10: "check_snapshot_size",
+            11: "check_bypass_versions", 12: "check_doc_implementation_drift",
+            13: "check_federation_sync", 14: "check_version_consistency",
+            15: "check_agent_frontmatter", 16: "check_audience_profile",
+            17: "check_dangling_script_ref", 18: "check_dead_config_keys",
+            19: "check_fallback_drift", 20: "check_handoff_paths",
+            21: "check_three_source_single_source",
+            22: "check_cross_review_mapping",
+            23: "check_domain_binding_residue", 24: "check_stage_order_drift",
+            25: "check_harness_fallback_structure",
+            26: "check_mirror_committed_parity", 27: "check_yaml_bool_keys",
+            28: "check_contracts",
+        }
+        self.assertEqual(
+            found, expected,
+            "main() 的 _run_check 项号/函数映射与各检查项 [k/N] 标注不一致")
+
+
+class TestEnsureUnverifiedPropagation(unittest.TestCase):
+    """ENS-F3（r17 · v3.32.0）：「探测受阻/未判」不只第 7 项，逐项进 UNVERIFIED 并透传结论。"""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location(
+            "es_f3_ut", HERE / "ensure_settings.py")
+        self.es = importlib.util.module_from_spec(spec)
+        sys.modules["es_f3_ut"] = self.es
+        spec.loader.exec_module(self.es)
+        self.tmp = Path(tempfile.mkdtemp(prefix="vetmed-f3-"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_ENS_F3_unverified_accumulator_exists_module_level(self):
+        self.assertTrue(hasattr(self.es, "UNVERIFIED"),
+                        "ensure_settings 缺模块级 UNVERIFIED 清单")
+        self.assertIsInstance(self.es.UNVERIFIED, list)
+
+    def test_ENS_F3_probe_blocked_item12_records_unverified(self):
+        """第 12 项 doctor 探测受阻 → return 0（原口径）但必须记入 UNVERIFIED。"""
+        (self.tmp / "scripts").mkdir(parents=True)
+        (self.tmp / "CHANGELOG.md").write_text(
+            "声称 `harness.py doctor` 已实现\n", encoding="utf-8")
+        (self.tmp / "scripts" / "harness.py").write_text(
+            "print('not-json')  # 模拟 doctor 输出不可解析\n", encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = self.es.check_doc_implementation_drift(str(self.tmp))
+        self.assertEqual(rc, 0, "探测受阻仍按原口径不阻断（rc=0）")
+        self.assertTrue(
+            any(isinstance(it, (tuple, list)) and it[0] == 12
+                for it in self.es.UNVERIFIED),
+            f"文档-实现探测受阻必须写入 UNVERIFIED，实得：{self.es.UNVERIFIED}")
+
+    def test_ENS_F3_missing_probe_input_records_unverified(self):
+        """第 19 项缺探测输入（verify_deck.py / visual-rules.yaml）→ return 0 但记未验证。"""
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = self.es.check_fallback_drift(str(self.tmp))
+        self.assertEqual(rc, 0)
+        self.assertTrue(
+            any(isinstance(it, (tuple, list)) and it[0] == 19
+                for it in self.es.UNVERIFIED),
+            f"第 19 项缺探测输入 return 0 ⇒ 必须记入 UNVERIFIED，实得：{self.es.UNVERIFIED}")
+
+    def test_ENS_F3_normal_skip_is_not_unverified(self):
+        """正常跳过（非安装态 / 无工作区）不得记入 UNVERIFIED（否则满屏噪音）。"""
+        pkg = self.tmp / "pkg"
+        for sub in ("scripts", "config", "agents", "references"):
+            (pkg / sub).mkdir(parents=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = self.es.check_federation_sync(str(pkg))
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.es.UNVERIFIED, [],
+                         "正常跳过（非安装态）不得记入 UNVERIFIED")
+        old = os.environ.get("VET_WS")
+        os.environ["VET_WS"] = str(self.tmp / "no-such-ws")
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc2 = self.es.check_active_dir_files(str(pkg))
+        finally:
+            if old is None:
+                os.environ.pop("VET_WS", None)
+            else:
+                os.environ["VET_WS"] = old
+        self.assertEqual(rc2, 0)
+        self.assertEqual(self.es.UNVERIFIED, [],
+                         "无工作区（正常跳过）不得记入 UNVERIFIED")
+
+    def test_ENS_F3_final_conclusion_merges_items_with_item7(self):
+        """format_final_conclusion 必须合并第 7 项与 UNVERIFIED 清单并逐项列出。"""
+        lines = self.es.format_final_conclusion(
+            0, {"suites": [], "cases": 0},
+            [(12, "文档-实现一致性未判（探测受阻）")])
+        blob = "\n".join(lines)
+        self.assertNotIn("✅ 全部通过", blob,
+                         "有未验证检查项时结论不得写「✅ 全部通过」（假绿）")
+        self.assertIn("未验证项", blob)
+        self.assertIn("文档-实现一致性未判", blob)
+        self.assertIn("未验 ≠ 已验", blob)
+        # 旧口径（第 7 项有套件）仍须逐条列出套件并保留原警示语
+        lines2 = self.es.format_final_conclusion(
+            0, {"suites": ["test_x.py"], "cases": 2}, [])
+        blob2 = "\n".join(lines2)
+        self.assertIn("test_x.py", blob2)
+        self.assertIn("未验 ≠ 已验", blob2)
+        # 反向对照：真全绿仍写「✅ 全部通过」
+        self.assertIn("✅ 全部通过", "\n".join(
+            self.es.format_final_conclusion(0, {"suites": [], "cases": 0}, [])))
+
+    def test_ENS_F3_main_passes_unverified_to_conclusion(self):
+        """接线检查：main() 必须把 UNVERIFIED 一并传给 format_final_conclusion()。"""
+        src = (HERE / "ensure_settings.py").read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        main_fn = next(n for n in ast.walk(tree)
+                       if isinstance(n, ast.FunctionDef) and n.name == "main")
+        calls = [n for n in ast.walk(main_fn)
+                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+                 and n.func.id == "format_final_conclusion"]
+        self.assertTrue(
+            any(any(isinstance(a, ast.Name) and a.id == "UNVERIFIED"
+                    for a in c.args) for c in calls),
+            "main() 必须把 UNVERIFIED 一并传给 format_final_conclusion()")
+
+
+class TestMirrorFixesR17(unittest.TestCase):
+    """r17（v3.32.0）mirror_sync 四项：MIR-F3 / MIR-F4 / MIR-F5 + ENS-F7。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="vetmed-mirror-r17-"))
+        self.s = MirrorSandbox(self.tmp)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    # ── ENS-F7：子进程超时（ls-tree / diff -q）─────────────────
+    def test_ENS_F7_git_ls_tree_has_timeout_30(self):
+        """git ls-tree 必须带 timeout=30（与 ensure 侧 git rev-parse 同口径）。"""
+        seen = {}
+        def fake_run(cmd, **kw):
+            seen["cmd"] = list(cmd)
+            seen["kw"] = dict(kw)
+            return subprocess.CompletedProcess(cmd, 0, stdout=b"", stderr=b"")
+        orig = MS.subprocess
+        MS.subprocess = types.SimpleNamespace(
+            run=fake_run, TimeoutExpired=subprocess.TimeoutExpired)
+        try:
+            MS.git_committed_parity(self.s.root)
+        finally:
+            MS.subprocess = orig
+        self.assertIn("ls-tree", seen.get("cmd", []))
+        self.assertEqual(seen.get("kw", {}).get("timeout"), 30,
+                         "git ls-tree 必须带 timeout=30（ENS-F7）")
+
+    def test_ENS_F7_git_ls_tree_timeout_is_explicit_not_none(self):
+        """ls-tree 超时 = 探测受阻 ⇒ 必须显式抛出（上层判红），不得静默回落 None。"""
+        def fake_run(cmd, **kw):
+            raise subprocess.TimeoutExpired(cmd, kw.get("timeout") or 30)
+        orig = MS.subprocess
+        MS.subprocess = types.SimpleNamespace(
+            run=fake_run, TimeoutExpired=subprocess.TimeoutExpired)
+        try:
+            with self.assertRaises(Exception) as cm:
+                MS.git_committed_parity(self.s.root)
+        finally:
+            MS.subprocess = orig
+        self.assertIn("超时", str(cm.exception),
+                      "ls-tree 超时必须显式抛出（不得静默回落 None）")
+
+    def test_ENS_F7_verify_with_diff_timeout_is_not_green(self):
+        """diff -q 超时 ⇒ 不得洗成「一致」：必须计入必须修的差异（按差异判红）。"""
+        seen_timeouts = []
+        def fake_run(cmd, **kw):
+            seen_timeouts.append(kw.get("timeout"))
+            raise subprocess.TimeoutExpired(cmd, kw.get("timeout") or 30)
+        orig = MS.subprocess
+        MS.subprocess = types.SimpleNamespace(
+            run=fake_run, TimeoutExpired=subprocess.TimeoutExpired)
+        try:
+            cats, _n = MS.verify_with_diff(self.s.root, self.s.mirror)
+        finally:
+            MS.subprocess = orig
+        self.assertTrue(seen_timeouts, "verify_with_diff 必须调用 diff -q")
+        self.assertTrue(all(t == 30 for t in seen_timeouts),
+                        f"diff -q 必须带 timeout=30，实得 {seen_timeouts}")
+        self.assertIn("b.txt", cats["differing"],
+                      "diff 超时不得洗成一致（必须按差异判红）")
+        self.assertIn("same.txt", cats["differing"])
+
+    # ── MIR-F3：被排除目录内部的残留必须可见 ─────────────────────
+    def test_MIR_F3_residue_inside_excluded_dir_is_visible(self):
+        """被排除目录（.snapshots / __pycache__）内部的残留必须被残留扫描检出。"""
+        snap = self.s.mirror / ".snapshots" / "deck" / "manifest.json"
+        snap.parent.mkdir(parents=True)
+        snap.write_text("{}", encoding="utf-8")
+        pyc = self.s.mirror / "scripts" / "__pycache__" / "x.cpython-314.pyc"
+        pyc.parent.mkdir(parents=True)
+        pyc.write_bytes(b"\x00")
+        # REINCLUDE 例外（按设计要进镜像）不是残留
+        rein = self.s.mirror / ".workbuddy" / "run_regression.py"
+        rein.parent.mkdir(parents=True)
+        rein.write_text("# re-included\n", encoding="utf-8")
+
+        found = MS.find_runtime_residue(self.s.mirror)
+        self.assertIn(".snapshots/deck/manifest.json", found,
+                      "被排除目录内部的残留必须被检出（旧实现不可见）")
+        self.assertIn("scripts/__pycache__/x.cpython-314.pyc", found)
+        self.assertNotIn(".workbuddy/run_regression.py", found,
+                         "REINCLUDE 例外文件按设计进镜像，不得当残留")
+        self.assertNotIn("b.txt", found, "正常受管文件不是残留")
+
+    def test_MIR_F3_dry_run_reports_excluded_dir_residue_and_purge_cleans_it(self):
+        """干跑必须报出该残留（rc=1）；--purge-runtime 必须能真清掉它。"""
+        snap = self.s.mirror / ".snapshots" / "deck" / "manifest.json"
+        snap.parent.mkdir(parents=True)
+        snap.write_text("{}", encoding="utf-8")
+        rc0, out0 = self.s.run([])
+        self.assertIn(".snapshots/deck/manifest.json", out0,
+                      "干跑未报出被排除目录内的残留")
+        self.assertEqual(rc0, 1, "干跑发现残留应 rc=1（如实报告漂移）")
+        self.assertTrue(snap.is_file(), "干跑不得删除任何文件")
+        rc, out = self.s.run(["--confirm", "--purge-runtime"])
+        self.assertFalse(snap.exists(),
+                         "被排除目录内的残留必须能被 --purge-runtime 清理")
+
+    # ── MIR-F4：主同步路径 OSError 零防护 ───────────────────────
+    def test_MIR_F4_sync_oserror_reports_and_exits_nonzero(self):
+        """复制/备份中途 OSError ⇒ 明确报错 + 非零退出（不得把半成品当成功）。"""
+        orig = MS.shutil.copy2
+        def boom(*_a, **_kw):
+            raise OSError(28, "No space left on device")
+        MS.shutil.copy2 = boom
+        try:
+            out_buf, err_buf = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out_buf), \
+                    contextlib.redirect_stderr(err_buf):
+                rc = MS.main(["--confirm"], pkg_root=str(self.s.root))
+        finally:
+            MS.shutil.copy2 = orig
+        out = out_buf.getvalue() + err_buf.getvalue()
+        self.assertNotEqual(rc, 0,
+                            "同步中途 OSError 必须非零退出（不得当成功）")
+        self.assertIn("同步中断", out,
+                      "OSError 必须显式报告中断原因")
+        self.assertIn("No space left on device", out)
+
+    # ── MIR-F5：.mirror_backups 有界（方案 A · N=5）──────────────
+    def _seed_old_backups(self, n=8):
+        bdir = self.s.root / "packages" / ".mirror_backups"
+        bdir.mkdir(parents=True, exist_ok=True)
+        names = [f"2025010{i}-00000{i}" for i in range(1, n + 1)]
+        for name in names:
+            d = bdir / name
+            d.mkdir()
+            (d / "old.txt").write_text(name, encoding="utf-8")
+        return bdir, names
+
+    def test_MIR_F5_backup_retention_keeps_latest_five(self):
+        """同步后时间戳备份目录只保留最新 5 份；非备份项绝不删；审计输出可读。"""
+        bdir, names = self._seed_old_backups(8)
+        # 非备份项（名字不合时间戳格式 / 普通文件）⇒ 一律跳过，绝不删
+        manual = bdir / "manual-notes"
+        manual.mkdir()
+        (manual / "keep.txt").write_text("keep", encoding="utf-8")
+        (bdir / "README.txt").write_text("handmade", encoding="utf-8")
+
+        rc, out = self.s.run(["--confirm"])
+
+        remaining_ts = sorted(p.name for p in bdir.iterdir()
+                              if p.is_dir() and MS.BACKUP_TS_RE.match(p.name))
+        self.assertEqual(len(remaining_ts), 5,
+                         f"备份目录必须只保留最新 5 份，实得 {remaining_ts}")
+        # 本轮同步新建了 1 份（b.txt 被覆盖前备份）⇒ 保留的是最新 4 个旧备份 + 新备份
+        for old in names[:4]:
+            self.assertNotIn(old, remaining_ts, f"旧备份 {old} 应已清理")
+        for old in names[4:]:
+            self.assertIn(old, remaining_ts, f"较新备份 {old} 应保留")
+        self.assertTrue((manual / "keep.txt").is_file(),
+                        "非备份目录绝不能被删")
+        self.assertTrue((bdir / "README.txt").is_file(),
+                        "非备份文件绝不能被删")
+        self.assertIn("删除", out, "审计输出须报告删除了几个")
+        self.assertIn("保留", out, "审计输出须报告保留了哪些")
+        for kept in remaining_ts:
+            self.assertIn(kept, out, f"审计输出须列出保留的备份 {kept}")
+
+    def test_MIR_F5_no_backup_prune_switch_disables_cleanup(self):
+        """--no-backup-prune 显式开关：关闭后一个旧备份都不删。"""
+        bdir, names = self._seed_old_backups(8)
+        rc, out = self.s.run(["--confirm", "--no-backup-prune"])
+        for name in names:
+            self.assertTrue((bdir / name).is_dir(),
+                            f"--no-backup-prune 关闭清理后 {name} 不得被删")
+        self.assertIn("关闭", out, "关闭清理须在输出中明示")
+
+    def test_MIR_F5_help_documents_backup_prune_switch(self):
+        buf = io.StringIO()
+        with self.assertRaises(SystemExit):
+            with contextlib.redirect_stdout(buf):
+                MS.main(["--help"])
+        self.assertIn("--no-backup-prune", buf.getvalue(),
+                      "--help 未说明禁用备份清理的显式开关")
 
 
 class TestProductionNotPolluted(unittest.TestCase):
