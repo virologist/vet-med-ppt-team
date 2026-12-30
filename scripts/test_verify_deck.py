@@ -548,5 +548,225 @@ class TestKeyDataSourceC5(unittest.TestCase):
         self.assertNotIn("（5、", out[0]["detail"])
 
 
+@unittest.skipUnless(PPTX_AVAILABLE, "需要 python-pptx")
+class TestTitleVisibility(unittest.TestCase):
+    """r13（用户裁定①A）：标题字号违规只报告不阻断——终端必须可见，gate 计数不变。"""
+
+    def setUp(self):
+        import shutil
+        self.tmp = tempfile.TemporaryDirectory()
+        self.clean = _make_deck(self.tmp.name, 20)      # 20 页合规课件（course 口径 1 课时 18-28 页）
+        self.small = os.path.join(self.tmp.name, "deck20_smalltitle.pptx")
+        shutil.copy(self.clean, self.small)
+        prs = Presentation(self.small)
+        for p in prs.slides[1].placeholders[0].text_frame.paragraphs:
+            for r in p.runs:
+                r.font.size = Pt(24)                    # < title_min_pt=28
+        prs.save(self.small)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _cli(self, deck):
+        import subprocess
+        return subprocess.run(
+            [sys.executable, str(HERE / "verify_deck.py"), deck, "--hours", "1"],
+            capture_output=True, text=True)
+
+    def test_t20_small_title_visible_in_cli_report(self):
+        p = self._cli(self.small)
+        self.assertEqual(p.returncode, 0, "标题违规不阻断：20 页合规课件仍应通过")
+        self.assertIn("标题字号过小", p.stdout, "终端报告必须让标题违规可见")
+        line = [ln for ln in p.stdout.splitlines() if "标题字号过小" in ln]
+        self.assertEqual(len(line), 1)
+        self.assertTrue(line[0].rstrip().endswith("1"), line[0])
+
+    def test_t21_small_title_does_not_enter_gate(self):
+        r = vd.verify(self.small, hours=1)
+        self.assertEqual(r["stats"].get("small_title"), 1)
+        self.assertNotIn("字号过小(标题)", r["red"])
+        self.assertEqual(r["gate"]["p0"], 0)
+        self.assertEqual(r["gate"]["p1"], 0)
+        self.assertIn("（标题）", " ".join(i["detail"] for i in r["issues"]))
+
+    def test_t22_clean_deck_prints_no_title_line(self):
+        p = self._cli(self.clean)
+        self.assertEqual(p.returncode, 0)
+        self.assertNotIn("标题字号过小", p.stdout, "无违规时不刷噪声行")
+
+
+@unittest.skipUnless(PPTX_AVAILABLE, "需要 python-pptx")
+class TestAudienceReadability(unittest.TestCase):
+    """r13（用户裁定③D）：受众可读性只报告不改判定——schema 机器可读字号 + stats + 终端一行。"""
+
+    def setUp(self):
+        import shutil
+        self.tmp = tempfile.TemporaryDirectory()
+        self.clean = _make_deck(self.tmp.name, 20)
+        self.small = os.path.join(self.tmp.name, "deck20_body16.pptx")
+        shutil.copy(self.clean, self.small)
+        prs = Presentation(self.small)
+        for p in prs.slides[1].placeholders[1].text_frame.paragraphs:
+            for r in p.runs:
+                r.font.size = Pt(16)                    # 12pt 安全下限之上、默认层 18pt 之下
+        prs.save(self.small)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _cli(self, deck, *extra):
+        import subprocess
+        return subprocess.run(
+            [sys.executable, str(HERE / "verify_deck.py"), deck, "--hours", "1", *extra],
+            capture_output=True, text=True)
+
+    def test_t23_default_audience_stat_reports_without_touching_gate(self):
+        r = vd.verify(self.small, hours=1)
+        st = r["stats"]["audience_readability"]
+        self.assertTrue(st["available"])
+        self.assertEqual(st["audience"], "zhiye_benke_benke")
+        self.assertEqual(st["body_floor_pt"], 18.0)
+        self.assertEqual(st["below_floor_runs"], 1)
+        self.assertEqual(st["below_floor_slides"], 1)
+        self.assertEqual(st["unresolved_run_level"], 0)
+        self.assertFalse(st["counts_as_gate"])
+        self.assertFalse(st["fallback"])
+        self.assertEqual(r["red"]["字号过小(正文)"], 0, "16pt 高于 12pt 安全下限，不得进 red")
+        self.assertEqual(r["gate"]["p0"], 0)
+        self.assertEqual(r["gate"]["p1"], 0)
+
+    def test_t24_explicit_audience_changes_floor_only(self):
+        r = vd.verify(self.small, hours=1, audience="dazhuan")
+        st = r["stats"]["audience_readability"]
+        self.assertEqual(st["audience"], "dazhuan")
+        self.assertEqual(st["body_floor_pt"], 20.0)
+        self.assertEqual(st["below_floor_slides"], 20, "18pt 正文全部低于大专 20pt 下限")
+        self.assertGreaterEqual(st["below_floor_runs"], 20)
+        self.assertEqual(r["gate"]["p0"], 0, "只报告：受众下限不进门禁计数")
+        r14 = vd.verify(self.small, hours=1, audience="yanjiusheng")
+        self.assertEqual(r14["stats"]["audience_readability"]["body_floor_pt"], 14.0)
+        self.assertEqual(r14["stats"]["audience_readability"]["below_floor_runs"], 0)
+
+    def test_t25_unknown_audience_falls_back_to_default_with_disclosure(self):
+        r = vd.verify(self.small, hours=1, audience="不存在的层")
+        st = r["stats"]["audience_readability"]
+        self.assertTrue(st["fallback"])
+        self.assertEqual(st["requested"], "不存在的层")
+        self.assertEqual(st["audience"], "zhiye_benke_benke")
+
+    def test_t26_cli_prints_readability_line_and_still_passes(self):
+        p = self._cli(self.small, "--audience", "dazhuan")
+        self.assertEqual(p.returncode, 0, "只报告：受众可读性不阻断")
+        line = [ln for ln in p.stdout.splitlines() if "受众可读性" in ln]
+        self.assertEqual(len(line), 1, p.stdout[-600:])
+        self.assertIn("大专", line[0])
+        self.assertIn("20pt", line[0])
+        self.assertIn("20 页", line[0])
+
+    def test_t27_clean_deck_prints_no_readability_line(self):
+        p = self._cli(self.clean)
+        self.assertEqual(p.returncode, 0)
+        self.assertNotIn("受众可读性", p.stdout, "默认层 18pt 下无违规时不刷噪声行")
+        r = vd.verify(self.clean, hours=1)
+        self.assertEqual(r["stats"]["audience_readability"]["below_floor_runs"], 0)
+
+    def test_t28_schema_carries_machine_readable_body_floor(self):
+        import yaml
+        with open(HERE.parent / "references" / "audience-profile-schema.yaml", encoding="utf-8") as f:
+            sc = yaml.safe_load(f)
+        got = {a["id"]: (a.get("font") or {}).get("body_min_pt") for a in sc["audiences"]}
+        self.assertEqual(got, {"dazhuan": 20, "jiceng_yixian": 20,
+                               "zhiye_benke_benke": 18, "yanjiusheng": 14},
+                         "四层正文字号下限须与 course-profile-defaults.md §4.3 一致")
+
+
+@unittest.skipUnless(PPTX_AVAILABLE, "需要 python-pptx")
+class TestUnknownResolvableStat(unittest.TestCase):
+    """r13（用户裁定⑥B；⑥C 前置门实测否决后的退回方案）：未知字号可解析性只读统计。"""
+
+    def setUp(self):
+        from lxml import etree
+        from pptx.oxml.ns import qn
+        import shutil
+        self.tmp = tempfile.TemporaryDirectory()
+        self.deck = _make_deck(self.tmp.name, 20)
+        # 干净对照副本须先拷出：_make_deck 同参同路径，再调一次会覆盖已改的 self.deck
+        self.clean = os.path.join(self.tmp.name, "clean20.pptx")
+        shutil.copyfile(self.deck, self.clean)
+        prs = Presentation(self.deck)
+        s = prs.slides[1]
+        s.placeholders[1].height = Inches(2.0)          # 腾出下方空位，避免与文本框重叠
+        tb = s.shapes.add_textbox(Inches(1), Inches(4.5), Inches(6), Inches(0.8))
+        tb.text_frame.text = "继承默认文本样式的说明文字"      # 无显式字号、非占位符
+        tb2 = s.shapes.add_textbox(Inches(1), Inches(5.5), Inches(6), Inches(0.8))
+        tb2.text_frame.text = "形状自带 lstStyle 的说明文字"
+        tx = tb2.text_frame._txBody
+        lst = etree.SubElement(tx, qn("a:lstStyle"))
+        tx.remove(lst)
+        tx.insert(1, lst)                                 # bodyPr 之后、a:p 之前
+        d = etree.SubElement(etree.SubElement(lst, qn("a:lvl1pPr")), qn("a:defRPr"))
+        d.set("sz", "2200")
+        prs.save(self.deck)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _cli(self, deck):
+        import subprocess
+        return subprocess.run(
+            [sys.executable, str(HERE / "verify_deck.py"), deck, "--hours", "1"],
+            capture_output=True, text=True)
+
+    def test_t29_unresolved_runs_probed_read_only(self):
+        r = vd.verify(self.deck, hours=1)
+        st = r["stats"]["unknown_font_resolvable"]
+        self.assertEqual(st["unresolved_runs"], 2)
+        self.assertEqual(st["run_level_unresolved"], 2)
+        self.assertEqual(st["fallback_unprobed"], 0)
+        self.assertEqual(st["by_default_text_style"], 1)
+        self.assertEqual(st["by_shape_lst_style"], 1)
+        self.assertEqual(st["still_unknown"], 0)
+        self.assertFalse(st["counts_as_gate"])
+        self.assertEqual(st["sizes"], {"18.0": 1, "22.0": 1})
+        self.assertEqual(r["stats"]["unknown_font"], 2, "判定链不动：未知形状数不变")
+        self.assertEqual(r["red"]["字号过小(正文)"], 0)
+        self.assertEqual(r["gate"]["p0"], 0)
+        self.assertEqual(r["gate"]["p1"], 0)
+
+    def test_t29b_audience_and_probe_stats_use_distinct_keys(self):
+        """对抗审查 A6：两个 stats 不得出现同名不同义的键。
+
+        audience_readability 的未解析数**只含 run 级**（已剔除空 run），
+        unknown_font_resolvable 的未解析数**含兜底路径**（口径含空 run）⇒
+        同名会让读者把两个数当同一个口径。
+        """
+        r = vd.verify(self.deck, hours=1)
+        aud = r["stats"]["audience_readability"]
+        unk = r["stats"]["unknown_font_resolvable"]
+        self.assertIn("unresolved_run_level", aud)
+        self.assertNotIn("unresolved_runs", aud)
+        self.assertIn("unresolved_runs", unk)
+        self.assertEqual(aud["unresolved_run_level"], unk["run_level_unresolved"])
+
+    def test_t30_cli_prints_probe_line(self):
+        p = self._cli(self.deck)
+        self.assertEqual(p.returncode, 0, p.stdout[-500:] + p.stderr[-300:])
+        line = [ln for ln in p.stdout.splitlines() if "可由" in ln]
+        self.assertEqual(len(line), 1, p.stdout[-800:])
+        self.assertIn("不参与判定", line[0])
+        self.assertIn("18.0pt×1", line[0])
+        self.assertIn("22.0pt×1", line[0])
+
+    def test_t31_clean_deck_has_zero_probe_and_no_line(self):
+        r = vd.verify(self.clean, hours=1)
+        st = r["stats"]["unknown_font_resolvable"]
+        self.assertEqual((st["unresolved_runs"], st["by_shape_lst_style"],
+                          st["by_default_text_style"], st["still_unknown"]), (0, 0, 0, 0))
+        self.assertEqual(st["sizes"], {})
+        p = self._cli(self.clean)
+        self.assertEqual(p.returncode, 0)
+        self.assertNotIn("可由", p.stdout)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

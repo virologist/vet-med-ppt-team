@@ -114,6 +114,56 @@ _FALLBACK = {
 _RULES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            "..", "config", "visual-rules.yaml")
 
+# r13（用户裁定③D）：受众分层单一数据源——只用于「受众可读性」统计（只报告）。
+_AUDIENCE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              "..", "references", "audience-profile-schema.yaml")
+
+
+def _load_audience_schema():
+    """读 references/audience-profile-schema.yaml；失败返回 None（统计不可用，裁判照常）。"""
+    try:
+        import yaml
+        with open(_AUDIENCE_PATH, encoding="utf-8") as f:
+            sc = yaml.safe_load(f)
+        return sc if isinstance(sc, dict) else None
+    except Exception:
+        return None
+
+
+def _resolve_audience(audience=None):
+    """确定受众层与该层正文字号下限（r13 用户裁定③D）。
+
+    返回 dict（audience/name/display/body_floor_pt/requested/fallback），或 None
+    （schema 不可用 / 该层无 font.body_min_pt ⇒ 统计不可用，裁判照常）。
+    未知受众 id/别名 ⇒ 回落默认层并如实标 fallback=True（不静默换层）。
+    """
+    sc = _load_audience_schema()
+    if not sc:
+        return None
+    auds = [a for a in (sc.get("audiences") or []) if isinstance(a, dict)]
+    if not auds:
+        return None
+    want = str(audience).strip() if audience is not None else ""
+    hit, fallback = None, False
+    if want:
+        wl = want.lower()
+        for a in auds:
+            names = [a.get("id"), a.get("name"), a.get("display")] + list(a.get("aliases") or [])
+            if any(str(n).strip().lower() == wl for n in names if n):
+                hit = a
+                break
+        if hit is None:
+            fallback = True
+    if hit is None:
+        hit = next((a for a in auds if a.get("is_default")), None) or auds[0]
+    try:
+        floor = float((hit.get("font") or {}).get("body_min_pt"))
+    except (TypeError, ValueError):
+        return None
+    return {"audience": hit.get("id"), "name": hit.get("name"), "display": hit.get("display"),
+            "body_floor_pt": floor, "requested": want or None, "fallback": fallback}
+
+
 def _hpr_table(raw):
     """把 yaml 的 `{1: [18, 28], ...}` 规整为 `{float(课时): (下限, 上限)}`。
 
@@ -491,6 +541,84 @@ def _shape_run_pairs(shape, slide):
     return pairs, empty
 
 
+def _probe_extended_sz(para, shape, slide):
+    """只读探测（r13 用户裁定⑥B）：对 `_resolve_run_sz` 解析不出的 run，试扩展链——
+    形状自身 txBody/a:lstStyle → presentation.xml 的 p:defaultTextStyle。
+    返回 (pt, source)；仍取不到返回 (None, None)。
+    **不参与任何判定**：只写 stats.unknown_font_resolvable，供日后是否升级判定链决策。
+    """
+    try:
+        level = int(para.level or 0)
+    except Exception:
+        level = 0
+    level = max(0, min(level, 8))
+    try:
+        lst = shape.text_frame._txBody.find(qn("a:lstStyle"))
+        if lst is not None:
+            pt = _sz_from_defrpr(lst.find(qn("a:lvl%dpPr" % (level + 1))))
+            if pt is not None:
+                return pt, "shape_lst_style"
+    except Exception:
+        pass
+    try:
+        prs = slide.part.package.presentation_part.presentation
+        cache = getattr(prs, "_vetmed_dts_cache", None)
+        if cache is None:
+            cache = {}
+            dts = prs._element.find(qn("p:defaultTextStyle"))
+            if dts is not None:
+                for i in range(1, 10):
+                    pt = _sz_from_defrpr(dts.find(qn("a:lvl%dpPr" % i)))
+                    if pt is not None:
+                        cache[i - 1] = pt
+            try:
+                prs._vetmed_dts_cache = cache
+            except Exception:
+                pass
+        pt = cache.get(level)
+        if pt is not None:
+            return pt, "default_text_style"
+    except Exception:
+        pass
+    return None, None
+
+
+def _probe_unresolved_runs(shape, slide):
+    """对本形状内 `_resolve_run_sz` 解析不出的非空 run 逐个探测扩展链。
+    返回 [(pt_or_None, source_or_None), ...]；与 run_pairs 的 None 判定同口径。
+    """
+    out = []
+    if not shape.has_text_frame:
+        return out
+    for para in shape.text_frame.paragraphs:
+        for run in para.runs:
+            if not (run.text or "").strip():
+                continue
+            try:
+                if _resolve_run_sz(para, run, shape, slide) is not None:
+                    continue
+            except Exception:
+                pass
+            out.append(_probe_extended_sz(para, shape, slide))
+    return out
+
+
+def _fallback_unprobed(pairs, unresolved):
+    """兜底路径（run_pairs 缺失）里「未探测的可见 run」计数——r13（⑥B）。
+
+    口径澄清（对抗审查 A6/B6 同型）：形状级 `unresolved_runs`（`_shape_font_sizes`）
+    **含空 run**（投影不可见），而 run 级口径**已剔除空 run**⇒两者直接相加会高估
+    still_unknown。故分三种情形：
+      · pairs == []  ⇒ 该形状**没有可见 run**（未解析只可能来自空 run）⇒ 计 0；
+      · pairs is None ⇒ 构成未知（run 级提取异常）⇒ 按形状级 unresolved 计入，
+        并由 stats 的 `fallback_unprobed` 字段标注「口径含空 run」；
+      · pairs 非空   ⇒ 走 run 级路径，本函数不适用（返回 0）。
+    """
+    if pairs is None:
+        return int(unresolved or 0)
+    return 0
+
+
 def _is_note_candidate(text):
     """图注/来源判定：命中来源语义关键词 + 长度不超过图注上限 → 按低阈值。
 
@@ -803,6 +931,8 @@ def _extract_shape(shape, slide):
         "colors": set(), "is_pic": False,
         # v3.5.1：run 级粒度（None = 未取到，判据回退形状级 min）
         "run_pairs": None, "empty_runs": 0,
+        # r13（用户裁定⑥B）：未知 run 的扩展链探测结果，只读统计
+        "unresolved_probe": [],
         # v3.16.0：是否标题占位符（主框密度的排除项；不参与此前的任何判据）
         "is_title_ph": False,
     }
@@ -841,6 +971,11 @@ def _extract_shape(shape, slide):
         except Exception:
             a["run_pairs"], a["empty_runs"] = None, 0
         try:
+            if any(pt is None for _t, pt in (a["run_pairs"] or [])):
+                a["unresolved_probe"] = _probe_unresolved_runs(shape, slide)
+        except Exception:
+            a["unresolved_probe"] = []
+        try:
             a["colors"] = _shape_colors(shape)
         except Exception:
             a["colors"] = set()
@@ -866,6 +1001,9 @@ def _extract_sp_xml(elm):
          "rect": None, "sizes": [], "unresolved_runs": 0,
          "colors": set(), "is_pic": False,
          "run_pairs": None, "empty_runs": 0,
+         # r13（对抗审查 A7）：主路径适配器声明了本键，XML 兜底适配器也必须声明
+         # ——否则新增字段在兜底路径「漏声明」，消费侧只能靠 .get() 兜底。
+         "unresolved_probe": [],
          "is_title_ph": False}          # v3.16.0
     try:
         a["is_title_ph"] = _xml_is_title_ph(elm)
@@ -951,6 +1089,7 @@ def _slide_shape_adapters(slide, stats):
                                  "rect": _r, "sizes": [], "unresolved_runs": 0,
                                  "colors": set(), "is_pic": True,
                                  "run_pairs": None, "empty_runs": 0,
+                                 "unresolved_probe": [],
                                  "is_title_ph": False})
                 continue
         except Exception:
@@ -1150,7 +1289,7 @@ def _count_by_level(red, unknown_out=None):
     return p0, p1
 
 
-def verify(path, hours=3, strict=False, caliber=None):
+def verify(path, hours=3, strict=False, caliber=None, audience=None):
     """机械裁判主函数。
 
     v3.16.0 新增 `caliber` 入参：`None`=取 yaml `page_caliber_default`（当前 "course"），
@@ -1184,6 +1323,17 @@ def verify(path, hours=3, strict=False, caliber=None):
         "bleed_decor": 0, "parse_errors": 0, "xml_fallback_slides": 0,
         "machine_notes": 0,
     }
+    # r13（用户裁定③D）：受众可读性统计计数器——只报告，不参与任何判定。
+    _aud = _resolve_audience(audience)
+    _aud_floor = _aud["body_floor_pt"] if _aud else None
+    _aud_below = 0
+    _aud_slides = set()
+    _aud_unresolved_runs = 0
+    # r13（用户裁定⑥B）：未知字号可解析性只读统计——判定链不动，unknown_font 口径不变。
+    _unk_by_lst = 0
+    _unk_by_dts = 0
+    _unk_sizes = {}
+    _unk_unprobed = 0
 
     visible = []
     for idx, slide in enumerate(prs.slides, 1):
@@ -1251,6 +1401,7 @@ def verify(path, hours=3, strict=False, caliber=None):
                 for txt, pt in pairs:
                     if pt is None:
                         unresolved += 1
+                        _aud_unresolved_runs += 1
                         continue
                     is_note = _is_note_candidate(txt)
                     # v3.19.0：标题占位符的 run 用 title_min_pt 阈值（此前标题字号
@@ -1274,6 +1425,10 @@ def verify(path, hours=3, strict=False, caliber=None):
                     else:
                         limit = THRESHOLD["body_min_pt"]
                         kind = "正文"
+                    # r13（用户裁定③D）：受众可读性——正文 run 低于该层 §4.3 下限的只报告。
+                    if kind == "正文" and _aud_floor is not None and pt < _aud_floor:
+                        _aud_below += 1
+                        _aud_slides.add(idx)
                     if pt < limit:
                         if is_title:
                             # r11 评审（JD-F1）：标题字号违规只记 stats/issues、
@@ -1291,6 +1446,16 @@ def verify(path, hours=3, strict=False, caliber=None):
                             "detail": f"{pt}pt < {limit}pt（{kind}）",
                             "snippet": txt[:30],
                         })
+                # r13（用户裁定⑥B）：只读统计——未知 run 若走扩展链（形状 lstStyle →
+                # defaultTextStyle）能否解析；判定与 unknown_font 口径一律不动。
+                for _ppt, _src in (a.get("unresolved_probe") or []):
+                    if _src == "shape_lst_style":
+                        _unk_by_lst += 1
+                    elif _src == "default_text_style":
+                        _unk_by_dts += 1
+                    if _ppt is not None:
+                        _k = f"{_ppt:.1f}"
+                        _unk_sizes[_k] = _unk_sizes.get(_k, 0) + 1
                 if unresolved:
                     # 按形状记一次 P3「未知」，与旧口径可比（旧口径整框只记一次）
                     stats["unknown_font"] += 1
@@ -1305,6 +1470,9 @@ def verify(path, hours=3, strict=False, caliber=None):
                         })
                 continue
             # 兜底：未取到 run 配对（XML 路径异常等）→ 沿用 v2.2.0 形状级 min 判据
+            # r13（⑥B）：兜底路径的未解析 run 未被探测，如实计入（口径见 _fallback_unprobed）。
+            _unk_unprobed += _fallback_unprobed(a.get("run_pairs"),
+                                                a.get("unresolved_runs"))
             if not a["sizes"]:
                 if a["unresolved_runs"]:
                     stats["unknown_font"] += 1
@@ -1346,6 +1514,10 @@ def verify(path, hours=3, strict=False, caliber=None):
                     "detail": f"{min_s}pt 且 {a['unresolved_runs']} 个 run 字号未解析（strict）",
                     "snippet": txt[:30],
                 })
+            # r13（用户裁定③D）：形状级兜底路径同样计入受众可读性（按形状计 1 个单元）。
+            if not is_footer and not is_note and _aud_floor is not None and min_s < _aud_floor:
+                _aud_below += 1
+                _aud_slides.add(idx)
 
         # ---------- 2. 越界（只判有文本的元素；无文本装饰按"出血设计"放行）----------
         tol = EMU_PER_INCH * 0.25
@@ -1567,6 +1739,32 @@ def verify(path, hours=3, strict=False, caliber=None):
     stats["note_coverage"] = note_cov
     stats["machine_note_pages"] = stats["machine_notes"]
     stats["machine_note_ratio"] = machine_ratio
+    # r13（用户裁定③D）：受众可读性统计——只报告；red / gate / 退出码一律不受它影响。
+    stats["audience_readability"] = (
+        {"available": True, "audience": _aud["audience"], "name": _aud["name"],
+         "body_floor_pt": _aud_floor, "below_floor_runs": _aud_below,
+         "below_floor_slides": len(_aud_slides),
+         # r13（对抗审查 A6）：本键**只含 run 级**未解析（已剔除空 run）⇒ 与
+         # stats.unknown_font_resolvable.unresolved_runs（run 级 + 兜底）不同口径，
+         # 故键名带 run_level 后缀，避免同名不同义。
+         "unresolved_run_level": _aud_unresolved_runs,
+         "counts_as_gate": False, "requested": _aud["requested"], "fallback": _aud["fallback"]}
+        if _aud else {"available": False, "counts_as_gate": False,
+                      "reason": "audience schema 不可用或该层无 font.body_min_pt"})
+    # r13（用户裁定⑥B）：未知字号可解析性——只读统计，不参与 red / gate / 退出码。
+    #   unresolved_runs = run 级未解析（已剔除空 run）+ 兜底路径未探测（口径含空 run，
+    #   见 fallback_unprobed）；still_unknown 为两者之差。
+    _unk_total = _aud_unresolved_runs + _unk_unprobed
+    stats["unknown_font_resolvable"] = {
+        "unresolved_runs": _unk_total,
+        "run_level_unresolved": _aud_unresolved_runs,
+        "fallback_unprobed": _unk_unprobed,
+        "by_shape_lst_style": _unk_by_lst,
+        "by_default_text_style": _unk_by_dts,
+        "still_unknown": max(0, _unk_total - _unk_by_lst - _unk_by_dts),
+        "sizes": dict(sorted(_unk_sizes.items(), key=lambda kv: float(kv[0]))),
+        "counts_as_gate": False,
+    }
 
     # ── B24③：fix_class 汇总（供施工清单分流与人工挂账统计）───────────────
     _fc_counts = {}
@@ -1853,6 +2051,10 @@ def main():
                          "数值同源 references/course-profile-defaults.md#2）。"
                          "不加此参数时不改变任何历史复验结论。")
     ap.add_argument("--json", help="输出 JSON 报告路径")
+    ap.add_argument("--audience", default=None,
+                    help="受众层 id / 层名 / 别名（references/audience-profile-schema.yaml）——"
+                         "只影响「受众可读性」统计（低于该层 §4.3 正文字号下限的正文 run 数 / 页数，"
+                         "只报告）；缺省取默认层。不改变 red / gate / 退出码")
     ap.add_argument("--strict", action="store_true",
                     help="严格模式：未解析字号额外计入 issues 供人工复核"
                          "（不判 P0 不阻断——落 gate.p3；r11 评审 JD-F2 如实化）")
@@ -1909,7 +2111,7 @@ def main():
         sys.exit(0 if r.get("verdict") == "pass" else 1)
 
     try:
-        r = verify(a.deck, a.hours, a.strict, a.caliber)
+        r = verify(a.deck, a.hours, a.strict, a.caliber, getattr(a, "audience", None))
     except Exception as e:
         # v2.0.0：致命错误退出码 4（不再与 P1 的 2 混淆）
         # v2.2.0：必须打印 traceback —— 只打一行信息时，主理人无法区分
@@ -1964,6 +2166,14 @@ def main():
     else:
         print(f"    └ 机器草稿 0 页（备注均为人工/AI-协作产出）")
     print(f"  ⚪ P3 明示（继承未取到/解析异常/装饰出血）  {g['p3']}")
+    # r13（用户裁定⑥B）：未知字号的可解析性只读统计——只报告，不参与判定。
+    _unk_st = s.get("unknown_font_resolvable") or {}
+    _unk_ok = (int(_unk_st.get("by_shape_lst_style") or 0)
+               + int(_unk_st.get("by_default_text_style") or 0))
+    if _unk_ok:
+        _sz_txt = "、".join(f"{k}pt×{v}" for k, v in (_unk_st.get("sizes") or {}).items())
+        print(f"    └ 未知字号中 {_unk_ok} 个 run 可由形状 lstStyle / defaultTextStyle 解析"
+              f"（只读统计，不参与判定）：{_sz_txt}")
     if s["xml_fallback_slides"]:
         print(f"  ⚠ XML 兜底解析页数：{s['xml_fallback_slides']}（该页部分形状经原始XML判定）")
     if s["parse_errors"]:
@@ -1973,6 +2183,23 @@ def main():
     for k, v in r["red"].items():
         flag = "🟢" if v == 0 else "🔴"
         print(f"  {flag} {k:16s} {v}")
+
+    # r13（用户裁定①A）：标题字号违规维持「只报告不阻断」（r1 口径），但终端必须可见——
+    # 此前只有 JSON 里有 stats.small_title，读者在报告里看不到（r11 JD-F1 的可见性缺口）。
+    _small_title = int(s.get("small_title", 0) or 0)
+    if _small_title:
+        print(f"  ⚪ 标题字号过小（<{THRESHOLD['title_min_pt']:g}pt，只报告不阻断、不进门禁计数）"
+              f"  {_small_title}")
+
+    # r13（用户裁定③D）：受众可读性——只报告，不进门禁计数、不改退出码。
+    _aud_st = s.get("audience_readability") or {}
+    if _aud_st.get("fallback"):
+        print(f"⚠ 未知受众「{_aud_st.get('requested')}」——受众可读性统计回落默认层"
+              f"「{_aud_st.get('name')}」", file=sys.stderr)
+    if _aud_st.get("available") and _aud_st.get("below_floor_runs"):
+        print(f"  ⚪ 受众可读性（{_aud_st['name']}，正文 <{_aud_st['body_floor_pt']:g}pt）"
+              f"  {_aud_st['below_floor_runs']} 处 / {_aud_st['below_floor_slides']} 页"
+              f"（只报告，不进门禁计数）")
 
     # v3.16.0：建议级（rubric）——明确"不计门禁"，避免读者把它当红灯去清
     rubric = r.get("rubric") or []
@@ -2009,6 +2236,8 @@ def main():
             # v3.16.0：口径与实际使用的区间入溯源块——复验时能反推"这条结论按哪张页数表出的"
             "caliber_arg": a.caliber,
             "caliber_used": s["caliber"],
+            "audience_arg": getattr(a, "audience", None),
+            "audience_used": (_aud_st or {}).get("audience"),
             "page_range_used": s["page_range"],
             "page_caliber_default": THRESHOLD.get("page_caliber_default"),
             "thresholds": os.path.abspath(_RULES_PATH),
