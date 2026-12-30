@@ -295,11 +295,22 @@ class TestFixFontJudgeParity(unittest.TestCase):
         self.assertEqual(details[0]["from_pt"], 10.0)
 
     def test_T18_unresolvable_size_counted_unresolved(self):
+        """整条解析链（含 r16 ⑥C 的形状 lstStyle / defaultTextStyle）都取不到字号。
+
+        r16 ⑥C：解析链并入 defaultTextStyle 后，本用例的前提「整条链都取不到」**已过时**
+        ——默认模板 dts lvl1=18pt ⇒ 裸 run 解析出 18pt（≥12pt 下限）⇒ 修复器静默放行。
+        修正手法与 verify_deck t30 同款：**删掉 presentation.xml 的 defaultTextStyle**，
+        制造真残余 ⇒ 修复器记 font_unresolved 且不写盘（哨兵语义保持不变）。
+        """
+        from pptx.oxml.ns import qn
         prs = Presentation()
         slide = prs.slides.add_slide(prs.slide_layouts[6])
         box = slide.shapes.add_textbox(Pt(50), Pt(50), Pt(600), Pt(100))
         run = box.text_frame.paragraphs[0].add_run()
-        run.text = BODY_TEXT               # 整条解析链都取不到字号
+        run.text = BODY_TEXT               # 连扩展链都取不到字号（删 dts 后）
+        dts = prs._element.find(qn("p:defaultTextStyle"))
+        self.assertIsNotNone(dts, "默认模板应有 p:defaultTextStyle")
+        prs._element.remove(dts)
         stats, details = ds.fix_font(prs, RULES)
         self.assertIsNone(run.font.size)
         self.assertEqual(stats["changed"], 0)
