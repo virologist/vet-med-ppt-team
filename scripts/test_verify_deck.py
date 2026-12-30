@@ -117,6 +117,49 @@ def _make_rubric_deck(tmp):
     return p
 
 
+def _set_shape_lststyle(shape, sz_cp, level=1):
+    """给形状 txBody 挂/改 a:lstStyle 的 lvlNpPr/defRPr@sz（百磅分之 pt）。
+    位置约束：a:lstStyle 必须在 a:bodyPr 之后、a:p 之前（t29 setUp 同款手法）。"""
+    from lxml import etree
+    from pptx.oxml.ns import qn
+    tx = shape.text_frame._txBody
+    lst = tx.find(qn("a:lstStyle"))
+    if lst is None:
+        lst = etree.SubElement(tx, qn("a:lstStyle"))
+        tx.remove(lst)
+        tx.insert(1, lst)
+    for e in lst.findall(qn("a:lvl%dpPr" % level)):
+        lst.remove(e)
+    ppr = etree.Element(qn("a:lvl%dpPr" % level))
+    d = etree.SubElement(ppr, qn("a:defRPr"))
+    d.set("sz", str(sz_cp))
+    # OOXML 要求 a:lvlNpPr 按级**升序**排列 ⇒ 按 level 插入到正确位置（对抗审查：
+    # 先插 lvl2 再插 lvl1 会产出乱序 XML，XML 良构但违反 schema 序）。
+    pos = len(lst)
+    for i, child in enumerate(lst):
+        tag = child.tag.split("}")[-1]
+        if tag.startswith("lvl") and tag[3:].isdigit() and int(tag[3:]) > level:
+            pos = i
+            break
+    lst.insert(pos, ppr)
+
+
+def _set_dts(prs, sz_cp, level=1):
+    """改 presentation.xml p:defaultTextStyle（python-pptx 默认模板自带，lvl1=18pt）
+    的 lvlNpPr/defRPr@sz——只改属性不插节点。"""
+    from lxml import etree
+    from pptx.oxml.ns import qn
+    dts = prs._element.find(qn("p:defaultTextStyle"))
+    assert dts is not None, "默认模板应有 p:defaultTextStyle"
+    ppr = dts.find(qn("a:lvl%dpPr" % level))
+    if ppr is None:
+        ppr = etree.SubElement(dts, qn("a:lvl%dpPr" % level))
+    d = ppr.find(qn("a:defRPr"))
+    if d is None:
+        d = etree.SubElement(ppr, qn("a:defRPr"))
+    d.set("sz", str(sz_cp))
+
+
 @unittest.skipUnless(PPTX_AVAILABLE, "需要 python-pptx")
 class TestCaliber(unittest.TestCase):
     """F1：页数双口径。"""
@@ -682,7 +725,9 @@ class TestAudienceReadability(unittest.TestCase):
 
 @unittest.skipUnless(PPTX_AVAILABLE, "需要 python-pptx")
 class TestUnknownResolvableStat(unittest.TestCase):
-    """r13（用户裁定⑥B；⑥C 前置门实测否决后的退回方案）：未知字号可解析性只读统计。"""
+    """r16（用户裁定⑥C 并入后重述）：unknown_font_resolvable 从「r13 只读统计」
+    退化为**残余指标**——衡量连完整扩展链（形状 lstStyle→版式→母版→defaultTextStyle）
+    都解析不了的 run。r13 时代本类断言的「探针可解析但判定不动」口径已随 ⑥C 并入翻转。"""
 
     def setUp(self):
         from lxml import etree
@@ -717,19 +762,38 @@ class TestUnknownResolvableStat(unittest.TestCase):
             [sys.executable, str(HERE / "verify_deck.py"), deck, "--hours", "1"],
             capture_output=True, text=True)
 
-    def test_t29_unresolved_runs_probed_read_only(self):
+    def test_t29_extension_chain_resolved_and_judged_after_merge(self):
+        """r16（⑥C）本夹具两 run 并入后走判定链：tb→defaultTextStyle(18pt)、
+        tb2→形状 lstStyle(22pt)，均 ≥12pt ⇒ 合规、unknown_font 清零；探针统计（残余口径）同为 0。"""
         r = vd.verify(self.deck, hours=1)
         st = r["stats"]["unknown_font_resolvable"]
-        self.assertEqual(st["unresolved_runs"], 2)
-        self.assertEqual(st["run_level_unresolved"], 2)
+        self.assertEqual(st["unresolved_runs"], 0, "扩展链并入后，本夹具两个 run 都应解析")
+        self.assertEqual(st["run_level_unresolved"], 0)
         self.assertEqual(st["fallback_unprobed"], 0)
-        self.assertEqual(st["by_default_text_style"], 1)
-        self.assertEqual(st["by_shape_lst_style"], 1)
-        self.assertEqual(st["still_unknown"], 0)
+        self.assertEqual((st["by_default_text_style"], st["by_shape_lst_style"],
+                          st["still_unknown"]), (0, 0, 0))
         self.assertFalse(st["counts_as_gate"])
-        self.assertEqual(st["sizes"], {"18.0": 1, "22.0": 1})
-        self.assertEqual(r["stats"]["unknown_font"], 2, "判定链不动：未知形状数不变")
-        self.assertEqual(r["red"]["字号过小(正文)"], 0)
+        self.assertEqual(st["sizes"], {}, "残余口径：可解析的 run 不进 sizes")
+        self.assertEqual(r["stats"]["unknown_font"], 0, "可解析 run 零残留")
+        # 精确值哨兵（对抗审查：重写 t29 时丢了「解析值是多少」的钉子）——
+        # 18.0/22.0 来自 defaultTextStyle lvl1 与形状 lstStyle lvl1 的**原值**，
+        # 百磅分之 pt → pt 换算错一位（如按 1000 除）会立刻被此断言抓住。
+        _prs = Presentation(self.deck)
+        _s = _prs.slides[1]
+        _sizes = []
+        for _sh in _s.shapes:
+            if not _sh.has_text_frame:
+                continue
+            for _para in _sh.text_frame.paragraphs:
+                for _run in _para.runs:
+                    if not (_run.text or "").strip():
+                        continue
+                    _pt = vd._resolve_run_sz(_para, _run, _sh, _s)
+                    if _pt is not None:
+                        _sizes.append(round(_pt, 1))
+        self.assertIn(18.0, _sizes, "defaultTextStyle lvl1=18pt 的换算哨兵")
+        self.assertIn(22.0, _sizes, "形状 lstStyle lvl1=22pt 的换算哨兵")
+        self.assertEqual(r["red"]["字号过小(正文)"], 0, "18pt/22pt 均高于 12pt 红线")
         self.assertEqual(r["gate"]["p0"], 0)
         self.assertEqual(r["gate"]["p1"], 0)
 
@@ -748,14 +812,33 @@ class TestUnknownResolvableStat(unittest.TestCase):
         self.assertIn("unresolved_runs", unk)
         self.assertEqual(aud["unresolved_run_level"], unk["run_level_unresolved"])
 
-    def test_t30_cli_prints_probe_line(self):
-        p = self._cli(self.deck)
-        self.assertEqual(p.returncode, 0, p.stdout[-500:] + p.stderr[-300:])
-        line = [ln for ln in p.stdout.splitlines() if "可由" in ln]
-        self.assertEqual(len(line), 1, p.stdout[-800:])
-        self.assertIn("不参与判定", line[0])
-        self.assertIn("18.0pt×1", line[0])
-        self.assertIn("22.0pt×1", line[0])
+    def test_t30_residual_unresolvable_reports_in_cli(self):
+        """残余口径：删掉 presentation.xml 的 defaultTextStyle，裸文本框 run 连扩展链
+        也解析不了 ⇒ 仍计 unknown_font（P3），CLI 打印**残余行**（r13 的「可解析」行
+        随 ⑥C 并入退场——探针与判定链共用同一实现，不再可能给出不同答案）。"""
+        p = os.path.join(self.tmp.name, "residual.pptx")
+        import shutil as _sh
+        _sh.copyfile(self.clean, p)
+        prs = Presentation(p)
+        s = prs.slides[1]
+        s.placeholders[1].height = Inches(2.0)
+        tb = s.shapes.add_textbox(Inches(1), Inches(4.5), Inches(6), Inches(0.8))
+        tb.text_frame.text = "删掉全局默认后无法解析的说明文字"
+        from pptx.oxml.ns import qn as _qn
+        dts = prs._element.find(_qn("p:defaultTextStyle"))
+        self.assertIsNotNone(dts)
+        prs._element.remove(dts)
+        prs.save(p)
+        r = vd.verify(p, hours=1)
+        self.assertEqual(r["stats"]["unknown_font"], 1)
+        st = r["stats"]["unknown_font_resolvable"]
+        self.assertEqual(st["unresolved_runs"], 1)
+        self.assertEqual(st["still_unknown"], 1, "扩展链也解析不了 ⇒ 残留")
+        proc = self._cli(p)
+        self.assertEqual(proc.returncode, 0, proc.stdout[-500:] + proc.stderr[-300:])
+        line = [ln for ln in proc.stdout.splitlines() if "仍无法解析" in ln]
+        self.assertEqual(len(line), 1, proc.stdout[-800:])
+        self.assertNotIn("可由", proc.stdout, "r13 的「可解析」行已随 ⑥C 退场")
 
     def test_t31_clean_deck_has_zero_probe_and_no_line(self):
         r = vd.verify(self.clean, hours=1)
@@ -766,6 +849,177 @@ class TestUnknownResolvableStat(unittest.TestCase):
         p = self._cli(self.clean)
         self.assertEqual(p.returncode, 0)
         self.assertNotIn("可由", p.stdout)
+        self.assertNotIn("仍无法解析", p.stdout)
+
+
+class TestExtensionChainMerged(unittest.TestCase):
+    """r16（用户裁定⑥C）：扩展链并入判定链。
+
+    此前（⑥B 只读统计时代）形状 lstStyle / presentation defaultTextStyle 解析出的字号
+    **不参与判定**——「未知不判」把真实渲染过小的文本放行＝假绿（r13 前置门：477 份实测
+    2 份共 153 条真实 P0 被放行）。并入后按解析字号判定。
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_t32_shape_lststyle_size_is_judged(t32self):
+        """形状 lstStyle 10pt < 12pt 正文红线 ⇒ 判 P0（此前判「未知」不判错＝假绿）。"""
+        p = _make_deck(t32self.tmp.name, 20)
+        prs = Presentation(p)
+        s = prs.slides[1]
+        s.placeholders[1].height = Inches(2.0)
+        tb = s.shapes.add_textbox(Inches(1), Inches(4.5), Inches(6), Inches(0.8))
+        tb.text_frame.text = "形状级样式的极小正文"
+        _set_shape_lststyle(tb, 1000)
+        prs.save(p)
+        r = vd.verify(p, hours=1)
+        t32self.assertEqual(r["red"]["字号过小(正文)"], 1)
+        t32self.assertEqual(r["gate"]["p0"], 1)
+        t32self.assertEqual(r["stats"]["unknown_font"], 0, "可解析 run 不得再计 unknown")
+
+    def test_t33_default_text_style_size_is_judged(t33self):
+        """presentation defaultTextStyle 9pt 下的裸文本框 run ⇒ 解析 9pt 判 P0。"""
+        p = _make_deck(t33self.tmp.name, 20)
+        prs = Presentation(p)
+        from pptx.oxml.ns import qn as _qn
+        from lxml import etree as _et
+        dts = prs._element.find(_qn("p:defaultTextStyle"))
+        t33self.assertIsNotNone(dts)
+        ppr = dts.find(_qn("a:lvl1pPr"))
+        if ppr is None:
+            ppr = _et.SubElement(dts, _qn("a:lvl1pPr"))
+        d = ppr.find(_qn("a:defRPr"))
+        if d is None:
+            d = _et.SubElement(ppr, _qn("a:defRPr"))
+        d.set("sz", "900")
+        s = prs.slides[1]
+        s.placeholders[1].height = Inches(2.0)
+        tb = s.shapes.add_textbox(Inches(1), Inches(4.5), Inches(6), Inches(0.8))
+        tb.text_frame.text = "全局默认样式的极小正文"
+        prs.save(p)
+        r = vd.verify(p, hours=1)
+        t33self.assertEqual(r["red"]["字号过小(正文)"], 1)
+        t33self.assertEqual(r["gate"]["p0"], 1)
+        t33self.assertEqual(r["stats"]["unknown_font"], 0)
+
+    def test_t34_shape_lststyle_beats_default_text_style(t34self):
+        """链序守卫：形状 lstStyle(20pt) 必须压过 defaultTextStyle(9pt 陷阱)。"""
+        p = _make_deck(t34self.tmp.name, 20)
+        prs = Presentation(p)
+        from pptx.oxml.ns import qn as _qn
+        from lxml import etree as _et
+        dts = prs._element.find(_qn("p:defaultTextStyle"))
+        ppr = dts.find(_qn("a:lvl1pPr"))
+        d = ppr.find(_qn("a:defRPr"))
+        d.set("sz", "900")
+        s = prs.slides[1]
+        s.placeholders[1].height = Inches(2.0)
+        tb = s.shapes.add_textbox(Inches(1), Inches(4.5), Inches(6), Inches(0.8))
+        tb.text_frame.text = "形状样式优先于全局默认"
+        _set_shape_lststyle(tb, 2000)
+        prs.save(p)
+        r = vd.verify(p, hours=1)
+        t34self.assertEqual(r["red"]["字号过小(正文)"], 0, "形状级 20pt 被 dts 9pt 污染 ⇒ 链序错误")
+        t34self.assertEqual(r["stats"]["unknown_font"], 0)
+
+    def test_t35_placeholder_uses_master_before_dts(t35self):
+        """链序守卫：占位符裸 run 必须先走版式/母版（≥12pt），绝不直接掉进 dts 9pt 陷阱
+        （r13 前置门 +149 的场景族：无 type 占位符 + otherStyle 无 sz。修复不是跳过 dts，
+        而是保证占位符先吃满版式/母版层级——该 deck 的 +149 是**真实渲染 10pt**，
+        OOXML 继承链的答案就是 defaultTextStyle；本守卫只钉「先版式/母版后 dts」的顺序）。"""
+        p = _make_deck(t35self.tmp.name, 20)
+        prs = Presentation(p)
+        from pptx.oxml.ns import qn as _qn
+        from lxml import etree as _et
+        dts = prs._element.find(_qn("p:defaultTextStyle"))
+        ppr = dts.find(_qn("a:lvl1pPr"))
+        d = ppr.find(_qn("a:defRPr"))
+        d.set("sz", "900")
+        s = prs.slides[1]
+        tf = s.placeholders[1].text_frame
+        for para in tf.paragraphs:
+            for r_ in para.runs:
+                r_.font.size = None
+        prs.save(p)
+        r = vd.verify(p, hours=1)
+        t35self.assertEqual(r["red"]["字号过小(正文)"], 0, "占位符 run 掉进 dts 陷阱 ⇒ 链序错误")
+        t35self.assertEqual(r["stats"]["unknown_font"], 0)
+        prs2 = Presentation(p)
+        s2 = prs2.slides[1]
+        for para in s2.placeholders[1].text_frame.paragraphs:
+            for run in para.runs:
+                pt = vd._resolve_run_sz(para, run, s2.placeholders[1], s2)
+                t35self.assertIsNotNone(pt, "裸 run 应能解析")
+                t35self.assertNotEqual(pt, 9.0, "占位符 run 不得解析成 dts 陷阱值")
+                t35self.assertGreaterEqual(pt, 12.0)
+
+    def test_t37_lststyle_missing_level_falls_back_to_lower_level(t37self):
+        """对抗审查探针 B（真缺陷，已修）：形状 lstStyle 只声明 lvl1=10pt、段落 level=2
+        ⇒ 必须回退该形状的 lvl1=10pt，**不得**跳过形状去拿 dts 的 18pt
+        （否则真实渲染 10pt 的 run 被判 18pt = 假绿）。"""
+        p = _make_deck(t37self.tmp.name, 20)
+        prs = Presentation(p)
+        s = prs.slides[1]
+        s.placeholders[1].height = Inches(2.0)
+        tb = s.shapes.add_textbox(Inches(1), Inches(4.5), Inches(6), Inches(0.8))
+        tb.text_frame.text = "只有 lvl1 声明的段落"
+        _set_shape_lststyle(tb, 1000)                      # 只有 lvl1=10pt
+        para = tb.text_frame.paragraphs[0]
+        para.level = 2                                      # 段落在 level 2 ⇒ 需回退
+        prs.save(p)
+        pt = vd._resolve_run_sz(para, para.runs[0], tb, s)
+        t37self.assertEqual(pt, 10.0, "缺层时必须回退形状自己的 lvl1，不得落到 dts")
+        r = vd.verify(p, hours=1)
+        t37self.assertEqual(r["red"]["字号过小(正文)"], 1, "10pt < 12pt ⇒ 判 P0（不得静默放行）")
+        t37self.assertEqual(r["gate"]["p0"], 1)
+
+    def test_t38_lststyle_present_blocks_default_text_style_fallback(t38self):
+        """空 lstStyle（任何级都无 defRPr@sz）≠「本形状声明了字号」⇒ 允许落 dts 兜底。
+        与 t37 对照：t37 的形状 lstStyle **含** sz 声明（lvl1=10pt）但缺该级 ⇒ 必须回退，
+        不得落到 dts。本例是反向边界：lstStyle 无任何 sz ⇒ 不阻断全局兜底。"""
+        p = _make_deck(t38self.tmp.name, 20)
+        prs = Presentation(p)
+        from pptx.oxml.ns import qn as _qn
+        from lxml import etree as _et
+        dts = prs._element.find(_qn("p:defaultTextStyle"))
+        ppr = dts.find(_qn("a:lvl1pPr"))
+        d = ppr.find(_qn("a:defRPr"))
+        d.set("sz", "2400")                                 # dts 24pt（合规陷阱）
+        s = prs.slides[1]
+        s.placeholders[1].height = Inches(2.0)
+        tb = s.shapes.add_textbox(Inches(1), Inches(4.5), Inches(6), Inches(0.8))
+        tb.text_frame.text = "有 lstStyle 但无字号声明的段落"
+        tx = tb.text_frame._txBody
+        lst = _et.SubElement(tx, _qn("a:lstStyle"))
+        tx.remove(lst)
+        tx.insert(1, lst)
+        _et.SubElement(lst, _qn("a:lvl1pPr"))              # 空 lvl1（无 defRPr）
+        prs.save(p)
+        para = tb.text_frame.paragraphs[0]
+        pt = vd._resolve_run_sz(para, para.runs[0], tb, s)
+        t38self.assertEqual(pt, 24.0,
+                             "空 lstStyle（任何级都无 sz）并未声明本形状字号 ⇒ 允许落 dts 24pt；"
+                             "与 t37 的「有 sz 声明但缺该级 ⇒ 必须回退」是两种不同情形")
+        r = vd.verify(p, hours=1)
+        t38self.assertEqual(r["stats"]["unknown_font"], 0)
+        t38self.assertEqual(r["red"]["字号过小(正文)"], 0, "24pt ≥ 12pt ⇒ 合规")
+
+    def test_t36_small_title_via_chain_reported_not_gated(t36self):
+        """标题形状 lstStyle 24pt（<28pt 红线）⇒ small_title 只报告不进 P0（r1 口径不变）。
+        形状 lstStyle 必须压过母版 titleStyle（默认模板 44pt）——否则解析出 44pt 漏报。"""
+        p = _make_deck(t36self.tmp.name, 20)
+        prs = Presentation(p)
+        s = prs.slides[1]
+        ph = s.placeholders[0]
+        _set_shape_lststyle(ph, 2400)
+        prs.save(p)
+        r = vd.verify(p, hours=1)
+        t36self.assertEqual(r["stats"]["small_title"], 1, "标题 24pt 应经形状 lstStyle 解析并只报告")
+        t36self.assertEqual(r["gate"]["p0"], 0, "标题字号只报告不阻断（r1 口径不变）")
 
 
 if __name__ == "__main__":
