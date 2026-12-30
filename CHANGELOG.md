@@ -6921,3 +6921,55 @@ run_regression.py 纳入 tracked 后暴露两处例外放行的副作用，本�
   `--prune` 不覆盖 basename 排除残留（那是 `find_runtime_residue` 的 `.versionctl` 专属通道），
   故用手精确清单；同步后 205 文件零差异。
 - `loop_a.scope` 单文件扩展 `<包>/scripts/mirror_sync.py` + 指纹刷新。
+
+### r15 补充（2026-12-30，B5 真机触发复验：hooks.json 触发链实证 + 失败场景假绿修复）
+
+用户指令（2026-12-30 10:59）：「先做 B5 hooks.json 真机触发复验」。
+r13 挂账 B5 =「hooks.json 的 `if` 真机触发链未实测（需重启 Claude Code 后复验）」——
+本轮用**真机 Claude Code 会话**实测掉，并由此揪出并修复 **1 个真假绿缺口**。
+
+#### Fixed（修复）
+- **[high] 写盘命令失败 ⇒ 门禁完全静默（假绿）**：真机证明 Claude Code 对**非零退出**的 Bash 调用
+  **只发 `PostToolUseFailure`，不发 `PostToolUse`** ⇒ 原 `hooks.json` 只注册 `PostToolUse` 时，
+  **写盘失败场景（写了一半失败——恰恰最需要复验的场景）门禁一声不吭**。
+  修复：`hooks/hooks.json` **同规则**注册 `PostToolUseFailure`（4 条 `if` 与 `PostToolUse` 完全一致）；
+  官方校验器 `claude plugin validate` rc=0 / success=true / errors=[]。
+  修复后真机复验：成功命令 ⇒ `PostToolUse` status=2；**失败命令 ⇒ `PostToolUseFailure` status=2**
+  （此前完全静默）⇒ 两场景模型侧**都收到**「复验未通过（退出码 2：zip 结构损坏）」告警。
+- **TDD**：先写红（`test_m05_failure_event_mirrors_success_event` /
+  `test_m06_failure_event_entries_are_bash_command_hooks` + `test_m01` 事件集合断言）
+  ⇒ **RED 3 failed**；落实现 ⇒ **GREEN 40 passed**（38 → 40）。
+
+#### Verified（真机实证，B5 挂账解除）
+- **`if` 字段真实生效**：Claude Code 2.1.346 内嵌字段描述「Permission rule syntax to filter when
+  this hook runs (e.g., "Bash(git *)")」；**真机对照**：不含写盘脚本的 `echo` 命令**未触发**，
+  含 `deck_surgery.py` 的命令**触发且 exit 2** ⇒ `if` 真在筛，不是被忽略后全量触发。
+- **规则语法矩阵**：仓库写法 `Bash(*deck_surgery.py*)` 命中 `python3 scripts/…`、
+  绝对路径、`cd X && …`、`bash -c "…"`、`echo "…"`（引号内也命中）共 6 类形态，
+  正确不命中 `ls -la`；对照锚定写法 `Bash(deck_surgery.py*)` 命中 **0** 条 ⇒ **仓库现有写法正确**
+  （前导 `*` 必要，前缀锚定会漏 `cd`/绝对路径/`bash -c`）。
+- **`$CLAUDE_PLUGIN_ROOT`** 在 command 里**正常展开**（debug 可见绝对路径）。
+- **插件 hooks 实际加载目录** = **仓库 `packages/vet-med-ppt-team/hooks/hooks.json`**
+  （`readFromFolder`，非缓存 3.31.6）⇒ 改仓库即改生效源，但**需重启会话**才加载。
+- **stdin 契约**：PostToolUse 输入含 `tool_name` / `tool_input.command` / `cwd`（**齐全**，
+  与脚本读法一致）+ `tool_response` 等 15 字段。
+- **`python3 -I` 无害**（`-I` 只去用户 site-packages；lxml 在 conda 系统 site-packages 仍可导入，
+  `python3 -I -c "import lxml"` rc=0）⇒ 不会导致恒定 rc=4 噪声。
+- **告警真回喂模型**：模型侧可见「[vet-med-ppt-team 写后门禁] ooxml_lint 复验未通过（退出码 2：…）」。
+- 脚本三方（根/镜像/插件缓存）sha256 一致 `75af13c1caa3c346…`。
+- 官方校验器 `claude plugin validate` rc=0 success=true errors=[]。
+
+#### 待审 / 未验证（如实保留）
+- **[medium] `if` 粗筛过宽**：`echo "python3 scripts/deck_surgery.py --apply"` 也命中
+  （引号内文本即命中）⇒ 不写盘也唤起 hook。**无安全后果**（脚本内部按「命令位置」精确判定，
+  实测该场景静默 exit 0），仅多一次进程开销。**未改**。
+- **[medium] 白名单外 9 个含 pptx/写盘痕迹的脚本**（`verify_deck.py` / `harness.py` /
+  `snapshot.py` / `extract_assets.py` / `fix_md_image_refs.py` / `ooxml_lint.py` /
+  `theme_fingerprint.py` / `case_extract.py` / `sample_fixtures.py`）**不在 `if` 白名单**——
+  多数只读或写非课件产物；是否纳管涉及**扩大 hook 覆盖面**，本轮**只记不改**，待裁决。
+- **[low] `claude plugin validate` 的 `provides.hooks` 是 4 字段投影**（不列 `if`/`timeout`）
+  且按 (event,matcher,type,command) 去重 ⇒ **不能用它判断 `if` 是否被拒**；判据只能是真机触发。
+- **[low] 4 条 `if` 规则可合并为 1 个 group 挂 4 条 handler**（无行为差异）⇒ **未改**。
+- **⑥C** 扩展链并入判定仍未落地（前置门 477 份课件新增 153 条违规 ⇒ 退回 ⑥B）。
+- **hooks.json 改动需重启 Claude Code 才生效**（会话启动时加载）——本轮验证走 `--plugin-dir`
+  起新进程，等价于「重启后」的行为。
