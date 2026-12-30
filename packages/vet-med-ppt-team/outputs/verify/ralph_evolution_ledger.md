@@ -1400,3 +1400,77 @@ r13 挂账 B5 =「hooks.json 的 `if` 真机触发链未实测（需重启 Claud
 - **⑥C**：扩展链并入判定仍未落地（前置门 477 份课件新增 153 条违规 ⇒ 退回 ⑥B）。
 - r11/r12 队列其余（ENS-F2..F8、HAR-F4..F10、MIR-F3..F8、JD-F5..F8、RGF-F1、MACRO-05/07/08）。
 - **[medium] 白名单外 9 个含 pptx 的脚本**是否需纳管，待用户裁决（涉及扩大 hook 覆盖面）。
+
+### 第 15 轮补充｜2026-12-30（⑥C 落地：扩展链并入字号判定链 + 三视角对抗审查闭环）
+
+用户指令（2026-12-30 14:19）：「继续推进」——按 r13 前置门既定门槛继续 ⑥C。
+批次 **b1798611866**（start_commit 3974648，声明 3 文件：scripts/verify_deck.py /
+scripts/test_verify_deck.py / CHANGELOG.md；实际另触及 scripts/deck_surgery.py 与
+scripts/test_deck_surgery.py——审查指出 T18 打红必须处置，故扩 scope 并如实记账）。
+
+#### 根因重审：r13 前置门的 +153 到底真违规还是假阳性
+
+r13 前置门数字（477 份模拟）：2 份新增共 153 条 P0。r16 落地前先做**实物验证**：
+- `蛋白质的分析纯化.pptx`：非空 run 781、现链已解析 632、**仅 defaultTextStyle 可解 149**，
+  且这 149 个 **全部在占位符里**（`idx=4294967295`、type=OBJECT、level 0/1）。
+- 该 deck 母版 `p:txStyles`：**bodyStyle lvl1=26pt、titleStyle lvl1=50pt**，但
+  `_master_style_sz` 对「无 type 占位符」归入 `otherStyle`（该 deck otherStyle lvl1 **无 sz**）
+  ⇒ 一路落到 `defaultTextStyle`（该 deck 九级**全是 10pt**）。
+- 判定：**OOXML 语义下这 149 个 run 的真实渲染字号就是 10pt** ⇒ **+153 是真违规**，
+  r13 的「退回 ⑥B」是**防御性决策**（门槛「新增违规为 0」），而非「证伪」。
+
+#### 落地内容
+
+- **解析链四环 → 六环**：`run.rPr` → `段落 defRPr` → **形状 a:lstStyle** → 版式占位符 →
+  母版 txStyles → **presentation.xml p:defaultTextStyle**。探针与判定**共用同一对
+  helper**（`_shape_lst_style_sz` / `_presentation_dts_sz`）⇒ 不可能给出不同答案。
+- **缺层回退（对抗审查探针 B 实证的假绿向量，已修）**：形状 lstStyle 按级定义。
+  形状显式声明 lvl1=10pt 而段落 level=2 时，早期实现**跳过该形状**去拿 dts 18pt
+  ⇒ 真实渲染 10pt 被判 18pt＝**假绿**。修正：同级优先 → 回退最近更低级 → 回退 lvl1 基线，
+  命中后**不再落 dts**；仅「lstStyle 完全无字号声明」（空样式表）才允许落 dts。
+  探针实测 18.0 → **10.0**。
+- **`stats.unknown_font_resolvable` 语义翻转**为**残余指标**（连完整链都解析不了的 run）；
+  CLI 打印改「仍无法解析 → 已计入 P3」；`counts_as_gate` 仍 False。
+- **`deck_surgery.fix_font`/`fix_note` 同源获得新链** ⇒ 修复器与裁判同一实现；
+  **行为面扩大**（此前 `font_unresolved` 不写盘的 run 现在解析出真实字号 ⇒ 低于下限者被抬升，
+  只抬不降）；docstring 已同步六环链。
+
+#### 对抗式审查（Workflow 三视角 + 证伪，6 代理 / 265 工具调用）
+
+| 视角 | 结论 | 处置 |
+|---|---|---|
+| OOXML 语义 | **[high]** `test_deck_surgery` **T18 打红**（⑥C 后前提过时：默认模板 dts lvl1=18pt ⇒ 裸 run 解析出 18pt ⇒ `unresolved` 0≠1）；该套件在**两层回归名单**内 ⇒ 收批门禁被阻断 | **已修**：T18 改为**删 dts 造真残余**（同 t30 手法）⇒ 44 passed |
+| OOXML 语义 | **[medium]** `deck_surgery` 行为面扩大但无判例；docstring 仍写四环链 | **已修**：docstring 更新六环链 + 行为面写明 |
+| OOXML 语义 | **[medium]** CHANGELOG/台账仍写「⑥C 被否决退回 ⑥B」；docstring 悬空引用「见 CHANGELOG r16 与台账」 | **已修**：本节 + CHANGELOG r16 段（引用已兑现） |
+| OOXML 语义 | **[low]** t29 重写丢了精确值哨兵（18.0/22.0 换算值不再被钉） | **已修**：恢复为直接断言解析值含 18.0 与 22.0 |
+| OOXML 语义 | **[low]** helper 硬编码 `tx.insert(1,lst)` + `SubElement` 尾追 ⇒ level 乱序；t33/t34 死代码 | **已修**：a:lvlNpPr 按级升序插入；死代码删除 |
+| 回归面 | **[high]** 同 T18（两条独立路径各自发现，结论一致） | 同上 |
+| 回归面 | **[medium]** **normAutofit/fontScale 零建模**（探针 A 实证：形状 lstStyle 12pt + fontScale 50% ⇒ 真渲染 6pt，裁判判 12pt 静默放行） | **如实挂账**（本轮未建模；属独立议题）——该缺口对显式字号早已存在，⑥C 净效应是把「继承字号」run 移入零标记人群；**「其余判定零变化」不等于「渲染层已覆盖」** |
+| 回归面 | **[medium]** 探针 B：`_shape_lst_style_sz`/`_presentation_dts_sz` 只查精确层，缺层不回退 ⇒ 跳过形状 lstStyle 直落 dts（双向可翻） | **已修**（缺层回退 + t37/t38 双向锁死） |
+| 门禁语义 | 消费者兼容性核查 | `unknown_font_resolvable` 读取方**只有** verify_deck 自身与配套测试 ⇒ 语义翻转零外溢 |
+
+（1 个证伪代理因 API 429 未完成——「5 小时使用上限」，非本改动问题；其余 5 代理结论全部复核通过。）
+
+#### 480 份全量双通道实测（旧链 HEAD vs 新链，只读）
+
+- measured **480/480**、errors **0**（r13 记 477 ⇒ 日内漂移 +3 份）。
+- **p0 上升 deck 2 份共 153 条**（`蛋白质的分析纯化.pptx` +149、`任务1 大肠杆菌分离鉴定_Youmind.pptx` +4）
+  ——与 r13 前置门**逐位一致**；**p0 下降 0**；**unknown_font 上升 deck 0**、下降 306 份；
+  `small_title` 变化 0；其余 304 份判定零变化。
+- 证据归档：`outputs/pregate_6c_merged_r16.json`（306 份变化 deck 明细 + 一致性声明）。
+
+#### 测试基线变化
+
+- `test_verify_deck` **45 → 52**（+t32..t38：形状 lstStyle 判定 / dts 判定 / 链序守卫 /
+  缺层回退 / 空 lstStyle 不阻断兜底 / 标题只报告不阻断）。
+- `test_deck_surgery` 44 passed（24 subtests）——T18 改为真残余后守住哨兵。
+- `test_postwrite_gate_hook` 40 passed、`test_harness` 28 passed。
+- TDD：先写红 ⇒ **RED 6 failed** → 落实现 ⇒ GREEN 50 → 探针 B 修复补测 ⇒ **52 passed**。
+
+#### 挂账（未动）
+
+- **[medium] normAutofit / fontScale 零建模**（渲染层假绿，结构性不可见于本证据体系）。
+- **[low] 4 条 `if` 规则可合并为 1 个 group**（r15 记，无行为差异）。
+- **白名单外 9 个含 pptx 的脚本**是否纳管（r15 记）。
+- **⑥C 之外**：r11/r12 队列其余（ENS-F2..F8、HAR-F4..F10、MIR-F3..F8、JD-F5..F8、
+  RGF-F1、MACRO-05/07/08）。
