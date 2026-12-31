@@ -981,6 +981,45 @@ def test_production_ledger_isolation_guard():
         shutil.rmtree(ws, ignore_errors=True)
 
 
+def test_trace_and_lock_hygiene_guard():
+    """r33 G3/G4：生产 trace 账本无测试夹具事件；.workbuddy 无测试临时状态锁残留。
+
+    G3（MESO-01）：test_defect_reflow / test_harness 曾把 400+ 夹具事件写进生产
+      trace（g_gate_hours.pptx 的 gate/lint、/var/folders 的 reflow）——两源已改
+      传 --workspace；本守卫断言清零后不再回潮。
+    G4（MESO-04）：test_batch_extend_and_scope 的 tearDown 漏删 .lock，包内
+      .workbuddy 留 100+ 个 loopA_state_test-*.json.lock——已修 + 清存量，本守卫防复发。
+    """
+    trace_p = os.path.join(PKG, ".workbuddy", "harness_trace.jsonl")
+    bad = []
+    if os.path.isfile(trace_p):
+        with open(trace_p, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    d = json.loads(line)
+                except Exception:
+                    continue
+                ev = d.get("event") or ""
+                det = d.get("detail") or {}
+                fp = str(det.get("file", ""))
+                if ev == "reflow" and ("/var/folders" in fp or "vetmed-reflow-" in fp):
+                    bad.append(("reflow", fp[:60]))
+                if ev in ("gate", "lint_passed") and det.get("deck") == "g_gate_hours.pptx":
+                    bad.append((ev, "g_gate_hours.pptx"))
+    check("G3 生产 trace 账本无测试夹具事件（g_gate_hours / vetmed-reflow）",
+          bad == [], f"残留 {len(bad)} 条：{bad[:3]}")
+
+    wb = os.path.join(PKG, ".workbuddy")
+    residue = sorted(n for n in os.listdir(wb)
+                     if n.startswith(("loopA_state_test-", "loopB_state_test-"))
+                     and n.endswith(".lock"))
+    check("G4 .workbuddy 无测试临时状态锁残留（*_state_test-*.lock）",
+          residue == [], f"残留 {len(residue)} 个：{residue[:3]}")
+
+
 if __name__ == "__main__":
     # ⚠ v3.28.9（C1-c）：本块**必须留在文件末尾**。
     #   `main()` 用 `globals()` 遍历 `test_*` 函数 ⇒ 本块若在文件**中间**，

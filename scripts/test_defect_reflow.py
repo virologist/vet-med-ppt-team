@@ -32,10 +32,16 @@ CONTRACT = HERE / "loop_contract.py"
 
 
 def _run_reflow(ledger_path):
-    """跑 `harness.py loop reflow --loop a --file <台账>`，返回 (rc, out, err)。"""
+    """跑 `harness.py loop reflow --loop a --file <台账>`，返回 (rc, out, err)。
+
+    r33 MESO-01：补 `--workspace <临时目录>`——不传时 harness 缺省取 cwd(=PKG)
+    ⇒ reflow 的 trace 事件写进**生产** `.workbuddy/harness_trace.jsonl`
+    （实测 231+ 条 /var/folders 夹具事件）。
+    """
     proc = subprocess.run(
         [sys.executable, str(HARNESS), "loop", "reflow", "--loop", "a",
-         "--actor", "team-lead", "--file", str(ledger_path)],
+         "--actor", "team-lead", "--file", str(ledger_path),
+         "--workspace", str(Path(ledger_path).parent)],
         capture_output=True, text=True, cwd=str(PKG), timeout=120)
     return proc.returncode, proc.stdout or "", proc.stderr or ""
 

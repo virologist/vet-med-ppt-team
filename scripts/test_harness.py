@@ -154,7 +154,8 @@ def test_gate_hours_必填无默认():
     2 课时档判页数并产出真实 P0（课时不达标）——verify_deck v3.0.0 注释点名
     消灭的「默认值凭空判课时不达标」病灶在包装层复活。
     """
-    deck = os.path.join(tempfile.mkdtemp(), "g_gate_hours.pptx")
+    _d = tempfile.mkdtemp(prefix="g_gate_hours_")
+    deck = os.path.join(_d, "g_gate_hours.pptx")
     try:
         from pptx import Presentation
         from pptx.util import Inches, Pt
@@ -166,20 +167,19 @@ def test_gate_hours_必填无默认():
             tf.text = f"第{i+1}页"
             tf.paragraphs[0].runs[0].font.size = Pt(24)
         prs.save(deck)
-        rc, out, err = run(["gate", "--deck", deck, "--level", "all"])
+        # r33 MESO-01：传 --workspace <临时目录>——不传时 harness 缺省取 cwd(=PKG)
+        # ⇒ gate 的 trace 事件写进生产 .workbuddy/harness_trace.jsonl（实测 90+ 条夹具）
+        rc, out, err = run(["gate", "--deck", deck, "--level", "all", "--workspace", _d])
         joined = (out or "") + (err or "")
         check("gate 缺 --hours 被拒（default=2 绕过裁判必填契约＝JD-F4）",
               rc != 0 and "--hours" in joined,
               f"rc={rc} {joined[:200]}")
         # 显式传课时 ⇒ 正常走通（rc 不得为 4 运行错误）
         rc2, _, err2 = run(["gate", "--deck", deck, "--hours", "1",
-                            "--level", "all"])
+                           "--level", "all", "--workspace", _d])
         check("gate 显式 --hours 正常执行（rc≠4）", rc2 != 4, (err2 or "")[:200])
     finally:
-        try:
-            os.remove(deck)
-        except OSError:
-            pass
+        shutil.rmtree(_d, ignore_errors=True)
 
 
 def test_route_L2_输出4成员且带预算():

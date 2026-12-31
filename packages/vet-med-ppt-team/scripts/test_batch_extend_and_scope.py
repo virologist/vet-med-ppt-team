@@ -148,11 +148,16 @@ class _TmpLoopA(unittest.TestCase):
         harness.load_cfg = self._orig_load
         for k in ("loop_a", "loop_b"):
             p = self.cfg[k].get("state_file")
-            if p and os.path.isfile(p):
-                try:
-                    os.remove(p)
-                except OSError:
-                    pass
+            if not p:
+                continue
+            # r33 MESO-04：state 文件与它的 .lock 都删——此前只删 state，
+            # 包内 .workbuddy 留下 100+ 个 loopA_state_test-*.json.lock 空文件
+            for f in (p, p + ".lock"):
+                if os.path.exists(f):
+                    try:
+                        os.remove(f)
+                    except OSError:
+                        pass
 
     def _state(self):
         p = self.cfg["loop_a"]["state_file"]
