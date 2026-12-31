@@ -284,7 +284,10 @@ class TestExternalTools(unittest.TestCase):
         # v3.30.0 B2（升级项①）：闸1 新增第 10 项 `task_mode`
         #   （任务模式与深度档——与 L0-L3 正交，接单显式确认）
         self.assertIn("task_mode", ids, "gate1_freeze 缺 task_mode")
-        self.assertEqual(len(ids), 10, f"闸1 清单应为 10 项，实得 {len(ids)}")
+        # r27（MACRO-08）：闸1 新增第 11 项 `session_checks`
+        #   （会话层实探回填——pending 披露不阻断，实探 fail 阻断）
+        self.assertIn("session_checks", ids, "gate1_freeze 缺 session_checks")
+        self.assertEqual(len(ids), 11, f"闸1 清单应为 11 项，实得 {len(ids)}")
 
     # ── T13 v3.19.1·S2：非法域 id 必须被点破（归因正确）────────
     def test_T13_invalid_domain_is_flagged(self):

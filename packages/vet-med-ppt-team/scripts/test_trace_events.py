@@ -388,6 +388,17 @@ def test_声明的全部事件都有代码产出():
             _env_limited = [e for e in ("lint_passed",) if e in missing]
             missing = [e for e in missing if e not in _env_limited]
             print(f"⚠ 无 python-pptx：{_env_limited} 事件因环境限制未产出（非缺口，已豁免）")
+        # ── r27（HAR-F10）：闸4.5 三事件豁免产出要求 ──
+        #   three_source_passed/blocked/skipped 仅在「主门禁 rc=0 且 level=all」时
+        #   经 cmd_gate 接线产出——占位 deck 必然挂主门禁 ⇒ 单元测试结构性不可触发
+        #   （触发前置问题，非登记缺口）。接线行为由 test_harness r27 用例直调
+        #   _gate_three_source 锁定；登记一致性由 b19 T11 双向差集锁定。
+        _ts_limited = [e for e in ("three_source_passed", "three_source_blocked",
+                                   "three_source_skipped") if e in missing]
+        if _ts_limited:
+            missing = [e for e in missing if e not in _ts_limited]
+            print(f"⚠ {_ts_limited} 闸4.5 事件单元测试不可触发（需主门禁全绿+level=all，"
+                  f"接线行为已由 test_harness r27 例锁定）——豁免产出要求（非缺口）")
         # ⚠ v3.28.7（R9b）：失败文案必须区分两类缺口——
         #   「本用例触发路径未覆盖该事件」＝真实缺口（守卫该红就红）；
         #   「工作区状态影响」＝非缺口（不得让守卫把前者误报成后者）。

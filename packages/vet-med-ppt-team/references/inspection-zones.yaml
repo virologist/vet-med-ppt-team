@@ -215,10 +215,10 @@ segments:
 - id: harness.yaml#gate1_freeze
   file: harness.yaml
   prefix: gate1_freeze
-  key_count: 45
-  keys_sha256: f831bc2ae613adea73358fd8e2a9018838bdee02
+  key_count: 49
+  keys_sha256: 33c5f3ca19e4260b0c39262bb8d0d7d4d0a46549
   leaf_unused: 0
-  leaf_weak: 40
+  leaf_weak: 44
   consumer: 脚本
   disposition: 新增键须接线
   note: 闸1 任务冻结清单（任务包四要素、域、面板等）。gate1-check 整块校验。
@@ -320,8 +320,8 @@ segments:
 - id: harness.yaml#observability
   file: harness.yaml
   prefix: observability
-  key_count: 42
-  keys_sha256: a8172eaa77ae32d472072f8905af03e1ceeec279
+  key_count: 45
+  keys_sha256: b68908402bdd2df86759fb82fb55eef285a134d4
   leaf_unused: 0
   leaf_weak: 0
   consumer: 脚本+会话层+主理人
