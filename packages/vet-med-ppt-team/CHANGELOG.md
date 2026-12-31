@@ -7915,3 +7915,30 @@ scripts/test_loop_contract.py、CHANGELOG.md）。
 #### 挂账队列（r35 后）
 - 未清 P1：无（MESO-02 主体清偿；④ 转 P2）。
 - 未清 P2：MACRO-03、MICRO-04/05、ATOM-03/04/05、MESO-05、MESO-02④。
+
+### r36（2026-12-31，挂账队列 P2 快赢簇：ATOM-04 + MACRO-03）
+
+批次 `b1798729493`（start_commit `693e0c4`，声明 8 文件：scripts/postwrite_gate_hook.py、
+scripts/test_postwrite_gate_hook.py、references/tpa-integration.md、
+scripts/dangling_ref_exemptions.py、scripts/cc_capability_probe.py、
+scripts/test_tpa_contract.py、scripts/test_cc_capability_probe.py、CHANGELOG.md）。
+
+#### Fixed（本轮清偿 2 P2）
+- **ATOM-04 hook echo 假阳性**：`_match` 原扫描段内任意解释器 token ⇒ 未加引号的
+  `echo python3 scripts/deck_surgery.py … --apply` 被误当写盘命令。修：`_cmd_index`
+  定位命令词（跳过 VAR=值 与 env/sudo/time/nohup/command/exec 前缀），解释器只在
+  命令位置才认；赋值前缀 / env 前缀后的解释器仍命中（h38 含正反两例）。
+- **MACRO-03 pptx_measure.py 三清单补登记**：tpa-integration §1 表补行（度量引擎，
+  inspect/audit 共用）；`dangling_ref_exemptions.EXTERNAL_SCRIPTS` 与
+  `cc_capability_probe.SKILL_CORE_SCRIPTS` 各加 pptx_measure.py（探针可发现 TPA
+  删/改度量引擎 ⇒ 不再假 ready）；test_tpa_contract T6 守卫三处一致。
+
+#### Verified（验证）
+- TDD：h38 RED（echo 命中）→ GREEN（hook 44 passed）；T6 RED → GREEN
+  （tpa_contract + cc_capability_probe 52 passed）。
+- 体检/回归：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip
+  （batch `b1798729493` / start `693e0c4` / generated_at `2026-12-31T23:10:22`）。
+
+#### 挂账队列（r36 后）
+- 未清 P2：MICRO-04/05、ATOM-03、ATOM-05、MESO-05、MESO-02④。
+- 未清 P1：无。

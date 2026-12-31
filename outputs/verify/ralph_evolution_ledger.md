@@ -2234,3 +2234,21 @@ closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
   `outputs/regression_evidence_v3316_r35_meso02.json`。版本位 **3.31.6 不变**。
 - **挂账队列**：r35 后未清 P1：**无**；未清 P2：MACRO-03、MICRO-04/05、ATOM-03/04/05、
   MESO-05、MESO-02④（round-close 辅助）。
+
+#### r36 施工记录（2026-12-31，挂账队列 P2 快赢簇；批次 b1798729493 / start 693e0c4）
+
+用户指令（续）：「按挂账队列推进…继续推进，直到无法继续推进/无法完善」——取 P2 快赢簇
+ATOM-04 + MACRO-03。
+
+- **落地**（见 CHANGELOG r36）：ATOM-04 `_cmd_index` 命令词定位（echo 假阳性封堵，
+  解释器仅命令位置）；MACRO-03 `pptx_measure.py` 进三清单（tpa-integration §1 /
+  EXTERNAL_SCRIPTS / SKILL_CORE_SCRIPTS）+ T6 守卫。
+- **TDD**：h38 RED→GREEN（hook 44 passed）；T6 RED→GREEN（tpa_contract+probe 52 passed）。
+- **验证**：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip（batch
+  b1798729493 / start 693e0c4 / generated_at 2026-12-31T23:10:22）；镜像 --confirm
+  零差异；缓存同步；agents sha256 一致。
+- **收批记录（r36）**：批次 **b1798729493**（start_commit `693e0c4`，声明 8 文件）→
+  closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
+  `outputs/regression_evidence_v3316_r36_p2quick.json`。版本位 **3.31.6 不变**。
+- **挂账队列**：r36 后未清 P2：MICRO-04/05、ATOM-03、ATOM-05、MESO-05、MESO-02④；
+  未清 P1：无。
