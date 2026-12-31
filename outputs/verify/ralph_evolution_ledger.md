@@ -1720,3 +1720,41 @@ batch-extend 补齐 3→4）。
 （`batch-gc --drop-open`，rc=0；设计语义＝标记废弃留痕可溯、不静默删），
 真实 open 批次归零；r22 批次 b1798696895 完好无损。附带 closed 历史压缩
 11 个入 archived（keep=20，archived_total 57）。r22 挂账「17 个误开批次」**闭环**。
+
+### 第 23 轮补充｜2026-12-31（r23：scan_federation_shims ResourceWarning 封堵）
+
+用户指令（2026-12-31 14:41）：「先清 scan_federation_shims 的 ResourceWarning」。
+批次 **b1798699333**（start_commit `0c21687`，声明 3 文件：ensure_settings /
+test_federation_sync_guard / CHANGELOG——ensure 测试归属文件开工前漏声明，
+batch-extend 补齐 2→3）。
+
+#### 修法与验证
+
+- 两处裸 `open()` with 化（shim 头部 40 行读取 + vendor 哈希读取）——r20 挂账
+  P3 卫生项闭环；真实联邦扫描（G5 对 research-orchestration-team /
+  smart-textbook-team）stderr 的 ResourceWarning 根因即此。
+- TDD：G11 新例（`catch_warnings(record=True)+always` 捕获后断言零）⇒
+  **RED 确认** → **GREEN 19 passed**（18 既有 + G11）。
+- **判据踩坑如实记录**：首版 `simplefilter("error")` 不可用——`__del__` 内
+  异常不可传播（unraisable）⇒ pytest 只记 PytestUnraisableExceptionWarning
+  ⇒ **1 passed 但 3 warnings＝病灶还在却判绿**；record+always 才是可断言判据。
+- 真机复验：`-W default::ResourceWarning` 下跑全套件（含 G5 真实联邦）⇒
+  **ResourceWarning 计数 0**。
+- 范围纪律：ensure_settings 其余 ~28 处裸 `open()`（可 grep 复现）同类隐患
+  无实证告警 ⇒ 不扩面，挂账待后续单轮。
+
+#### 挂账（未动）
+
+- ensure_settings 其余 ~28 处裸 `open()`（P3，G11 判据推广候选）；
+  `smart-textbook-team` vendor 漂移（他包治理）；HAR 组自检员遗留四项；
+  豁免清单双源无漂移守卫；批量放宽缩排（r21 记）。
+
+#### 收批记录（r23）
+
+- 批次 **b1798699333**（start_commit `0c21687`，声明 4 文件——开批笔误声明了 test_contracts.py 而漏 CHANGELOG，batch-extend 两次补齐）→ **closed=confirmed**
+  （confirmed_reason=`evidence_ok`）。
+- 17 套件收批回归 **17/17 rc=0**（batch `b1798699333` / start `0c21687` /
+  generated_at `2026-12-31T14:50:03`，批次绑定一次到位）；全量体检 rc=0
+  「✅ 全部通过，可发布」（[26] staged 预检绿）。
+- 证据归档（根+镜像成对）：`outputs/regression_evidence_v3316_r23_reswarn.json`。
+- 版本位：**3.31.6 不变**。
