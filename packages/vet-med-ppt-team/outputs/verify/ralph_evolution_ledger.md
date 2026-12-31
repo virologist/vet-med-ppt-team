@@ -2037,3 +2037,28 @@ MACRO-08/HAR-F10 需裁定）。
 - r30 立项施工：config/visual-rules.yaml `autofit:` 段 + deck_surgery.py 新手术通道
   `fix_autofit_shrunken`（T20 谓词同源触发）+ test_deck_surgery TDD。对真实课件
   （[精]猪样品采集.pptx 等）的手术属 Loop B 用户课件轮，另行发起，不在本工程轮。
+
+#### r30 施工记录（2026-12-31，批次 b1798721959 / start a25e3ff）
+
+- **落地**：visual-rules.yaml `autofit:` 段 7 键（surgery_enabled=true 随批准置位，
+  fail-closed）登记进 inspection-zones.yaml（keys_sha256 `5271d2c0…`）；
+  deck_surgery `fix_autofit_shrunken`（--fix autofit）——T20 谓词同源、growth≤1.25
+  风控（超限 autofit_shrink_denied 转降密）、normAutofit 原位换 noAutofit、
+  声明=body_min_pt（全库唯一允许声明下调）、lnSpcReduction record、v1 仅正文、
+  mild 桶静默放行、审计链全字段；load_rules 两键接入。
+- **TDD**：AU1-AU8 RED → GREEN 53/53（既有 45 例零回归）；实景冒烟闭环
+  （术前 1 违例 → 手术 → 术后 0；noAutofit 终态物理验证）。
+- **体检红灯 3/72 一轮清偿**：T8/T9 R5（新段未登记——sync_zone_registry 只刷
+  机算字段不新增条目，人工登记后 sync 刷真值）；b23 T11（加 autofit 后 help
+  枚举被 argparse 折行裂开 density——RawTextHelpFormatter 显式换行修复）。
+  教训沉淀：**新增 yaml 段的标准三联动 = 段落盘 + 人工登记 inspection-zones +
+  sync 刷机算**；枚举跨折行阈值时 help 用显式换行。
+- **过程记录**：batch-open 输出键嵌套致解析显示 None 误判未开，重试误开
+  b1798721955 → batch-gc --drop-open 显式废弃（留痕）；b1798721959 唯一活动。
+- **验证**：体检 28 项 rc=0；17 套件回归 17/17 rc=0 零 skip（batch b1798721959 /
+  start a25e3ff / generated_at `2026-12-31T21:21:12`，批次绑定一次到位）。
+- **收批记录（r30）**：批次 **b1798721959**（start_commit `a25e3ff`，声明 5 文件）
+  → **closed=confirmed**（confirmed_reason=`evidence_ok`）。证据归档（根+镜像成对）：
+  `outputs/regression_evidence_v3316_r30_autofit.json`。版本位 **3.31.6 不变**。
+- **挂账队列**：「批量放宽缩排」判据+手术通道已落地闭环出队；真实课件施工归
+  Loop B 待用户发起。工程侧当前无挂账。

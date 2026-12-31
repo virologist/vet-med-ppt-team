@@ -7654,3 +7654,58 @@ vendor 漂移」实测**判读方向反了**，本轮改判清偿。
 - 「批量放宽缩排」→ 屠明熙判据提案已回并**获批方向 C**（拒 A 判据降级、拒 B
   过期系数假修复；`autofit:` yaml 键 `surgery_enabled` 随批准置 true）——
   **r30 批次立项施工**。
+
+### r30（2026-12-31，屠明熙方向 C 施工：normAutofit 缩排手术通道落地）
+
+批次 `b1798721959`（start_commit `a25e3ff`，声明 5 文件：visual-rules.yaml /
+deck_surgery.py / test_deck_surgery.py / CHANGELOG.md / inspection-zones.yaml）。
+
+#### Fixed（施工）
+- **判据单一数据源**（`config/visual-rules.yaml` 新增 `autofit:` 段，7 键）：
+  `surgery_enabled: true`（随方向 C 批准置位；fail-closed——缺省/false ⇒ 全拒）、
+  `max_glyph_growth: 1.25`、`target_pt_source: floor`、`end_state: no_autofit`、
+  `handle_ln_spc_reduction: record`、`scope_kinds: ["正文"]`、
+  `post_verify: P0_and_geometry`。登记进 `references/inspection-zones.yaml`
+  （机算字段 keys_sha256 `5271d2c0…`）。
+- **手术通道**（`deck_surgery.fix_autofit_shrunken`，FIX_KINDS/FIXERS 注册为
+  `--fix autofit`）：触发谓词与 fix_font r21 T20 **同源**（声明 ≥ 正文下限 ∧
+  `_render_scale<1` ∧ 声明×scale < 下限）；风控 growth=下限/渲染 ≤1.25，
+  超限记 `autofit_shrink_denied` 转 shrink_order 降密人工路径（normAutofit 与
+  声明原样保留）；手术 = normAutofit **原位替换** `<a:noAutofit/>` + 声明=
+  body_min_pt（**全库唯一允许的声明下调**，如 18→12；fix_font 只抬不降不变）；
+  lnSpcReduction 逐形状记录（record，禁静默丢）；v1 仅正文 run（标题/页脚/图注
+  记 `autofit_skipped_scope`，判定与 fix_font 同源三函数）；谓词不命中静默放行
+  （mild 桶不美容）；审计链 detail 全字段（from_declared_pt/render_pt/growth/
+  ln_spc_reduction/to_declared_pt）。
+- **help 折行修复**：main() 换 `RawTextHelpFormatter` + 枚举显式换行——加
+  autofit 后枚举超宽被 argparse 自动折行把 `density` 裂成 `dens\nity`，
+  打断 b23 T11 子串断言（体检首轮红灯 3/72 之一）。
+- `load_rules()` 读 `autofit:` 段两键（autofit_surgery_enabled /
+  autofit_max_glyph_growth），yaml 缺失回退 False/1.25（fail-closed）。
+
+#### Verified（验证）
+- TDD：AU1-AU8 八新例 **RED**（fix_autofit_shrunken 缺失）→ **GREEN 53/53**
+  （test_deck_surgery 全量，既有 45 例 + 24 subtests 零回归）。
+  AU1 手术全断言（normAutofit 移除 + noAutofit 终态 + 18→12 + growth 1.075）、
+  AU2 超限拒、AU3 总闸 fail-closed、AU4/5 scope 三排除、AU6 mild 不美容、
+  AU7 lnSpcReduction 记账、AU8 dispatch 接线。
+- 实景冒烟（保存→重开→verify 闭环）：术前「字号过小」1 条 → 手术 changed=1
+  （审计链完整）→ 术后 0 条；终态物理验证 noAutofit=True、声明 12.0。
+- 体检首轮红灯 3/72（T8/T9 R5：`visual-rules.yaml#autofit` 未登记；b23 T11
+  help 折行）→ registry 登记条目 + help 修复后全绿：28 项 rc=0；17 套件回归
+  17/17 rc=0 零 skip（batch `b1798721959` / start `a25e3ff` / generated_at
+  `2026-12-31T21:21:12`，--start-commit 从 `git rev-parse HEAD` 取，批次绑定
+  一次到位）。
+
+#### 过程记录（如实）
+- batch-open 输出键嵌套（`batch.id`）致解析显示 None，误判未开而重试 ⇒ 误开
+  重复批次 `b1798721955`——batch-gc --drop-open 显式废弃（留痕可溯），
+  `b1798721959` 为唯一活动批次。
+- 体检红灯根因两点：①新增 yaml 段必须人工登记 inspection-zones.yaml（
+  sync_zone_registry 只刷已有段机算字段、不新增条目）；②枚举长度跨 argparse
+  折行阈值。均为新增段的标准联动，非判据分歧。
+
+#### 边界声明
+- 对真实课件（[精]猪样品采集.pptx 等）的缩排手术属 **Loop B 用户课件轮**，
+  需用户另行发起；本工程轮只交付手术通道与判据。
+- 版本位 **3.31.6 不变**。
