@@ -7416,3 +7416,43 @@ test_contracts / CHANGELOG）。
 - 真机复验：`-W default::ResourceWarning` 下全量体检（29 处全部在体检执行路径上）
   ⇒ stderr ResourceWarning 计数 0（结果待收批记录回填）。
 - 17 套件回归 17/17 rc=0（batch `b1798702378` / start `5e0dd03`）。
+
+### r25 补充（2026-12-31，HAR 组自检员遗留四项清偿）
+
+用户指令（2026-12-31 18:53）：「继续清 HAR 组自检员遗留四项」。
+批次 `b1798714407`（start_commit `d8439ca`，声明 6 文件——loop_contract / yaml /
+inspection-zones 为开工后 extend 补齐）。
+
+#### 现状核验（r17 模式：不凭旧台账假设）
+- **[已闭环] 联邦真源路径解析**：`test_batch_gate_b21/b23` 已用 r20 的
+  `_resolve_shared_core()` 布局感知候选序 ⇒ 无需动作，归档闭环。
+- 其余三项经代码定位全部**仍红**（见下）。
+
+#### Fixed（修复，3/3）
+- **[① 写者校验分流] `single_writer`/`single_writer_check` 硬读 `loop_b`**：
+  加 `loop` 参数（默认 `"b"` 兼容旧调用，同 `enabled` 先例）⇒ harness 调用点
+  传入实际 `--loop` 值；`config/harness.yaml#loop_a` 新增 `single_writer: team-lead`
+  （Loop A 写者纪律自有真源；zone registry 同步刷新 81→82 键）。
+- **[② defaults 标签撒谎] `loop defaults --loop a` 输出硬编码 `"loop": "B"`**：
+  标签改为如实回显请求值；同时新增 `defaults_source: loop_b.defaults` 字段——
+  defaults_view 数据本身仍来自 loop_b 段（Loop A 无默认档语义），不假装
+  「A 有自己的默认档」（标签修正 ≠ 数据来源伪装）。
+- **[③ 解析失败静默 continue ×3]**：`cmd_trend` 坏行计数进报告新键
+  `bad_lines`（不再无声消失）；`_spans_without_envelope` 坏行 stderr 警告 +
+  整体对账失败 stderr 可见（**保留「不阻断收批」语义**——可见 ≠ 阻断，
+  「对账干净」与「数据损坏/对账失败」从此可区分）。
+
+#### Verified（验证）
+- TDD：五新例 **RED 确认**（T4b×3 分流 + defaults 标签 + trend/spans 坏行）
+  → **GREEN 183 passed**（test_loop_contract 105 + test_harness 38 + test_contracts 40，
+  既有零回归）。
+- CLI 端到端复验：`defaults --loop a` 输出 `"loop": "A"` +
+  `defaults_source`；`batch-status --loop a --actor team-lead` 走 loop_a 段通过。
+- 17 套件回归 17/17 rc=0（batch `b1798714407` / start `d8439ca`，待收批记录回填）。
+
+#### 过程记录（如实）
+- test_loop_contract 的 Edit 误删 `test_T4_reverse_writer_value_from_yaml`
+  docstring 尾两行（含闭合 `"""`）⇒ 未闭合串吞掉后续 ⇒ T4b 的 `"""` 成闭合符、
+  全角括号被当代码（SyntaxError 报在 T4b 行——症状与病因分离）。补回修复。
+- T4b 的「loop_a 未配置」断言首版误解回落语义：`_val` 对缺失键**回落内置值 +
+  note 留痕**（writer 不会为空）⇒ 断言对准回落 note 而非 msg 文案。
