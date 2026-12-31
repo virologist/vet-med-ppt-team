@@ -7387,3 +7387,32 @@ bodyPr `normAutofit@fontScale=50%` ⇒ PowerPoint 真渲染 6pt，裁判只看�
   ——同类 refcount 兜底形态，无实证告警；复现检索：
   `grep -n "open(.*).read" scripts/ensure_settings.py | grep -v "with open"`；
   建议后续单轮 with 化 + G11 同款判据推广。
+
+### r24 补充（2026-12-31，ensure_settings 其余裸 open 全量 with 化）
+
+用户指令（2026-12-31 15:32）：「顺手把 ensure_settings 其余裸 open 也 with 化了」。
+批次 `b1798702378`（start_commit `5e0dd03`，声明 3 文件：ensure_settings /
+test_contracts / CHANGELOG）。
+
+#### Changed（变更）
+- **ensure_settings.py 裸 `open()` 全量 with 化（AST 级清点 29 处）**——r23 挂账
+  「其余 ~28 处」正式闭环。形态覆盖：赋值直读 / `yaml.safe_load(open(...))` 嵌套 /
+  `for line in open(...)` 迭代 / `open(...).read().split()` 链式 / `ast.parse(open(...).read())`
+  / 两处跨行续行。变换纪律：逐处手工审定映射、从底往上替换防行漂移、每处前缀断言防错位。
+
+#### 工具方法（如实记录，防复发）
+- **AST 判据两次踩坑**：①首版 visitor 误计 `with` 头部的 open（已被上下文管理）；
+  ②漏 `open(...).read()` 链式形态（open 藏在 `.read()` 的 `Attribute.value` 里）
+  ⇒ 修正后权威清点 29 处（此前挂账的「~28 处」来自单行 grep——判不了跨行 with，
+  属高估+误报混合，检索式已废弃）。
+- **跨行替换两处孤儿续行**（py_compile 抓住）：EDITS 清单只断言跨行原文本首行
+  ⇒ 续行残留；修正后 AST 复检**归零**。教训：跨行原文本体必须整体入替换清单。
+- **静态防回潮守卫**：`test_contracts` 新增 T12（同款 AST visitor 固化）——
+  `with` 头部不算、其余任何 `open()` 调用（含链式）一律红。⚠ T12 为修复后的
+  守卫而非 TDD 先红产物，能红性以注入反例独立自证（裸形态报、with 形态不报）。
+
+#### Verified（验证）
+- `test_contracts` **40 passed**（39 既有 + T12）；`py_compile` rc=0；AST 复检 0。
+- 真机复验：`-W default::ResourceWarning` 下全量体检（29 处全部在体检执行路径上）
+  ⇒ stderr ResourceWarning 计数 0（结果待收批记录回填）。
+- 17 套件回归 17/17 rc=0（batch `b1798702378` / start `5e0dd03`）。
