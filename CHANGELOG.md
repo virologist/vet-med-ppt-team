@@ -7456,3 +7456,53 @@ inspection-zones 为开工后 extend 补齐）。
   全角括号被当代码（SyntaxError 报在 T4b 行——症状与病因分离）。补回修复。
 - T4b 的「loop_a 未配置」断言首版误解回落语义：`_val` 对缺失键**回落内置值 +
   note 留痕**（writer 不会为空）⇒ 断言对准回落 note 而非 msg 文案。
+
+### r26 补充（2026-12-31，豁免清单双源无漂移守卫 + check_contracts 裸 open 清偿）
+
+用户指令（2026-12-31）：「下一轮继续，按挂账队列推进」——四项挂账中选定
+「豁免清单双源无漂移守卫」为本轮对象（他包治理无权修、批量放宽缩排需版式判据
+立项、MACRO-08/HAR-F10 需裁定）。
+批次 `b1798715439`（start_commit `b656dea`，声明 4 文件，`check_contracts.py`
+为开工后 extend 补齐）。
+
+#### 现状核验（不凭旧台账假设）
+- **[已接线] 两轨均已消费共享单一源**：体检第 17 项走
+  `_dangling_exemptions()` 惰性单例（`_dex.EXTERNAL_SCRIPTS` + `_dex.is_exempt_ref`）；
+  契约 C8 走 `_exemptions()`（`_FUTURE_MARKERS/_QUOTE_MARKERS` 赋自
+  `_exemptions().FUTURE/QUOTE_MARKERS` + `_exemptions().is_exempt_ref`）。
+  r17 ENS-F8 的「两轨各养一套」病根已根治 ⇒ 本轮任务是**防回潮守卫**，
+  不是重新接线。
+
+#### Added（守卫，4 例）
+- **`TestExemptionSingleSourceGuard`**（`test_dangling_script_ref.py`）：
+  ① **G1 双源复发**：AST 扫 `ensure_settings.py`/`check_contracts.py`，
+  豁免清单名（EXTERNAL_SCRIPTS/FUTURE/QUOTE/LINE_MARKERS/PLACEHOLDER_PREFIXES/
+  GLOB_CHARS）出现在赋值目标即红（不看右侧形态——`frozenset({...})` 包装、
+  别名重定义等进化形态一并覆盖）；
+  ② **G2 单一源旁路**：两消费文件必须真引用 `dangling_ref_exemptions.py`
+  文件名（改名/删加载即红）；
+  ③ **G3 消费越界**：两轨消费的模块属性（`<loader>().X` 与赋值别名 `<v>.X`
+  双形态 AST 提取）⊆ 共享模块公开名（动态 `dir()`，防 AttributeError/死键）；
+  提取器实测输出与核验一致（ensure_settings: EXTERNAL_SCRIPTS+is_exempt_ref；
+  check_contracts: FUTURE+QUOTE+is_exempt_ref）；
+  ④ **G0 能红性自证**：注入毒片段（双源定义 + 不存在属性）必须被抓到
+  （同 r24 T12 手法——防回潮守卫直接绿，但守卫自身不是恒绿摆设）。
+
+#### Fixed（修复，顺手清偿）
+- **check_contracts.py 8 处裸 open 全量 with 化**（236/258/407/447/455/573/672/790）：
+  G3 守卫落地后的 test_contracts 回归暴露 `:790 ResourceWarning`
+  （unclosed `.learnings/ERRORS.md`）——r24 只清了 ensure_settings 的 29 处，
+  契约层同类残留一并清偿（batch-extend 补声明后施工，变换脚本逐处 count==1
+  断言，跨行 258-259 整体入替换清单）。
+
+#### Verified（验证）
+- test_dangling_script_ref **7/7 绿**（D1-D3 既有 + G0-G3 新增，0.2s）；
+  test_contracts **40 例绿** 且 **ResourceWarning 归零**（with 化前 1 条）。
+- 全量体检 28 项 rc=0（`ensure_settings.py --workspace .`，零红灯零警告）。
+- 17 套件回归 17/17 rc=0（batch `b1798715439` / start `b656dea` /
+  generated_at `2026-12-31T19:20:39`，批次绑定一次到位）。
+
+#### 过程记录（如实）
+- batch-extend 首两次调用失败：一次走错入口（`loop_contract.py` 无此子命令，
+  正确入口 `harness.py loop batch-extend`），一次缺 `--loop a --actor`；
+  正确格式第三次通过（声明 4→5）。
