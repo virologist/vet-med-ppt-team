@@ -2268,3 +2268,16 @@ ATOM-04 + MACRO-03。
   closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
   `outputs/regression_evidence_v3316_r37_micro0405.json`。版本位 **3.31.6 不变**。
 - **挂账队列**：r37 后未清 P2：ATOM-03、ATOM-05、MESO-05、MESO-02④；未清 P1：无。
+
+#### r38 施工记录（2026-12-31，挂账队列 P2：ATOM-03；批次 b1798730452 / start ee85689）
+
+- **落地**（见 CHANGELOG r38）：`audit_evidence_gate.REQUIRED_IDS`（14 项预注册 id）+
+  `judge()` 缺 id 点名判据；T1 升级 id 集合双向锁定；夹具改用真实 14 ids。
+- **TDD**：G14 RED（缺 id 仍 valid）→ GREEN；T1 RED → GREEN（21 passed / 3 subtests）。
+- **验证**：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip（batch
+  b1798730452 / start ee85689 / generated_at 2026-12-31T23:27:19）；镜像 --confirm
+  零差异；缓存同步；agents sha256 一致。
+- **收批记录（r38）**：批次 **b1798730452**（start_commit `ee85689`，声明 4 文件）→
+  closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
+  `outputs/regression_evidence_v3316_r38_atom03.json`。版本位 **3.31.6 不变**。
+- **挂账队列**：r38 后未清 P2：ATOM-05、MESO-05、MESO-02④；未清 P1：无。

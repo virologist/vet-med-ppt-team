@@ -7968,3 +7968,25 @@ CHANGELOG.md）。
 
 #### 挂账队列（r37 后）
 - 未清 P2：ATOM-03、ATOM-05、MESO-05、MESO-02④。
+
+### r38（2026-12-31，挂账队列 P2：ATOM-03 消费门完整性锁预注册 id 集合）
+
+批次 `b1798730452`（start_commit `ee85689`，声明 4 文件：scripts/audit_evidence_gate.py、
+scripts/test_audit_evidence_gate.py、scripts/test_tpa_contract.py、CHANGELOG.md）。
+
+#### Fixed（本轮清偿 1 P2）
+- **ATOM-03 audit 消费门完整性只看 len≥14**：新增 `REQUIRED_IDS`（tpa audit REQUIRED
+  14 项 id）；`judge()` 增「缺 id 点名」判据（14 项预注册 id 须齐全——可选行
+  geometry_mcp 可凑数，缺预注册 id 也能到 14 ⇒ 假 valid）。T1 升级为 id 集合双向锁定
+  （sorted(gate.REQUIRED_IDS) == sorted(tpa REQUIRED AST)）。夹具改用真实 14 ids。
+  （G15 锁定真实形态：14 + geometry_mcp soft fail + geometry_mcp_warn info ⇒ valid，
+  hard_fail 只计 hard。）
+
+#### Verified（验证）
+- TDD：G14 RED（缺 id 仍 valid）→ GREEN；T1 RED → GREEN；audit_gate+tpa_contract
+  21 passed / 3 subtests。
+- 体检/回归：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip
+  （batch `b1798730452` / start `ee85689` / generated_at `2026-12-31T23:27:19`）。
+
+#### 挂账队列（r38 后）
+- 未清 P2：ATOM-05、MESO-05、MESO-02④。
