@@ -2185,3 +2185,27 @@ closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
 - **挂账队列**：r33 后未清 P1：MICRO-01（框内溢出）、MICRO-02（unsafe_animation）、
   MICRO-03（low_contrast）、MESO-02（开批/收批接口手工）；P2：MACRO-03、MICRO-04/05、
   ATOM-03/04/05、MESO-05。
+
+#### r34 施工记录（2026-12-31，挂账队列：MICRO 簇；批次 b1798727950 / start 8ebdfec）
+
+用户指令：「下一轮继续，按挂账队列推进」——从 r32 评审挂账取 MICRO 簇 3 条 P1
+（MICRO-01 框内溢出 / MICRO-02 unsafe_animation / MICRO-03 low_contrast）。
+
+- **落地**（见 CHANGELOG r34）：verify_deck 新增三条 **建议级（rubric）** 判据
+  `_rubric_text_overflow_estimate` / `_rubric_unsafe_animation` / `_rubric_low_contrast`
+  （口径移植 TPA pptx_measure 同名判据；报告级——不进 p0/p1/p2、不影响 gate/退出码）；
+  `visual-rules.yaml#checks` 三键（enabled: true）+ `_FALLBACK["checks"]` 镜像；
+  inspection-zones 机算字段刷新（checks 8→14 键）。
+- **TDD**：TestMicroRubricChecksR34 11 例 RED（函数缺失）→ GREEN；test_verify_deck 85 passed；
+  配置套件 test_dead_config_disposition 36 / test_inspection_zone_registry_red 21；
+  ensure_settings --quick 全绿（第 19 项 checks 14 叶一致）。
+- **真实样本试跑**（只读，工作副本 f91d80df）：rubric 85 条（unsafe_animation 39 /
+  low_contrast 35 / text_overflow_estimate 11），gate 计数不受 rubric 影响（M4 集成断言锁定）。
+- **验证**：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip（batch
+  b1798727950 / start 8ebdfec / generated_at 2026-12-31T22:47:46）；镜像 --confirm
+  零差异；缓存同步；agents sha256 一致。
+- **收批记录（r34）**：批次 **b1798727950**（start_commit `8ebdfec`，声明 5 文件）→
+  closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
+  `outputs/regression_evidence_v3316_r34_micro.json`。版本位 **3.31.6 不变**。
+- **挂账队列**：r34 后未清 P1：MESO-02（开批/收批接口手工）；未清 P2：MACRO-03、
+  MICRO-04/05、ATOM-03/04/05、MESO-05。

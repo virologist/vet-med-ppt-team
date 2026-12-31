@@ -7848,3 +7848,38 @@ scripts/test_loop_contract.py、CHANGELOG.md）。
 - 未清 P1：MICRO-01（框内溢出）、MICRO-02（unsafe_animation）、MICRO-03（low_contrast）、
   MESO-02（开批/收批接口手工）。
 - 未清 P2：MACRO-03、MICRO-04/05、ATOM-03/04/05、MESO-05。
+
+### r34（2026-12-31，挂账队列：MICRO 簇——verify_deck 三条建议级 rubric 判据）
+
+批次 `b1798727950`（start_commit `8ebdfec`，声明 5 文件：scripts/verify_deck.py、
+config/visual-rules.yaml、scripts/test_verify_deck.py、references/inspection-zones.yaml、
+CHANGELOG.md）。
+
+#### Fixed（本轮清偿 3 P1：MICRO-01/02/03，均为建议级报告判据）
+- **MICRO-01 text_overflow_estimate**（`_rubric_text_overflow_estimate`）：框内文字
+  溢出估算（口径移植 TPA estimate_text_fit——经验字宽 CJK 1em / 空格 .28 / 大写数字 .6 /
+  小写 .52 / 其他 .35；行高 1.22em；折行 int(文本宽/可用宽)+1；容差 1.03；跳过标题占位符）
+  —— 直接回应「verify_deck 无溢出判据、而 fix_font 抬字号可引入溢出」。
+- **MICRO-02 unsafe_animation**（`_rubric_unsafe_animation`）：p:timing 动画白名单扫描
+  （cTn@presetID 须 ∈ allowed_presets[10]=段落淡入；危险节点 animRot/animMotion/
+  animScale/animClr/animCmd 与 presetClass path/verb/mediacall 命中即出条目）——
+  TPA 红线 5 在本包的机器可见面。
+- **MICRO-03 low_contrast**（`_rubric_low_contrast`）：显式 RGB 文字色 vs 形状底色
+  （自身纯色填充，否则白底）WCAG 对比度 < contrast_min(3.0) ⇒ 条目；主题色/继承色静态
+  不可求 → 跳过（不臆测）。
+- 配置：`visual-rules.yaml#checks` 新增三键（enabled: true——建议级不阻断，默认启用供
+  报告；标定后再议转正）；`_FALLBACK["checks"]` 镜像同步（第 19 项 checks 14 叶无漂移）；
+  inspection-zones 机算字段刷新（checks 8→14 键）。
+
+#### Verified（验证）
+- TDD：TestMicroRubricChecksR34 11 例 RED（函数缺失）→ GREEN；test_verify_deck 85 passed。
+- 真实工作副本试跑（只读）：rubric 85 条（unsafe_animation 39 / low_contrast 35 /
+  text_overflow_estimate 11），rubric 不进 red/gate（M4 集成断言锁定）。
+- 配置套件：test_dead_config_disposition 36、test_inspection_zone_registry_red 21；
+  ensure_settings --quick 全绿（第 19 项 checks 14 叶一致）。
+- 体检/回归：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip
+  （batch `b1798727950` / start `8ebdfec` / generated_at `2026-12-31T22:47:46`）。
+
+#### 挂账队列（r34 后）
+- 未清 P1：MESO-02（开批/收批接口手工）。
+- 未清 P2：MACRO-03、MICRO-04/05、ATOM-03/04/05、MESO-05。
