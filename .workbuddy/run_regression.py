@@ -216,6 +216,42 @@ def _collect_suites(all_suites, jobs, serial_names, runner, on_result):
             f.result()
 
 
+def resolve_batch_binding(batch_id, start_commit, state_path=None):
+    """r35 MESO-02②：派生/校验批次归属 ⇒ (batch_id, start_commit, error)。
+
+    · 两者都显式给 ⇒ 原样返回（error=""）——不读 state（旧行为）。
+    · 只给 batch_id ⇒ 从该批记录补 start_commit。
+    · 都没有 ⇒ 从 loopA_state 取**唯一 open 批次**（未 closed 且未 abandoned）
+      的 id 与 start_commit；0 个或多个 ⇒ error（不猜、不绑错批）。
+    """
+    if batch_id and start_commit:
+        return batch_id, start_commit, ""
+    p = state_path or os.path.join(PKG, ".workbuddy", "loopA_state.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            st = json.load(f)
+    except Exception as e:
+        return batch_id, start_commit, f"读 loopA_state 失败（{e!r}）"
+    batches = st.get("batches") or {}
+    if batch_id:
+        b = batches.get(batch_id) or {}
+        if not start_commit:
+            start_commit = str((b or {}).get("start_commit") or "").strip()
+    else:
+        opened = [(k, v) for k, v in batches.items()
+                  if isinstance(v, dict) and not v.get("closed")
+                  and not v.get("abandoned")]
+        if len(opened) != 1:
+            return batch_id, start_commit, (
+                f"open 批次 {len(opened)} 个（须恰 1 个才能自动派生）")
+        batch_id = opened[0][0]
+        if not start_commit:
+            start_commit = str((opened[0][1] or {}).get("start_commit") or "").strip()
+    if not batch_id or not start_commit:
+        return batch_id, start_commit, "batch 或 start_commit 仍缺失（无法派生）"
+    return batch_id, start_commit, ""
+
+
 def main():
     # v3.31.4 方案A（B1.2）：收批次归属（可选；收批时证据必须带，否则被
     # _regression_evidence_verdict 以 evidence_missing_batch_binding 拒收）。
@@ -228,6 +264,14 @@ def main():
     if "--start-commit" in _args:
         _i = _args.index("--start-commit")
         _start_commit = _args[_i + 1] if _i + 1 < len(_args) else ""
+    # r35 MESO-02②：未显式给 --batch/--start-commit ⇒ 从 loopA_state 唯一 open 批次
+    # 派生；0 个或多个 ⇒ rc=2 拒绝（不绑错批；「手拼哈希」通道收口）。
+    _batch_id, _start_commit, _bind_err = resolve_batch_binding(_batch_id, _start_commit)
+    if _bind_err:
+        print(f"⛔ 批次归属缺失：{_bind_err}——拒绝在无批次归属下跑回归"
+              f"（r35 MESO-02：显式 --batch/--start-commit，或先 batch-open 一个批次）",
+              flush=True)
+        return 2
     prepare_inject_dir()
     if SCRIPTS not in sys.path:
         sys.path.insert(0, SCRIPTS)

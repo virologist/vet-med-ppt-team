@@ -1608,6 +1608,42 @@ class TestT6RosterSync(_Base):
                           on_result=lambda n, rc, dur, tail: done2.append(n))
         self.assertEqual(done2, all_suites, "jobs<=1 必须原序全串行（旧行为）")
 
+    def test_T6R7_resolve_batch_binding(self):
+        """r35 MESO-02②：run_regression 未给 --batch/--start-commit 时从 loopA_state
+        派生；open 批次 0 个或多个 ⇒ error（调用方 rc=2 拒绝，不绑错批）。"""
+        import json as _json
+        m = self._runner_module()
+        d = tempfile.mkdtemp()
+        try:
+            sp = os.path.join(d, "state.json")
+            with open(sp, "w", encoding="utf-8") as f:
+                _json.dump({"batches": {
+                    "b1": {"closed": False, "start_commit": "a" * 40},
+                    "b2": {"closed": True, "start_commit": "b" * 40},
+                    "b3": {"closed": False, "abandoned": True, "start_commit": "c" * 40},
+                }}, f)
+            # 唯一 open（b1；b3 abandoned 不算）⇒ 派生
+            self.assertEqual(m.resolve_batch_binding("", "", sp), ("b1", "a" * 40, ""))
+            # 两个都已给 ⇒ 原样
+            self.assertEqual(m.resolve_batch_binding("bx", "d" * 40, sp),
+                             ("bx", "d" * 40, ""))
+            # 只给 batch 缺 start_commit ⇒ 取该批记录
+            self.assertEqual(m.resolve_batch_binding("b2", "", sp), ("b2", "b" * 40, ""))
+            # 两个 open ⇒ 拒绝
+            with open(sp, "w", encoding="utf-8") as f:
+                _json.dump({"batches": {
+                    "b1": {"closed": False, "start_commit": "a" * 40},
+                    "b2": {"closed": False, "start_commit": "b" * 40}}}, f)
+            _bid, _sc, err = m.resolve_batch_binding("", "", sp)
+            self.assertTrue(err, "两个 open 批次必须拒绝（不得猜）")
+            # 0 个 open ⇒ 拒绝
+            with open(sp, "w", encoding="utf-8") as f:
+                _json.dump({"batches": {"b2": {"closed": True, "start_commit": "b" * 40}}}, f)
+            _bid, _sc, err = m.resolve_batch_binding("", "", sp)
+            self.assertTrue(err, "0 个 open 批次必须拒绝（无批可绑）")
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

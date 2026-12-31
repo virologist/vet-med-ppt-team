@@ -830,6 +830,52 @@ class TestRegressionEvidence(_TmpLoopA):
         files = [os.path.basename(f) for f in (b.get("declared_files") or [])]
         self.assertEqual(files, ["harness.py"], "既有声明集被覆盖")
 
+    # ── r35（MESO-02）：批次输出契约统一 + 证据派生回归名单 ─────────────
+    def test_TEV11_derived_regression_from_evidence(self):
+        """r35 MESO-02③：--regression 未给但给了 --regression-evidence ⇒ 由证据
+        suites 派生声明名单收批（仍经 regression_check 与证据双向校验）。"""
+        req, suites = self._open_and_prepare()
+        ev = self._evidence(suites)
+        rc, so, se = self._close("b1000000000", "", evidence=ev)
+        self.assertEqual(rc, 0, f"证据齐备（未给 --regression）却收批失败：{so[:300]}{se[:300]}")
+        b = self._state()["batches"]["b1000000000"]
+        self.assertTrue(b.get("closed"), "批次未闭合")
+        self.assertIs(b.get("confirmed"), True,
+                      f"confirmed 应为 True：{b.get('confirmed_reason')}")
+        self.assertEqual(sorted(b.get("regression_ran") or []), sorted(req),
+                         "派生名单应等于证据 suites（= required 全量）")
+        # 派生路径仍须走 regression_check：证据少一项 ⇒ regression_incomplete 拒
+        req2, suites2 = self._open_and_prepare(batch="b1000000001")
+        ev2 = self._evidence(suites2[:-1], name="ev_short.json", batch="b1000000001")
+        rc2, so2, _ = self._close("b1000000001", "", evidence=ev2)
+        self.assertNotEqual(rc2, 0, "证据缺项竟被派生路径放行")
+        self.assertEqual(_jout(so2).get("reason"), "regression_incomplete")
+
+    def test_TEV12_batch_outputs_have_top_level_batch_id(self):
+        """r35 MESO-02①：batch 动作 JSON 统一带顶层 batch_id（成功与失败路径）。"""
+        rc, so, se = self._open(files=os.path.join(PKG, "scripts", "harness.py"),
+                                batch="b1000000000")
+        self.assertEqual(rc, 0, se[:200])
+        j = _jout(so)
+        self.assertEqual(j.get("batch_id"), "b1000000000", "batch-open 缺顶层 batch_id")
+        self.assertIsInstance(j.get("batch"), dict, "既有 batch 对象不得改形")
+        # 失败路径：未确认
+        rc2, so2, _ = self._close("b1000000000", "", confirmed=False)
+        self.assertNotEqual(rc2, 0)
+        j2 = _jout(so2)
+        self.assertEqual(j2.get("batch_id"), "b1000000000", "失败路径也须带 batch_id")
+        self.assertEqual(j2.get("reason"), "not_confirmed")
+        # batch-extend 成功路径
+        rc3, so3, _ = _run(_args(action="batch-extend", loop="a", workspace=self.w,
+                                 batch="b1000000000", files="scripts/harness.py"))
+        self.assertEqual(rc3, 0, so3[:200])
+        self.assertEqual(_jout(so3).get("batch_id"), "b1000000000")
+        # batch-status
+        rc4, so4, _ = _run(_args(action="batch-status", loop="a", workspace=self.w,
+                                 batch="b1000000000"))
+        self.assertEqual(rc4, 0)
+        self.assertEqual(_jout(so4).get("batch_id"), "b1000000000")
+
     # ── r28（P3）：拒绝 stderr 文案必须亮 reason 名 ─────────────────────
     #   r27 实锤：evidence_start_commit_mismatch 落入 else 兜底 ⇒ stderr 打出
     #   「证据不可用：None」——语义误导（证据本身没问题，是绑定不匹配）且无

@@ -6620,7 +6620,7 @@ def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
         bid = (getattr(args, "batch", "") or "").strip()
         pick = {bid: batches[bid]} if bid and bid in batches else dict(batches)
         out = {"loop": "A", "state_file": path, "batches": pick, "judge": judge,
-               "notes": notes}
+               "batch_id": bid, "notes": notes}
         if bid and bid not in batches:
             out["warning"] = f"批次 {bid} 未登记（已登记的：{sorted(batches)}）"
         _lc_note(notes)
@@ -6658,13 +6658,13 @@ def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
         for did in drop_ids:
             if did not in batches:
                 print(json.dumps({"ok": False, "reason": "unknown_batch",
-                                  "batch": did,
+                                  "batch": did, "batch_id": did,
                                   "hint": "--drop-open 只接受已登记的批次 id"},
                                  ensure_ascii=False, indent=2), file=sys.stderr)
                 return 2
             if batches[did].get("closed"):
                 print(json.dumps({"ok": False, "reason": "batch_already_closed",
-                                  "batch": did,
+                                  "batch": did, "batch_id": did,
                                   "hint": "closed 批次走 archive 路径，不走 drop-open"},
                                  ensure_ascii=False, indent=2), file=sys.stderr)
                 return 2
@@ -6731,7 +6731,7 @@ def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
         # 无告警）；同秒双开（自动 id 撞车）同此护栏。
         if bid in batches:
             print(json.dumps({"ok": False, "reason": "batch_id_already_exists",
-                              "batch": bid,
+                              "batch": bid, "batch_id": bid,
                               "hint": "该 id 已登记（显式重复 --batch 或同秒自动 id 撞车）"
                                       "——请换 id 或用 batch-gc 清理误开批次"},
                              ensure_ascii=False, indent=2))
@@ -6779,7 +6779,7 @@ def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
                 "counts": {"p0": len(rejected), "p1": 0,
                            "declared_files": len(declared)}})
         _atomic_write_json(path, st)
-        print(json.dumps({"ok": True, "batch": batches[bid], "state_file": path,
+        print(json.dumps({"ok": True, "batch": batches[bid], "batch_id": bid, "state_file": path,
                           "notes": notes}, ensure_ascii=False, indent=2))
         return 0
 
@@ -6837,7 +6837,7 @@ def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
                 rejected.append({"file": f, "resolved": ap, "kind": detail.get("kind"),
                                  "reason": msg})
         if rejected:
-            print(json.dumps({"ok": False, "rejected": rejected,
+            print(json.dumps({"ok": False, "batch_id": bid, "rejected": rejected,
                               "note": "追加声明文件必须先过 Loop A 越界校验"
                                       "（loop_a.scope / loop_a.forbidden_paths）"},
                              ensure_ascii=False, indent=2))
@@ -6867,7 +6867,7 @@ def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
                 "declared_before": len(before), "declared_after": len(b["declared_files"]),
                 "pre_edited": _pre_edited})
         _atomic_write_json(path, st)
-        print(json.dumps({"ok": True, "batch": bid, "added": added,
+        print(json.dumps({"ok": True, "batch": bid, "batch_id": bid, "added": added,
                           "skipped_already_declared": skipped,
                           "declared_before": len(before),
                           "declared_after": len(b["declared_files"]),
@@ -6906,19 +6906,34 @@ def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
         print(f"⛔ 批次 {bid} 未获确认（loop_a.confirm_before_each_batch=true）——"
               f"**每批修改前停一次，未确认不动手**；确认后加 --confirmed 重跑。",
               file=sys.stderr)
-        print(json.dumps({"ok": False, "batch": bid, "reason": "not_confirmed",
+        print(json.dumps({"ok": False, "batch": bid, "batch_id": bid, "reason": "not_confirmed",
                           "judge_source": "取自 yaml#loop_a.confirm_before_each_batch",
                           "notes": notes_all}, ensure_ascii=False, indent=2))
         return 1
 
     # ② 回归必跑齐（regression_required）
     ran = _parse_csv(getattr(args, "regression", ""))
+    # r35 MESO-02③：未显式给 --regression 但给了 --regression-evidence ⇒ 由证据 suites
+    # 派生声明名单（仍经下方 regression_check + 证据双向校验，不放松）。
+    if not ran:
+        _evp = (getattr(args, "regression_evidence", "") or "").strip()
+        if _evp and os.path.isfile(_evp):
+            try:
+                with open(_evp, encoding="utf-8") as _f:
+                    _ev0 = json.load(_f)
+                ran = [str(s.get("suite")) for s in (_ev0.get("suites") or [])
+                       if isinstance(s, dict) and s.get("suite")]
+                if ran:
+                    print(f"ℹ 未显式给 --regression ⇒ 由证据 suites 派生声明名单（{len(ran)} 项）",
+                          file=sys.stderr)
+            except Exception as _e:
+                print(f"⚠ 读证据失败（{_e!r}）——--regression 派生为空", file=sys.stderr)
     notes = []
     okr, missing, required, extra = lc.regression_check(cfg, ran, notes)
     notes_all.extend(notes)
     _lc_note(notes)
     if not okr:
-        print(json.dumps({"ok": False, "batch": bid, "reason": "regression_incomplete",
+        print(json.dumps({"ok": False, "batch": bid, "batch_id": bid, "reason": "regression_incomplete",
                           "missing": missing, "required": required, "ran": ran,
                           "extra": extra, "notes": notes_all},
                          ensure_ascii=False, indent=2))
@@ -6938,7 +6953,7 @@ def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
                {"batch": bid, "loop": "a", "ok": False,
                 "reason": "unknown_regression_suite",
                 "unknown": unknown})
-        print(json.dumps({"ok": False, "batch": bid,
+        print(json.dumps({"ok": False, "batch": bid, "batch_id": bid,
                           "reason": "unknown_regression_suite",
                           "unknown_suites": unknown,
                           "hint": "每个声明的套件须对应 scripts/test_<name>.py "
@@ -6963,7 +6978,7 @@ def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
         _trace(w, cfg, "batch_close", actor,
                {"batch": bid, "loop": "a", "ok": False,
                 "reason": "stale_batch_close", "newest_open": newest})
-        print(json.dumps({"ok": False, "batch": bid, "reason": "stale_batch_close",
+        print(json.dumps({"ok": False, "batch": bid, "batch_id": bid, "reason": "stale_batch_close",
                           "newest_open_batch": newest,
                           "open_batches": opened_ids,
                           "hint": "存在更新的未闭合批次——旧批次不得被顺手闭合；"
@@ -6991,7 +7006,7 @@ def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
     notes_all.extend(notes)
     _lc_note(notes)
     if not okp:
-        print(json.dumps({"ok": False, "batch": bid, "reason": "patch_discipline_violation",
+        print(json.dumps({"ok": False, "batch": bid, "batch_id": bid, "reason": "patch_discipline_violation",
                           "problems": [{"kind": k, "detail": d} for k, d in problems],
                           "declared": declared, "actual": actual,
                           "pre_edit_snapshot": b.get("pre_edit_snapshot"),
@@ -7013,7 +7028,7 @@ def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
                {"batch": bid, "loop": "a", "ok": False,
                 "reason": _ev["reason"], "regression": ran,
                 "evidence": _ev["detail"].get("evidence")})
-        print(json.dumps({"ok": False, "batch": bid, "reason": _ev["reason"],
+        print(json.dumps({"ok": False, "batch": bid, "batch_id": bid, "reason": _ev["reason"],
                           "regression_ran": ran,
                           "regression_verified": [],
                           "confirmed": False,
@@ -7116,7 +7131,7 @@ def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
                        "files_changed": len(actual or [])},
             "envelopes_missing": _spawns_wo_env or None})
     _atomic_write_json(path, st)
-    print(json.dumps({"ok": True, "batch": b, "state_file": path,
+    print(json.dumps({"ok": True, "batch": b, "batch_id": bid, "state_file": path,
                       "notes": notes_all}, ensure_ascii=False, indent=2))
     return 0
 
