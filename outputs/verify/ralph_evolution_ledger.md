@@ -1799,3 +1799,43 @@ r23 笔误未复发）。
   （confirmed_reason=`evidence_ok`）。
 - 收批时间线补充：体检+回归于 15:41 完成；会话中断后于 18:42 恢复收批——
   证据 generated_at `2026-12-31T15:41:56`，batch 绑定核验通过。
+
+### 第 25 轮补充｜2026-12-31（r25：HAR 组自检员遗留四项清偿）
+
+用户指令（2026-12-31 18:53）：「继续清 HAR 组自检员遗留四项」。
+批次 **b1798714407**（start_commit `d8439ca`，声明 6 文件：harness / loop_contract /
+test_harness / test_loop_contract / CHANGELOG / inspection-zones——后三者开工后
+batch-extend 补齐）。
+
+#### 现状核验与落地
+
+| 项 | 核验结果 | 处置 |
+|---|---|---|
+| 联邦真源路径 | **已闭环**（b21/b23 已用 r20 `_resolve_shared_core()`） | 归档，零动作 |
+| ① single_writer 硬读 loop_b | 仍红 | loop 参数分流（默认 b 兼容）+ harness 调用点传 --loop + yaml#loop_a 新增 single_writer: team-lead（registry 81→82） |
+| ② defaults --loop a 标 "B" | 仍红 | 标签回显请求值 + 新增 defaults_source 字段明示数据来自 loop_b.defaults |
+| ③ trend/spans 坏行静默 continue | 仍红（×3 处） | trend 报告新增 bad_lines 键；spans 坏行/对账失败 stderr 可见（不阻断语义保留） |
+
+#### 验证
+
+- TDD 五新例 RED → **GREEN 183 passed**（三套件，既有零回归）；CLI 端到端复验
+  （defaults 标签 A + source 明示；batch-status 走 loop_a 段）。
+- 过程两笔如实：Edit 误删 T4 docstring 尾（闭合符漂移 ⇒ SyntaxError 症状与病因
+  分离，补回修复）；T4b「未配置」断言首版误解 _val 回落语义（writer 回落默认值
+  非空，留痕在 note——断言对准回落 note）。
+- 17 套件回归 17/17 rc=0；全量体检 rc=0（待收批记录回填 generated_at）。
+
+#### 挂账（未动）
+
+- `smart-textbook-team` vendor 漂移（他包治理）；豁免清单双源无漂移守卫；
+  批量放宽缩排（r21 记）；MACRO-08 / HAR-F10（结构性，需单独轮次裁定）。
+
+#### 收批记录（r25）
+
+- 批次 **b1798714407**（start_commit `d8439ca`，声明 7 文件——test_loop_contract 开工后漏声明被 batch-close 拒一次，extend 补齐后重收）→ **closed=confirmed**
+  （confirmed_reason=`evidence_ok`）。
+- 17 套件收批回归 **17/17 rc=0**（batch `b1798714407` / start `d8439ca` /
+  generated_at `2026-12-31T19:07:30`，批次绑定一次到位）；全量体检 rc=0
+  「✅ 全部通过，可发布」（[26] staged 预检绿）。
+- 证据归档（根+镜像成对）：`outputs/regression_evidence_v3316_r25_har4.json`。
+- 版本位：**3.31.6 不变**。HAR 组自检员四项**全部闭环**（1 归档 + 3 修复）。
