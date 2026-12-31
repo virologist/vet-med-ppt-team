@@ -83,6 +83,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import warnings
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -473,6 +474,38 @@ class TestFederationSyncGuard(unittest.TestCase):
             plugins_root, core_path, self.es.federation_skip_set())
         self.assertEqual(stale_restored, [],
                          "复原声明后仍报滞后——判据不是由声明驱动的")
+
+    # ── G11（r23）：扫描不得遗留未关闭文件句柄（ResourceWarning=0）─────
+    def test_G11_no_unclosed_file_handles(self):
+        """G11（r23 卫生）：`scan_federation_shims` 扫描过程不得遗留未关闭句柄。
+
+        病灶（r20 挂账、真实联邦实测 stderr 可复现）：两处裸
+        `open(...).read(lines)`（shim 头部 40 行 + vendor 哈希）⇒ 文件对象
+        靠 refcount 兜底回收 ⇒ `io.IOBase.__del__` 发 ResourceWarning。
+
+        判据：`catch_warnings(record=True) + always` 捕获——CPython refcount
+        即时回收 ⇒ 遗留句柄的 __del__ 告警必然落进记录 ⇒ 断言记录为空。
+        ⚠ 不能用 simplefilter("error")：__del__ 内的异常不可传播（unraisable）
+        ⇒ pytest 环境下只会记 PytestUnraisableExceptionWarning ⇒ 测试假绿
+        （本测试首版就踩过：1 passed 但 3 warnings——病灶还在却判绿）。
+        """
+        _, plugins_root, core_path = self._tmp_federation(
+            {"pkg-a": _SHIM_P01, "pkg-b": _SHIM_R9},
+            vendor={"pkg-a": _CORE_BODY})
+        import gc
+        with warnings.catch_warnings(record=True) as wlist:
+            warnings.simplefilter("always", ResourceWarning)
+            gc.collect()          # 先清既有垃圾，不与本扫描无关的告警混入
+            rows, _stale, _drift = self.es.scan_federation_shims(
+                plugins_root, core_path)
+            gc.collect()          # 扫描遗留的未关闭句柄在此被回收 ⇒ 记入 wlist
+        rw = [w for w in wlist if issubclass(w.category, ResourceWarning)]
+        self.assertEqual(
+            rw, [],
+            f"扫描遗留 {len(rw)} 个未关闭句柄（ResourceWarning）——"
+            f"裸 open 必须 with 化；明细：{[str(w.message)[:120] for w in rw]}")
+        self.assertEqual(len(rows), 2,
+                         "沙盒两包都应扫出（测试自身有效性哨兵）")
 
 
 class TestFederationBaselineSet(unittest.TestCase):

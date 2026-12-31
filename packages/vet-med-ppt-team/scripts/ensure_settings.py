@@ -1443,8 +1443,10 @@ def scan_federation_shims(plugins_root, core_path, skip=(), committed_sha=None):
         shim = os.path.join(pkg, "scripts", "assemble_spawn_prompt.py")
         if not os.path.isdir(pkg) or name in skip_set or not os.path.isfile(shim):
             continue
-        head = "".join(open(shim, encoding="utf-8", errors="replace").readlines()
-                       [:FEDERATION_SHIM_HEAD_LINES])
+        # r23 卫生（G11）：with 显式关闭——裸 open 靠 refcount 兜底回收，
+        #   __del__ 发 ResourceWarning（真实联邦扫描 stderr 可复现）。
+        with open(shim, encoding="utf-8", errors="replace") as _shim_f:
+            head = "".join(_shim_f.readlines()[:FEDERATION_SHIM_HEAD_LINES])
         if FEDERATION_SHIM_STANDARD in head:
             ver = "P0-1 ✅"
         elif FEDERATION_SHIM_LEGACY in head:
@@ -1456,7 +1458,9 @@ def scan_federation_shims(plugins_root, core_path, skip=(), committed_sha=None):
         # 判定基准 = {工作区真源 sha, 已提交真源 sha} ⇒ 命中任一即「已同步」
         vend = os.path.join(pkg, "vendor", "shared-core", "assemble_spawn_prompt.py")
         if core_shas and os.path.isfile(vend):
-            vsha = hashlib.sha256(open(vend, "rb").read()).hexdigest()
+            # r23 卫生（G11）：同上——vendor 哈希读取 with 化
+            with open(vend, "rb") as _vend_f:
+                vsha = hashlib.sha256(_vend_f.read()).hexdigest()
             if vsha not in core_shas:
                 ver += " | vendor漂移❌"
                 drift.append(name)
