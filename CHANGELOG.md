@@ -7281,3 +7281,42 @@ r13 挂账 B5 =「hooks.json 的 `if` 真机触发链未实测（需重启 Claud
 - `scan_federation_shims` 读 shim/vendor 文件未 close ⇒ ResourceWarning（P3 卫生项，挂账未修）。
 - 工作区还有第二个包 `research-orchestration-team`（G5 提示渠道实证可见）；
   `smart-textbook-team` 的 vendor 漂移是**真实现状**（他包卫生，需在其自己的治理环修）。
+
+### r21 补充（2026-12-31，normAutofit/fontScale 渲染层建模：r16 探针 A 假绿向量封堵）
+
+用户指令（2026-12-31 09:43）：「先做 normAutofit/fontScale 渲染层建模」。
+批次 `b1798681447`。r16 探针 A 实证的假绿向量：形状声明 12pt（≥12pt 红线）+
+bodyPr `normAutofit@fontScale=50%` ⇒ PowerPoint 真渲染 6pt，裁判只看声明字号 ⇒ 静默放行。
+
+#### Added（新增）
+- **`verify_deck._render_scale(shape)`**：读 `a:bodyPr/a:normAutofit@fontScale`（千分值
+  50000=50%），缺失/非法/≤0/100% 一律 1.0。**架构裁定：渲染缩排是判定前最后一层系数，
+  不折进 `_resolve_run_sz` 解析链**——解析链保持「声明字号」语义，deck_surgery 修复器
+  共用解析链；若折进解析链，fixer 会把声明抬到下限而缩排系数依旧 ⇒ 渲染不动 ⇒
+  **假修复**（比盲区更危险）。
+- **判定点接入（四处）**：run 级主路径、形状级兜底 min 路径、受众可读性两处
+  （run 级 + 兜底）均按**渲染字号**（声明×fontScale）比对；缩排路径 detail 写明
+  「声明×缩排 ⇒ 渲染 < 阈值」（排查者据此知道改缩排而非只抬字号）；非缩排路径
+  detail 格式不变（兼容既有断言）。
+- **`stats.autofit_shrunken`**：被缩排系数（≠100%）影响的 run 数（兜底路径按形状计），
+  CLI 同步打印可见性行（仿 r13 JD-F1 small_title 先例）。
+- **`deck_surgery.fix_font`（T20）**：声明达标但渲染压线（`pt ≥ floor` 且
+  `pt×scale < floor`）⇒ 记 `font_autofit_shrunken` 进 unresolved，**不盲抬**——
+  真修法（移除/放宽 normAutofit@fontScale）属版式决策交人工。
+
+#### Verified（验证）
+- TDD：先写红 ⇒ **RED 8 failed**（test_verify_deck t40–t46 七例 + test_deck_surgery
+  T20 一例）→ 落实现 ⇒ **GREEN 74+45 全过**（既有 0 回归）。
+- **481 份课件库全量双通道实测**（旧链 HEAD `337d676` vs 新链，只读）：
+  measured **481/481**、errors **0**（双通道）；**autofit_shrunken>0 deck 151 份**
+  （31%）；**判定变化 deck 24 份，全部可归因缩排（非缩排漂移=0）**；
+  **p0 上升 deck 11 份共 +924 条**（最大 `[精]猪样品采集.pptx` +607，af=1416）、
+  **p0 下降 0**；无缩排 deck（330 份）判定与旧链**逐字段一致**——
+  该 924 条为真实可读性问题浮出（旧链假绿放行），非误报。
+  证据：`outputs/pregate_af_r21.json`。
+
+#### 附带发现（如实保留）
+- 重度缩排模板课件（如 af=1416 的采样课）在 PowerPoint 里本来就渲染得极小；
+  r21 后如实判 P0。**修复器不自动改**（T20 纪律）——批量放宽缩排属版式决策，
+  需屠明熙判据支持后另行立项（挂账）。
+
