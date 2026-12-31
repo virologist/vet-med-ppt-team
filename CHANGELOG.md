@@ -7580,3 +7580,30 @@ inspection-zones 为开工后 extend 补齐）。
   改从 `git rev-parse HEAD` 取真实哈希重跑回归后重收。教训：40 位哈希**永远从
   git 取，禁止手拼**。（显示层一笔：该拒绝分支文案未输出 reason 名，排障时
   需进程内直调 verdict——顺手挂账 HAR 显示缺陷。）
+
+### r28 补充（2026-12-31，P3 清偿：batch-close 拒绝文案缺 reason 名）
+
+用户指令（2026-12-31 20:17）：「下一轮继续，先顺手清 P3 那笔拒绝文案缺 reason 名」。
+批次 `b1798719508`（start_commit `b0787ce`，声明 3 文件）。
+
+#### Fixed（修复）
+- **batch-close 拒绝 stderr 人读文案补全**（harness.py 单点）：四个绑定/完整性
+  拒收 reason 从 else 盲盒中拆出、各配专属文案（含 detail 键值 + 处置指引）——
+  `evidence_contains_skip`（点名跳过套件与状态）、`evidence_missing_batch_binding`
+  （旧格式指引重生成）、`evidence_batch_mismatch`（双方批次 id 对举）、
+  `evidence_start_commit_mismatch`（双方基线对举 + 「--start-commit 从 git 取，
+  禁止手拼」处置句）；else 兜底改为**必亮 reason 名 + detail 全量**——未来新增
+  reason 不再复现「不可用：None」盲盒（r27 实锤：start_commit 不匹配被误读为
+  「证据有问题」，语义误导 + 排障需进程内直调 verdict）。
+  stdout JSON 一直带 reason（未动）；本轮修的是 stderr 盲区。
+
+#### Verified（验证）
+- TDD：T28 四新例 **RED**（stderr 缺 reason 名断言失败）→ **GREEN 34/34**
+  （test_batch_gate_b19 30 既有 + 4 新增，TEV 系列零回归）。
+- 全量体检 28 项 rc=0；17 套件回归 17/17 rc=0（batch `b1798719508` /
+  start `b0787ce` / generated_at `2026-12-31T20:24:48`，--start-commit 从
+  `git rev-parse HEAD` 取，待收批记录回填）。
+
+#### 过程记录（如实）
+- T28 初版误落在 `TestRegressionEvidenceMutant` 类（插在 TEV7 变异体后），
+  移入 `TestRegressionEvidence`（TEV10 后）归位。

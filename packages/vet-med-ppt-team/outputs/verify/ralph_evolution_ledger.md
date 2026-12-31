@@ -1952,3 +1952,32 @@ MACRO-08/HAR-F10 需裁定）。
 - 证据归档（根+镜像成对，sha256 `8a3443…` 逐一相等）：
   `outputs/regression_evidence_v3316_r27_dualA.json`。
 - 版本位：**3.31.6 不变**。MACRO-08 + HAR-F10 **全部闭环**（挂账队列 -2）。
+
+### 第 28 轮补充｜2026-12-31（r28：P3 清偿——batch-close 拒绝文案缺 reason 名）
+
+用户指令（2026-12-31 20:17）：「下一轮继续，先顺手清 P3 那笔拒绝文案缺 reason 名」。
+批次 **b1798719508**（start_commit `b0787ce`，声明 3 文件：harness / b19 / CHANGELOG）。
+
+#### 落地
+
+| 项 | 处置 |
+|---|---|
+| 四个绑定/完整性拒收分支 | stderr 专属文案（含 detail 键值 + 处置指引）：contains_skip（点名跳过套件）/ missing_batch_binding（指引重生成）/ batch_mismatch（双方 id 对举）/ start_commit_mismatch（双方基线对举 + git 取哈希处置句） |
+| else 兜底盲盒 | 必亮 `reason=` 名 + detail 全量——未来新增 reason 不再复现「不可用：None」（r27 实锤语义误导） |
+
+#### 验证
+
+- TDD：T28 四新例 RED（stderr 缺 reason 名）→ **GREEN 34/34**（b19 30 既有 + 4 新增）。
+- 全量体检 28 项 rc=0；17 套件回归 17/17 rc=0（batch `b1798719508` / start `b0787ce`，
+  --start-commit 从 `git rev-parse HEAD` 取——r27 教训已内化为流程）。
+- 过程一笔如实：T28 初版误落 Mutant 类，移入 TestRegressionEvidence 归位。
+
+#### 收批记录（r28）
+
+- 批次 **b1798719508**（start_commit `b0787ce`，声明 3 文件）→ **closed=confirmed**
+  （confirmed_reason=`evidence_ok`）；17 套件回归 17/17 rc=0（generated_at
+  `2026-12-31T20:24:48`，批次绑定一次到位）；全量体检 rc=0「✅ 全部通过」。
+- 证据归档（根+镜像成对）：`outputs/regression_evidence_v3316_r28_msgfix.json`。
+- 版本位：**3.31.6 不变**。P3 拒绝文案挂账**闭环出队**。
+- 挂账（未动）：`smart-textbook-team` vendor 漂移（他包治理）；批量放宽缩排
+  （需屠明熙版式判据立项）。
