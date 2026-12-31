@@ -7245,3 +7245,39 @@ r13 挂账 B5 =「hooks.json 的 `if` 真机触发链未实测（需重启 Claud
 - **[medium] normAutofit / fontScale 零建模**（r16 记）。
 - HAR 组自检员遗留：`single_writer_check` 读 `loop_b.single_writer`、`loop defaults --loop a`
   标 `"loop": "B"`、`cmd_trend` 解析失败静默 continue、联邦真源路径解析（**基线红**，建议单独立项）。
+
+### r20 补充（2026-12-31，五个存量失败修复：第 7 项大网 72/72 全绿）
+
+用户指令（2026-12-31 09:20）：「先修五个存量失败」。
+
+#### Fixed（修复，五连 5/5 转绿）
+- **[联邦真源路径族] `test_batch_gate_b21`（T1–T5 ERROR）/ `test_batch_gate_b23`（T12 ERROR）**：
+  `SHARED_CORE = dirname(PKG)/shared-core` 在开发布局下**不存在** ⇒ `sys.path.insert` 无效
+  ⇒ `import assemble_spawn_prompt` 落到 `scripts/` 的 **shim**（无 `check_task_package_v5` /
+  `resolve_shared_refs`）⇒ AttributeError 伪装成代码缺陷。修：布局感知解析（候选序
+  `<repo>/vendor/shared-core` → `<workspace>/shared-core`），都不存在显式报错指路。
+- **[联邦真源路径族] `test_federation_sync_guard` G5**：`plugins_root = PKG.parent` 只在安装布局
+  成立 ⇒ 开发布局恒红（`GPT/Claude/shared-core` 不存在）。修：真源候选序（vendor 优先）+
+  **scope 纪律**——开发布局下 plugins_root 是工作区根（可能含他属项目，实测扫出
+  `smart-textbook-team` 的 vendor 漂移——那是**另一个包**的卫生，本仓 Loop A 无权修）
+  ⇒ 自身包严格断言 + 他包漂移**只提示不强断**；安装布局保持全体严格原语义。
+  ⚠ G5 的端到端价值保留：自身包被扫描（`assertIn(SELF, scanned)`）、shim 标准、vendor 哈希逐项断言。
+- **[陈旧口径族] `test_regression_skip_report` 四例**：断言 v3.31.3 **之前**的 rc=0 不阻断口径；
+  v3.31.4 B1.1③ 翻转 `REGRESSION_SKIP_BLOCKS_RELEASE=True` 后未随更 ⇒ 恒红 56 天。
+  修：四处 rc 期望 0→1（引 B1.1③），**可见性/分组断言原样保留**（它们才是用例本体：
+  ⚠ 单列、明写未验证、三组处置互不串味、不进 failed 分支）。
+- **[结构 bug 族] `test_batch_extend_and_scope` D1-2**：`finally` 在断言目标 `_git_changed_files()`
+  **之前**恢复 stub ⇒ 走真 git（干净树 ⇒ 空集）⇒ 只在本仓恰好 dirty 的年代碰巧绿过
+  （**环境依赖假绿**）。修：`_git_changed_files()` 调用移入 try 内（stub 仍生效时），
+  能红反例恢复确定性。
+
+#### Verified（验证）
+- 五连 5/5 rc=0；**全量体检 190s rc=0，「✅ 全部通过，可发布」**——第 7 项大网 **72/72** 套件
+  自本轮起首次完整全绿（r19 并行化让大网可负担 ⇒ 浮出 ⇒ 本轮清零）。
+- 17 套件收批回归 17/17 rc=0（batch `b1798680274` / start_commit `9c58032` /
+  generated_at `2026-12-31T09:30:56`）；收批 `confirmed_reason=evidence_ok`。
+
+#### 附带发现（如实保留）
+- `scan_federation_shims` 读 shim/vendor 文件未 close ⇒ ResourceWarning（P3 卫生项，挂账未修）。
+- 工作区还有第二个包 `research-orchestration-team`（G5 提示渠道实证可见）；
+  `smart-textbook-team` 的 vendor 漂移是**真实现状**（他包卫生，需在其自己的治理环修）。
