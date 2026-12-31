@@ -6639,19 +6639,26 @@ def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
         dry = bool(getattr(args, "dry_run", False))
         drop_ids = _parse_csv(getattr(args, "drop_open", ""))
         # 保留数取自 yaml#loop_a.batch_history_keep（B20 新增键），回落 20
+        # r40 MESO-05：bcfg 恒取（history_keep 也要用）——此前只在 keep<=0 分支取，
+        #   传 --keep 时 bcfg 未定义 ⇒ history_keep 无从读。
+        notes = []
+        bcfg = lc.loop_a_batch_cfg(cfg, notes)
         if keep <= 0:
-            notes = []
-            bcfg = lc.loop_a_batch_cfg(cfg, notes)
             keep = int(bcfg.get("batch_history_keep", 20) or 20)
-            _lc_note(notes)
+        _lc_note(notes)
         closed_ids = sorted((k for k, v in batches.items()
                              if isinstance(v, dict) and v.get("closed")),
                             key=_batch_seq)
         # closed 且超出最近 keep 个 ⇒ 待压缩
         to_archive = closed_ids[:-keep] if len(closed_ids) > keep else []
         arch = st.setdefault("archived_batches", [])
+        # r40 MESO-05：history 压缩保留数（超出的移入 archived_history，不删除）
+        hist = st.get("history") if isinstance(st.get("history"), list) else []
+        hkeep = int(bcfg.get("history_keep", 200) or 200)
         plan = {"archive": to_archive, "drop_open": drop_ids,
                 "keep": keep, "dry_run": dry,
+                "history_archive": max(0, len(hist) - hkeep),
+                "history_keep": hkeep,
                 "before_batches": len(batches),
                 "before_open": len(_open_batches(batches))}
         # 误开批次显式废弃：只允许废弃**未闭合**批次，且必须给出理由级参数（显式列出 id）
@@ -6685,6 +6692,12 @@ def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
         _loop_mark_writer(st, actor)
         _loop_hist(st, "batch_gc", {"archived": len(to_archive),
                                     "dropped_open": len(drop_ids), "keep": keep})
+        # r40 MESO-05：history 压缩（本次 batch_gc 流水之后）——超 history_keep 的
+        #   最老条目移入 archived_history（不删除，可追溯）
+        _hist_now = st.get("history") or []
+        if len(_hist_now) > hkeep:
+            st.setdefault("archived_history", []).extend(_hist_now[:-hkeep])
+            st["history"] = _hist_now[-hkeep:]
         _trace(w, cfg, "batch_close", actor,
                {"loop": "a", "action_detail": "batch-gc",
                 "archived": len(to_archive), "dropped_open": len(drop_ids),

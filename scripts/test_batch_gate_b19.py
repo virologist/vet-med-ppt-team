@@ -547,6 +547,37 @@ class TestBatchGc(_TmpLoopA):
                                      drop_open="b1000000000", keep=10))
         self.assertEqual(rc2, 2, "closed 批次竟可被 drop-open 废弃")
 
+    def test_T11_history_compression_archives_oldest(self):
+        """r40 MESO-05：batch-gc 压 history——超 loop_a.history_keep 的最老条目
+        移入 archived_history（不删除，可追溯）；dry-run 只报计划不改状态。"""
+        self._setup_batches(n_closed=3, n_open=2)
+        p = self.cfg["loop_a"]["state_file"]
+        st = self._state()
+        st["history"] = [{"ts": f"2026-01-01T00:00:{i:02d}", "action": "t", "detail": i}
+                         for i in range(300)]
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(st, f, ensure_ascii=False)
+        # dry-run：plan 报 history_archive，状态不变
+        rc, so, _ = _run(_args(action="batch-gc", loop="a", workspace=self.w,
+                               keep=10, dry_run=True))
+        self.assertEqual(rc, 0)
+        plan = _jout(so).get("plan") or {}
+        self.assertIn("history_archive", plan, "dry-run 计划缺 history_archive")
+        self.assertEqual(len(self._state()["history"]), 300, "dry-run 不得改 history")
+        # 真跑
+        rc, so, _ = _run(_args(action="batch-gc", loop="a", workspace=self.w, keep=10))
+        self.assertEqual(rc, 0)
+        st = self._state()
+        hk = int(self.cfg["loop_a"].get("history_keep", 200))
+        # 本次 batch_gc 自身也追加 1 条 history ⇒ 压缩前共 301 条
+        self.assertEqual(len(st["history"]), hk,
+                         f"history 应压到 history_keep={hk}")
+        self.assertEqual(len(st.get("archived_history") or []), 301 - hk,
+                         "被压条目须进 archived_history（不得静默删）")
+        self.assertEqual(st["history"][-1].get("action"), "batch_gc")
+        self.assertEqual(st["history"][-2]["detail"], 299, "保留的应是最新条目")
+        self.assertEqual(st["history"][0]["detail"], 301 - hk)
+
 
 # ══════════════════════════════════════════════════════════════════════════
 # 任务F·病灶⑤：abandoned 口径一致性（batch-gc 认废弃 / batch-close 不认）

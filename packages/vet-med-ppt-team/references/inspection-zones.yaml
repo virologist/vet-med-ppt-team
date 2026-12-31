@@ -340,10 +340,10 @@ segments:
 - id: harness.yaml#loop_a
   file: harness.yaml
   prefix: loop_a
-  key_count: 82
-  keys_sha256: d2e89b431064c9ac86c9bd83e61925e02927f741
+  key_count: 81
+  keys_sha256: 53959b5165550556a5a1e59b9465d9117258b6ca
   leaf_unused: 16
-  leaf_weak: 65
+  leaf_weak: 64
   consumer: 脚本
   disposition: 新增键须接线
   note: 双层 Loop 契约（A 环：目录越界/只读范围）。loop_contract.py 逐键取值器承接。

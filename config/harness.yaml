@@ -683,6 +683,9 @@ loop_a:
   #   archived_batches 摘要区（显式 `loop batch-gc` 触发，不自动）。
   #   对照先例：snapshot LRU keep=3 / task_state state_history_keep=10。
   batch_history_keep: 20
+  # r40 MESO-05：loopA_state.history 压缩保留数——超过此数的最老条目在 batch-gc 时
+  #   移入 archived_history（不删除，可追溯）；默认 200。
+  history_keep: 200
 
 # ── 缺陷回流台账（v3.28.2 · Loop A 十三维度诊断 D6/P0-1 缺口）────────────
 # 病灶（本轮实测）：Loop A 反复出现「**改规则不改输出**」——config/references 里的

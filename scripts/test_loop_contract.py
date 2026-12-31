@@ -1016,6 +1016,11 @@ class TestT20ConfigGetters(_Base):
         self.assertEqual(la["regression_required"],
                          [str(x) for x in ((_c.get("loop_a") or {})
                                            .get("regression_required") or [])])
+        # r40 MESO-05：batch_history_keep 此前 bcfg 无此键 ⇒ yaml 值读不到（恒回退 20）
+        self.assertEqual(la.get("batch_history_keep"),
+                         int((_c.get("loop_a") or {}).get("batch_history_keep") or 20),
+                         "batch_history_keep 必须来自 yaml（bcfg 缺键 ⇒ 恒回退 20）")
+        self.assertIn("history_keep", la, "bcfg 缺 history_keep（MESO-05 新键）")
 
     def test_T20_reverse_geo_baseline_required(self):
         """反例：defaults.geo_baseline_required 改 false ⇒ 返回值跟着变。

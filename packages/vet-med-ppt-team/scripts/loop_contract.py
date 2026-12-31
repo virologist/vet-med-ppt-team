@@ -310,9 +310,21 @@ def loop_a_batch_cfg(cfg, notes=None):
     reg, _ = _val(la.get("regression_required"), "regression_required", "regression_required", notes, "loop_a")
     if not isinstance(reg, list):
         reg = [str(reg)]
+    # r40 MESO-05：batch_history_keep 此前 bcfg 无此键 ⇒ yaml 值读不到（恒回退 20）；
+    #   新键 history_keep = loopA_state.history 压缩保留数（超出的移入 archived_history）。
+    try:
+        bhk = int(la.get("batch_history_keep", 20) or 20)
+    except (TypeError, ValueError):
+        bhk = 20
+    try:
+        hk = int(la.get("history_keep", 200) or 200)
+    except (TypeError, ValueError):
+        hk = 200
     return {"confirm_before_each_batch": confirm,
             "patch_discipline": str(discipline),
-            "regression_required": [str(x) for x in reg]}
+            "regression_required": [str(x) for x in reg],
+            "batch_history_keep": bhk,
+            "history_keep": hk}
 
 
 def regression_check(cfg, ran, notes=None):
