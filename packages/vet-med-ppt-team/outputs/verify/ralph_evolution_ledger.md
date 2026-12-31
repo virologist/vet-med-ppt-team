@@ -1596,3 +1596,25 @@ r13 前置门数字（477 份模拟）：2 份新增共 153 条 P0。r16 落地�
 #### 挂账（未动）
 - 两个待查存量失败（batch_extend_and_scope / regression_skip_report）+ 联邦真源路径（单独立项）。
 - 豁免清单双源无漂移守卫；normAutofit/fontScale（r16 记）；HAR 组自检员遗留四项（r17 记）。
+
+### 第 19 轮补充｜2026-12-31（r20：五个存量失败修复——大网 72/72 全绿）
+
+用户指令（2026-12-31 09:20）：「先修五个存量失败」。批次 **b1798680274**（声明 5 测试文件 + CHANGELOG）。
+
+#### 根因三族与修法
+
+| 族 | 套件 | 根因 | 修法 |
+|---|---|---|---|
+| 联邦真源路径 | b21（T1–T5）/ b23（T12） | `SHARED_CORE=dirname(PKG)/shared-core` 开发布局不存在 ⇒ import 落 shim | 布局感知候选序（vendor 优先）+ 不存在显式报错 |
+| 联邦真源路径 | federation G5 | `plugins_root=PKG.parent` 只在安装布局成立 | 真源候选序 + scope 纪律（开发布局：自身严格、他包只提示——实测扫出 smart-textbook-team 真实漂移，属他包治理） |
+| 陈旧口径 | skip_report 四例 | 断言 B1.1③ 翻转前 rc=0 口径，翻转后未随更（56 天） | rc 期望 0→1（引 B1.1③）；可见性/分组断言原样保留 |
+| 结构 bug | batch_extend D1-2 | finally 在断言目标前恢复 stub ⇒ 走真 git ⇒ 环境依赖假绿（dirty 年代碰巧绿） | `_git_changed_files()` 移入 try（stub 仍生效时调） |
+
+#### 验证
+- 五连 5/5 rc=0；全量体检 **190s rc=0，72/72 套件全绿，「✅ 全部通过，可发布」**——
+  r19 并行化（可负担）⇒ r19 浮出（定责）⇒ r20 清零，三步闭环。
+- 17 套件收批回归 17/17（batch b1798680274 / start 9c58032 / 2026-12-31T09:30:56）。
+
+#### 挂账
+- `scan_federation_shims` 文件未 close ⇒ ResourceWarning（P3）；`smart-textbook-team` vendor 漂移
+  （他包治理，本仓无权）；工作区还有 `research-orchestration-team` 包（G5 提示渠道实证）。
