@@ -7164,3 +7164,29 @@ r13 挂账 B5 =「hooks.json 的 `if` 真机触发链未实测（需重启 Claud
   ENS-F3（已按「只记探测受阻、不记正常跳过」落地）。
 - **[low] 4 项需单独轮次**：ENS-F2（体检并行化，用户裁定**下轮单独做**）、ENS-F4（镜像提交态三漏检）、
   HAR-F10（三源子系统 ~840 行零 CLI 调用者，结构性）、MACRO-08（能力报告无会话层实探回填机制）。
+
+### r18 补充（2026-12-31，test_contracts T7 既有失败修复：同提交自相矛盾 birth-red 用例归位）
+
+用户指令（2026-12-31 08:28）：「先修 test_contracts T7 那个既有失败」。
+
+#### Fixed（修复）
+- **`TestNextCommand::test_T7_positive_runs_and_reports`（2026-11-12 起 birth-red，56 天）**：
+  同提交 `f42716c` 里 `harness.py next` 的「⛔ 卡住：N 项未满足」结论行打到 **stderr**
+  （`file=sys.stderr`），而同提交的测试 `_run_next` **只读 stdout** ⇒ 断言永远找不到 ⇒
+  **出生即红**（HEAD 干净 worktree 同样红，实测——非后续轮次回归）。
+- **定责三证**：① 仓库惯例 rc=1 结论打 stdout（return 1 前最近 print 抽样 **stdout 60 : stderr 22**）；
+  ② `next` 自身的成功结论「✅ 无未满足项」就在 stdout ⇒ stderr 属**意外不对称**；
+  ③ 无生产消费方解析文本 stdout、无其他测试断言该流 ⇒ 修实现侧零破坏。
+- **修法**：结论行回归 stdout，**rc=1 语义不变**。实证：`rc=1 | stdout 含「⛔ 卡住：8 项未满足」|
+  stderr 干净`。`test_contracts` **39 passed**——自 2026-11-12 以来该文件首次全绿。
+
+#### Changed（流程）
+- **终结「证据在 mirror_sync 之后归档」的时序陷阱**：r17 回归证据归档于镜像同步之后 ⇒
+  镜像始终未拿到该文件；文件随 `be126d6` 入库后，下一轮回归的**体检第 [26] 项**
+  （根⇄镜像提交态比对）判红「根有镜像无」⇒ r18 首跑回归 16/17（ensure_settings rc=1）。
+  本轮起证据归档**根+镜像成对**提交（`a9e7b9a`），后续轮次照此办理。
+
+#### Verified（验证）
+- 全量回归 **17/17 rc=0**（batch `b1798677021` / start_commit `be126d6` /
+  generated_at `2026-12-31T08:34:30`）；收批 `confirmed_reason=evidence_ok`。
+- test_contracts 39 passed；镜像零差异；根 == 镜像 == 插件缓存。

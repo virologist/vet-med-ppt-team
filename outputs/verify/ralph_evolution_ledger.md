@@ -1555,3 +1555,19 @@ r13 前置门数字（477 份模拟）：2 份新增共 153 条 P0。r16 落地�
 - **[low] 联邦真源路径解析缺陷**：`test_batch_gate_b21.py` / `b23.py` 的 `SHARED_CORE` 解析到
   `<repo>/shared-core`（真源在 `vendor/shared-core/`）⇒ **基线 HEAD 同样失败** ⇒ 既有缺陷，
   建议按「联邦真源路径解析」单独立项（**不得**记为环境问题）。
+
+### 第 17 轮补充｜2026-12-31（r18：T7 birth-red 修复 + 证据归档时序陷阱终结）
+
+用户指令（2026-12-31 08:28）：「先修 test_contracts T7 那个既有失败」。
+
+- **根因（birth-red 56 天）**：`f42716c`（2026-11-12）同提交内自相矛盾——`harness.py next`
+  的「⛔ 卡住」结论行打 stderr，同提交的 test_contracts T7 只读 stdout ⇒ 用例出生即红。
+  r17 曾以「HEAD 干净 worktree 同样红」定其为既有失败挂账；本轮修复。
+- **定责三证**（修实现侧而非测试侧）：仓库惯例 rc=1 结论打 stdout（抽样 60:22）；
+  next 成功结论在 stdout（不对称属意外）；无生产消费方/无其他测试断言该流。
+- **修法**：结论行回归 stdout，rc=1 不变。test_contracts **39 passed**（56 天来首次全绿）。
+- **连带发现并终结时序陷阱**：证据归档晚于 mirror_sync ⇒ 镜像缺 r17 证据文件 ⇒ 随
+  `be126d6` 入库后，本轮回归体检第 [26] 项判红（根有镜像无）⇒ 首跑 16/17。
+  处置：r17 证据镜像副本补交 + 本轮起证据**根+镜像成对**提交（`a9e7b9a`）。
+- 批次 **b1798677021**（start_commit `be126d6`，声明 scripts/harness.py）→ closed/confirmed
+  （evidence_ok）。台账与 CHANGELOG 本节循 `45eb6da` 先例作为批后 docs 提交落盘。
