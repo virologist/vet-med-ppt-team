@@ -1,0 +1,95 @@
+{
+ "generated_at": "2026-12-31T13:41:05",
+ "what": "r21 normAutofit/fontScale 渲染层建模：OneDrive 课件库全量「旧链(HEAD 337d676) vs 新链」双通道只读实测",
+ "n_decks": 481,
+ "errors_old": 0,
+ "errors_new": 0,
+ "decks_with_autofit": 151,
+ "decks_changed_total": 24,
+ "decks_changed_not_attributable_to_autofit": 0,
+ "decks_zero_delta": 457,
+ "p0_up_decks": 11,
+ "p0_up_total": 924,
+ "p0_down_decks": 0,
+ "p0_up_detail": [
+  {
+   "deck": "动物疫病检验技术/00_动物疫病采样/猪的采样/[精]猪样品采集.pptx",
+   "p0_delta": 607,
+   "autofit_shrunken": 1416,
+   "small_body_delta": 607,
+   "small_note_delta": 0
+  },
+  {
+   "deck": "养禽与禽病防治/M4C4_禽病毒性关节炎/禽病毒性关节炎.pptx",
+   "p0_delta": 143,
+   "autofit_shrunken": 830,
+   "small_body_delta": 143,
+   "small_note_delta": 0
+  },
+  {
+   "deck": "Research/国基金申报书/AIRR文档/免疫系统的组织1.pptx",
+   "p0_delta": 100,
+   "autofit_shrunken": 163,
+   "small_body_delta": 100,
+   "small_note_delta": 0
+  },
+  {
+   "deck": "动物疫病检验技术/00_动物疫病采样/猪的采样/猪保定Animal-Behavior-Restraint-Swine-PPT.pptx",
+   "p0_delta": 39,
+   "autofit_shrunken": 205,
+   "small_body_delta": 39,
+   "small_note_delta": 0
+  },
+  {
+   "deck": "兽医生物制品/兽药GMP的发展历史.pptx",
+   "p0_delta": 14,
+   "autofit_shrunken": 469,
+   "small_body_delta": 14,
+   "small_note_delta": 0
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/4-7类毒素的制备.pptx",
+   "p0_delta": 10,
+   "autofit_shrunken": 13,
+   "small_body_delta": 10,
+   "small_note_delta": 0
+  },
+  {
+   "deck": "动物疫病检验技术/动物免疫抗体血清学检测技术(完整版).pptx",
+   "p0_delta": 3,
+   "autofit_shrunken": 62,
+   "small_body_delta": 3,
+   "small_note_delta": 0
+  },
+  {
+   "deck": "兽医生物制品/Lectures/19高职生物制品PPT/实训：病毒性疫苗制备.pptx",
+   "p0_delta": 3,
+   "autofit_shrunken": 8,
+   "small_body_delta": 3,
+   "small_note_delta": 0
+  },
+  {
+   "deck": "Research/校外合作/麋鹿疾病监测/10.3 畜牧兽医专业核心知识及可能的AI应用（牛）06.pptx",
+   "p0_delta": 3,
+   "autofit_shrunken": 19,
+   "small_body_delta": 3,
+   "small_note_delta": 0
+  },
+  {
+   "deck": "兽医生物制品/课件MYQ/2-6 兽医生物制品生产设备及污物处理.pptx",
+   "p0_delta": 1,
+   "autofit_shrunken": 30,
+   "small_body_delta": 1,
+   "small_note_delta": 0
+  },
+  {
+   "deck": "兽医生物制品/疫苗制备/第三章-动物疫苗的制造技术.pptx",
+   "p0_delta": 1,
+   "autofit_shrunken": 311,
+   "small_body_delta": 0,
+   "small_note_delta": 1
+  }
+ ],
+ "consistency": "所有判定变化 deck 均在 autofit_shrunken>0 集合内（非缩排漂移=0）；无缩排 deck（330 份）判定与旧链逐字段一致",
+ "interpretation": "p0 上升 924 条为真实可读性问题浮出（声明达标但渲染被 normAutofit 缩排压线，旧链只看声明字号静默放行）；fixer T20 记 font_autofit_shrunken 不盲抬，修复属版式决策交人工"
+}
