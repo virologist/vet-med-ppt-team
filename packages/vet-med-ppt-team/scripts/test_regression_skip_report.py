@@ -571,7 +571,11 @@ class TestEnvLimitedFailureSemantics(_SkipSemanticsBase):
                   "env_limited_cases": 3, "fail_tail": "rc=1"}
         lines, rc = self.es.format_regression_report(
             [("test_arch_drift.py", self.es.REG_ENV_LIMITED, detail)], 1)
-        self.assertEqual(rc, 0, "环境受限**不阻断**（rc 必须为 0）")
+        # r20 修（存量失败五连之五）：本断言写于 v3.31.3 **之前**的 rc=0 口径；
+        #   v3.31.4 B1.1③ 翻转 REGRESSION_SKIP_BLOCKS_RELEASE=True ⇒
+        #   skip/环境受限/超时一律 rc=1 阻断（同时进未验证累加器，结论降级）。
+        #   可见性/分组断言保持不变（它们才是本用例的本体）。
+        self.assertEqual(rc, 1, "现行口径（v3.31.4 B1.1③）：环境受限即阻断")
         self.assertFalse(any("🔴" in ln for ln in lines),
                          f"环境受限不得以 🔴 呈现（那会被算成阻断），实得 {lines}")
         self.assertTrue(any("⚠" in ln for ln in lines),
@@ -804,8 +808,9 @@ class TestTimeoutSemantics(_SkipSemanticsBase):
         status, detail = self.es.analyze_timeout_suite("test_slow.py", 300)
         lines, rc = self.es.format_regression_report(
             [("test_slow.py", status, detail)], 1)
-        self.assertEqual(rc, 0,
-                         "超时不得阻断体检（假红）")
+        # r20 修：v3.31.4 B1.1③ 起超时即阻断（rc=1）；可见性断言保持不变。
+        self.assertEqual(rc, 1,
+                         "现行口径（B1.1③）：超时阻断；下方断言守「单列可见 + 未验证」")
         blob = "\n".join(lines)
         self.assertIn("超时", blob, "超时必须单列可见")
         self.assertIn("未验证", blob,
@@ -958,7 +963,8 @@ class TestTimeoutDispositionWording(_SkipSemanticsBase):
     def test_t7_timeout_wording_points_to_threshold_not_tmpdir(self):
         lines, rc = self._timeout_report()
         blob = "\n".join(lines)
-        self.assertEqual(rc, 0, "超时不阻断（但必须进未验证累加器）")
+        # r20 修：v3.31.4 B1.1③ 起超时即阻断（rc=1）；处置文案断言保持不变。
+        self.assertEqual(rc, 1, "现行口径（B1.1③）：超时阻断")
         self.assertIn("超时", blob)
         self.assertIn(
             "regression_timeout_s", blob,
@@ -984,7 +990,8 @@ class TestTimeoutDispositionWording(_SkipSemanticsBase):
             ("test_slow.py", to_status, to_d),
         ], 3)
         blob = "\n".join(lines)
-        self.assertEqual(rc, 0)
+        # r20 修：v3.31.4 B1.1③ 起三组并存也是 rc=1（阻断）；分组文案断言保持不变。
+        self.assertEqual(rc, 1)
         for tag in ("处置〔跳过〕", "处置〔环境受限〕", "处置〔超时〕"):
             self.assertIn(tag, blob, f"缺分组处置文案：{tag}")
 

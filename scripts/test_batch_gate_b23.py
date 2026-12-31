@@ -52,7 +52,22 @@ import harness  # noqa: E402
 
 PKG = os.path.dirname(_HERE)
 HARNESS = os.path.join(_HERE, "harness.py")
-SHARED_CORE = os.path.join(os.path.dirname(PKG), "shared-core")
+
+
+def _resolve_shared_core():
+    """联邦真源解析（r20 修复，与 test_batch_gate_b21 同款）：
+    开发布局 <repo>/vendor/shared-core 优先，安装布局次之；都不存在显式报错
+    （不得静默落到 scripts/ 的 shim ⇒ AttributeError: resolve_shared_refs）。"""
+    cands = [os.path.join(PKG, "vendor", "shared-core"),
+             os.path.join(os.path.dirname(PKG), "shared-core")]
+    for c in cands:
+        if os.path.isfile(os.path.join(c, "assemble_spawn_prompt.py")):
+            return c
+    raise FileNotFoundError(
+        f"联邦真源 assemble_spawn_prompt.py 未找到（找过：{cands}）")
+
+
+SHARED_CORE = _resolve_shared_core()
 
 
 # ─────────────────────────── 工具 ───────────────────────────

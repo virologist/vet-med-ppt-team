@@ -223,6 +223,11 @@ class TestChangedFilesScopeFlatten(_TmpLoopA):
         try:
             # 直接走旧口径：取 git 原始输出，不经展开
             out, _ = harness._git_pkg(["status", "--porcelain"])
+            # r20 修（存量失败五连之四）：展开断言必须在 stub **仍生效**时调
+            #   `_git_changed_files`——旧写法在 finally 恢复 stub 之后再调
+            #   ⇒ 走了真 git（干净树 ⇒ 空集）⇒ 只在本仓恰好 dirty 的年代碰巧绿过
+            #   （环境依赖假绿，be126d6 干净树上恒红）。
+            fixed, _why = harness._git_changed_files()
         finally:
             harness._git_pkg = orig_git
 
@@ -230,7 +235,6 @@ class TestChangedFilesScopeFlatten(_TmpLoopA):
         self.assertIn(self._UNTRACKED_DIR, porcelain,
                       "旧口径应给出目录名（能红前提）")
         # 真口径下：集合里是文件 ⇒ 断言「目录名不在集合内」
-        fixed, _why = harness._git_changed_files()
         rel = sorted(os.path.relpath(c, PKG) for c in fixed)
         self.assertNotIn(self._UNTRACKED_DIR, rel)
         for f in inner:

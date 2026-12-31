@@ -42,7 +42,30 @@ if _HERE not in sys.path:
 import harness  # noqa: E402
 
 PKG = os.path.dirname(_HERE)
-SHARED_CORE = os.path.join(os.path.dirname(PKG), "shared-core")
+
+
+def _resolve_shared_core():
+    """联邦真源解析（r20 修复——存量失败五连之一）。
+
+    布局候选（按序取第一个存在真源文件的）：
+      ① 开发布局：<repo>/vendor/shared-core（本仓现状，真源在此）
+      ② 安装布局：<workspace>/shared-core（PKG.parent/shared-core，历史口径）
+    ⚠ 旧写法只找 ② ⇒ 开发布局下目录不存在 ⇒ sys.path.insert 无效
+      ⇒ `import assemble_spawn_prompt` 落到 scripts/ 的 **shim**（无 v5 函数）
+      ⇒ AttributeError: no attribute 'check_task_package_v5'（伪装成代码缺陷）。
+    都不存在 ⇒ 显式报错指路，不得静默。
+    """
+    cands = [os.path.join(PKG, "vendor", "shared-core"),
+             os.path.join(os.path.dirname(PKG), "shared-core")]
+    for c in cands:
+        if os.path.isfile(os.path.join(c, "assemble_spawn_prompt.py")):
+            return c
+    raise FileNotFoundError(
+        f"联邦真源 assemble_spawn_prompt.py 未找到（找过：{cands}）"
+        "——非安装态且无 vendor 副本？")
+
+
+SHARED_CORE = _resolve_shared_core()
 
 
 def _load_v5():
