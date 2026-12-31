@@ -129,27 +129,21 @@ def _pkg_yaml_loop_a_scope():
     return [os.path.abspath(str(p).replace("<包>", PKG)) for p in scope]
 
 
-def _last_batch_id(w):
-    """取最近一次 batch-open 产生的批次 id（B13 契约触发用）。
-
-    ⚠ Loop A 状态是**包级**的（state_file 恒为 <包>/.workbuddy/loopA_state.json），
-      **不随 --workspace 变** ⇒ 不能去临时 workspace 里找。
-    """
-    p = os.path.join(PKG, ".workbuddy", "loopA_state.json")
-    if not os.path.exists(p):
-        return ""
-    try:
-        st = json.load(open(p, encoding="utf-8"))
-    except Exception:
-        return ""
-    batches = st.get("batches") or {}
-    if not batches:
-        return ""
-    return sorted(batches.keys())[-1]
-
-
 def run(args, cwd=None):
     p = subprocess.run([sys.executable, HARNESS] + args, capture_output=True, text=True, cwd=cwd)
+    return p.returncode, p.stdout, p.stderr
+
+
+def run_ledger(args, ws_root):
+    """账本动作专用：注入 VET_LOOP_STATE_OVERRIDE 把 Loop A 账本重定向到沙盒。
+
+    v3.30.0 B3 机制（与 test_trace_failures._run 同款）——本文件的 B13 触发段
+    （batch-open/extend/close、reflow）此前走 run() 漏接 ⇒ 体检每轮在生产账本
+    留一具「契约测试批次」尸体（r31 实测清了 20 具）。生产不设该变量 ⇒ 行为零变化。
+    """
+    env = dict(os.environ)
+    env["VET_LOOP_STATE_OVERRIDE"] = str(ws_root)
+    p = subprocess.run([sys.executable, HARNESS] + args, capture_output=True, text=True, env=env)
     return p.returncode, p.stdout, p.stderr
 
 
@@ -278,10 +272,10 @@ def test_声明的全部事件都有代码产出():
         #   混进声明集 ⇒ batch-open 整批被拒 ⇒ batch_open/batch_close 事件不落账
         #   ⇒ 本用例误报「声明事件未产出」。
         _changed, _out_scope = _pkg_changed_files()
-        _bo = run(["loop", "batch-open", "--loop", "a", "--actor", "team-lead",
-                   "--note", "契约测试批次",
-                   "--files", ",".join(_changed) if _changed else "scripts/harness.py",
-                   "--workspace", w])
+        _bo = run_ledger(["loop", "batch-open", "--loop", "a", "--actor", "team-lead",
+                          "--note", "契约测试批次",
+                          "--files", ",".join(_changed) if _changed else "scripts/harness.py",
+                          "--workspace", w], w)
         if _out_scope:
             # 可观测而非静默丢弃；措辞刻意避开「事件缺失/未产出」——
             # 那类措辞会把「工作区状态」误读为「生产缺陷」。
@@ -295,19 +289,19 @@ def test_声明的全部事件都有代码产出():
         #   必须触发一次，否则「全部声明事件都有产出」恒缺 batch_extend
         #   （r12 实测：缺产出：['batch_extend']，r11 注册时漏了本触发）。
         #   已声明项重复追加 ⇒ 记 skipped 但仍写 trace 事件（合法触发路径）。
-        run(["loop", "batch-extend", "--loop", "a", "--actor", "team-lead",
-             "--batch", _bid, "--files", "scripts/harness.py", "--workspace", w])
+        run_ledger(["loop", "batch-extend", "--loop", "a", "--actor", "team-lead",
+                    "--batch", _bid, "--files", "scripts/harness.py", "--workspace", w], w)
         # 回归清单必须**跑齐** loop_a.regression_required（B20-④ 扩容后 7 项；
         # 动态取 yaml 现值——硬编码会在下次扩容时假红），且每个套件名真实
         # 存在（B19 真实性校验：未知名 ⇒ rc=2 拒绝 ⇒ batch_close 不落账本）。
         _req = _pkg_yaml_regression_required()
-        run(["loop", "batch-close", "--loop", "a", "--actor", "team-lead",
-             "--batch", _bid, "--confirmed",
-             "--regression", ",".join(_req),
-             "--workspace", w])
-        run(["loop", "reflow", "--loop", "a", "--actor", "team-lead",
-             "--file", os.path.join(PKG, "references", "defect-reflow.yaml"),
-             "--workspace", w])
+        run_ledger(["loop", "batch-close", "--loop", "a", "--actor", "team-lead",
+                    "--batch", _bid, "--confirmed",
+                    "--regression", ",".join(_req),
+                    "--workspace", w], w)
+        run_ledger(["loop", "reflow", "--loop", "a", "--actor", "team-lead",
+                    "--file", os.path.join(PKG, "references", "defect-reflow.yaml"),
+                    "--workspace", w], w)
         # B14：成员写权限校验（放行路径也要产事件）
         run(["member-write-check", "--agent", "verifier",
              "--path", os.path.join(w, "reports", "x.md"), "--workspace", w])
@@ -946,6 +940,45 @@ def test_R10_8_manual通道豁免归因键闸():
         check("R10-8 auto 通道仍受闸约束（豁免范围未扩大）",
               isinstance(raised2, h.TraceTaskIdMissing),
               f"got {type(raised2).__name__ if raised2 else None}")
+
+
+def test_production_ledger_isolation_guard():
+    """r31 G1/G2：生产账本（<包>/.workbuddy/loopA_state.json）不得被测试污染。
+
+    G1 存量守卫：batches 里不得再有 theme=「契约测试批次」的批次——v3.30.0 B3
+    建了 VET_LOOP_STATE_OVERRIDE 隔离机制、test_trace_failures 已接，但本文件
+    的 B13 触发段（run()）**漏接** ⇒ 体检每轮跑本套件就在生产账本留一具
+    （r31 前实测 15 具 + 一具 1456，均 closed 不占 open 信号但污染 state/history）。
+    G2 行为守卫：账本动作必须整体重定向到沙盒——batch-open 后生产账本
+    批次集合不变、沙盒有自己的 loopA_state.json。
+    """
+    ledger = os.path.join(PKG, ".workbuddy", "loopA_state.json")
+    with open(ledger, encoding="utf-8") as f:
+        before = json.load(f)
+    batches_before = before.get("batches") or {}
+    polluting = sorted(k for k, v in batches_before.items()
+                       if isinstance(v, dict) and v.get("theme") == "契约测试批次")
+    check("G1 生产账本无测试批次残留（契约测试批次 theme）",
+          polluting == [],
+          f"残留 {len(polluting)} 具：{polluting[:4]}…（batch-gc 清理存量后本断言恒真）")
+    ws = tempfile.mkdtemp(prefix="r31_guard_")
+    try:
+        rc, out, err = run_ledger(["loop", "batch-open", "--loop", "a", "--actor", "team-lead",
+                                   "--note", "r31 隔离守卫", "--files", "scripts/harness.py",
+                                   "--workspace", ws], ws)
+        check("G2 沙盒 batch-open rc=0", rc == 0, f"rc={rc} err={err[:160]}")
+        with open(ledger, encoding="utf-8") as f:
+            after = json.load(f)
+        check("G2 生产账本批次数不变（override 生效）",
+              set((after.get("batches") or {}).keys()) == set(batches_before.keys()),
+              "生产账本出现了新批次 ⇒ run()/账本动作未注入 VET_LOOP_STATE_OVERRIDE")
+        sandbox_state = os.path.join(ws, "loopA_state.json")
+        check("G2 沙盒落了自己的 loopA_state.json",
+              os.path.isfile(sandbox_state),
+              f"沙盒 state 缺失：{sandbox_state}")
+    finally:
+        import shutil
+        shutil.rmtree(ws, ignore_errors=True)
 
 
 if __name__ == "__main__":
