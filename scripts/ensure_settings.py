@@ -4844,6 +4844,16 @@ def check_mirror_committed_parity(expert_dir):
       「跳过」return 0 ⇒ 阻断项被静默旁路、结论区仍打「✅ 全部通过，可发布」。
     ⚠ 「镜像多出」（镜像有、根无）**只报告不阻断**：那多半是镜像里的历史残留，
       删不删是**人的决定**（默认的 `mirror_sync.py` 也不做删除传播）。
+
+    ⚠ **r22（ENS-F4）三漏检封堵**（形态由 r11 评审实证，本轮落地）：
+      ① mode 位——比对键从 sha 升为 **(mode, sha)**（同 blob 不同可执行位的
+         提交态漂移不再漏检；mirror_sync 复制用 copy2 保 mode ⇒ 无常态假红）；
+      ② packages/ 直下裸文件——收进伪镜像 `_packages_root` 的 extra
+         （容器污染只报告不删，与「镜像多出」同口径）；
+      ③ staged 未提交——新增 index 态比对（`git_staged_parity`）：HEAD 一致
+         ≠ 将要提交的内容一致，「add 完待 commit」窗口里只有比 index 才能在
+         漂移进入提交态**之前**拦住；仅工作区改动不进 index ⇒ 不假红。
+      HEAD 漂移与 staged 漂移都判红（阻断）；两者文案分开、各自点名。
     """
     # 仓库根 = 含 .git 的那一层（镜像目录自己也会带一份 scripts/，需认准真根）
     repo_root = os.path.abspath(expert_dir)
@@ -4908,11 +4918,49 @@ def check_mirror_committed_parity(expert_dir):
         print("     → 修法：python3 scripts/mirror_sync.py --confirm（预览差异后）再提交。")
         return 1
 
-    names = "、".join(n for n, _, _ in bad)
-    msg = f"[26/{N}] ✓ 根与镜像提交态一致（镜像 {names}/ 与根逐 blob 相同）"
+    # r22（ENS-F4 漏检③）：HEAD 一致 ≠ **将要提交**的内容一致——staged（index）
+    #   是下一次提交的正文；「add 完待 commit」的窗口里 HEAD 仍是旧一致态，
+    #   commit 前的体检（收批门禁正落在此窗口）必须比 index 才能拦住将进
+    #   提交态的漂移。防误伤：仅工作区改动（未 add）不进 index，不假红。
+    try:
+        sres = _ms.git_staged_parity(__import__("pathlib").Path(repo_root))
+    except Exception as e:
+        print(f"[26/{N}] ✗ git_staged_parity 探测异常（{type(e).__name__}: {e}）"
+              f"——探测受阻不得洗成通过（假绿禁令）")
+        return 1
+    if sres:
+        s_bad = []
+        s_extra_total = 0
+        for name, (missing, differing, extra) in sorted(sres.items()):
+            if missing or differing:
+                s_bad.append((name, missing, differing))
+            s_extra_total += len(extra)
+        if s_bad:
+            s_total = sum(len(m) + len(d) for _, m, d in s_bad)
+            print(f"[26/{N}] ✗ 根与镜像 **staged 未提交** 漂移 {s_total} 处：")
+            for name, missing, differing in s_bad:
+                if not (missing or differing):
+                    continue
+                print(f"     · 镜像 {name}/：")
+                for p in missing[:10]:
+                    print(f"         根有镜像无：{p}")
+                for p in differing[:10]:
+                    print(f"         内容不同：{p}")
+            print("     → 这些改动已 add、将随下一次提交进入提交态；"
+                  "先 mirror_sync.py --confirm 补齐镜像侧再提交。")
+            return 1
+        if s_extra_total:
+            print(f"     ⚠ staged 含 {s_extra_total} 个镜像外文件（含 packages/ 直下，"
+                  f"只报告不阻断）")
+
+    # r22：`_packages_root` 是 packages/ 直下裸文件的伪镜像容器（非真镜像），
+    #   从「镜像名单」里滤掉；其 extra 走下方「镜像多出」只报告口径。
+    _sentinel = getattr(_ms, "_PACKAGES_ROOT_SENTINEL", "_packages_root")
+    names = "、".join(n for n, _, _ in bad if n != _sentinel)
+    msg = f"[26/{N}] ✓ 根与镜像提交态一致（镜像 {names}/ 与根逐 (mode, blob) 相同；含 staged 预检）"
     extra_total = sum(len(e) for _, e in extras)
     if extra_total:
-        msg += f"；⚠ 镜像多出 {extra_total} 个文件（历史残留，只报告不删）"
+        msg += f"；⚠ 镜像多出 {extra_total} 个文件（含 packages/ 直下裸文件，只报告不删）"
     print(msg)
     return 0
 

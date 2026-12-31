@@ -561,6 +561,62 @@ def verify_with_diff(src_root: Path, mirror_root: Path):
 
 
 # ───────────────────────────────────────────────────── 提交态一致性（供体检复用）
+_PACKAGES_ROOT_SENTINEL = "_packages_root"
+
+
+def _split_tree_records(raw, sha_pos=2):
+    """把 `git ls-tree -r -z` / `git ls-files -s -z` 输出分桶为 (root_side, mirrors)。
+
+    · 比对键是 **(mode, sha) 二元组**——r22 ENS-F4 漏检①：git 提交树记录 mode
+      （100644 vs 100755），旧实现只取 sha ⇒ 同 blob 不同 mode 的提交态漂移
+      不可见（可执行位丢失进发布）。
+    · `sha_pos`：两种输出格式 sha 位置不同——
+      ls-tree `<mode> <type> <sha>` ⇒ 2；ls-files `<mode> <sha> <stage>` ⇒ 1。
+      （r22 落地时踩过：staged 比对误用 parts[2] 拿到 stage 常量 "0" ⇒
+      两侧全同 ⇒ differing 恒空 = 又一种假绿。）
+    · `packages/<file>`（**直下裸文件**，不属于任何镜像层）收进伪镜像
+      `_PACKAGES_ROOT_SENTINEL`，以 (None, None) 占位 ⇒ 走通用比对自然落在
+      extra（「镜像多出」=只报告不删口径）——r22 ENS-F4 漏检②：旧实现静默
+      丢弃 ⇒ 容器污染不可见（r2 rsync 自复制事故即此家族的目录形态）。
+    · ls-files 冲突态（stage≠0）会对同一路径输出多行 ⇒ 后行覆盖前行
+      （本仓无冲突场景，不引入 unmerged 特判）。
+    """
+    root_side = {}
+    mirrors = {}
+    container = []
+    for rec in raw.split("\0"):
+        if not rec:
+            continue
+        meta, path = rec.split("\t", 1)
+        parts = meta.split()
+        key = (parts[0], parts[sha_pos])
+        if path.startswith("packages/"):
+            rest = path[len("packages/"):]
+            name, _, rel = rest.partition("/")
+            if rel:
+                mirrors.setdefault(name, {})[rel] = key
+            else:
+                container.append(rest)
+        else:
+            root_side[path] = key
+    if container:
+        mirrors[_PACKAGES_ROOT_SENTINEL] = {p: (None, None) for p in container}
+    return root_side, mirrors
+
+
+def _diff_sides(root_side, mirrors):
+    """通用根⇄侧比对：{镜像名: (missing, differing, extra)}。"""
+    out = {}
+    for name, mirror_side in mirrors.items():
+        missing = sorted(set(root_side) - set(mirror_side))
+        extra = sorted(set(mirror_side) - set(root_side))
+        differing = sorted(
+            k for k in set(root_side) & set(mirror_side)
+            if root_side[k] != mirror_side[k])
+        out[name] = (missing, differing, extra)
+    return out
+
+
 def git_committed_parity(repo_root: Path):
     """比较**提交态**（HEAD）的「根侧」与各「镜像侧」内容是否一致。
 
@@ -598,30 +654,46 @@ def git_committed_parity(repo_root: Path):
     if not raw:
         return None
 
-    root_side = {}
-    mirrors = {}
-    for rec in raw.split("\0"):
-        if not rec:
-            continue
-        meta, path = rec.split("\t", 1)
-        sha = meta.split()[2]
-        if path.startswith("packages/"):
-            rest = path[len("packages/"):]
-            name, _, rel = rest.partition("/")
-            if rel:
-                mirrors.setdefault(name, {})[rel] = sha
-        else:
-            root_side[path] = sha
+    root_side, mirrors = _split_tree_records(raw)
+    return _diff_sides(root_side, mirrors)
 
-    out = {}
-    for name, mirror_side in mirrors.items():
-        missing = sorted(set(root_side) - set(mirror_side))
-        extra = sorted(set(mirror_side) - set(root_side))
-        differing = sorted(
-            k for k in set(root_side) & set(mirror_side)
-            if root_side[k] != mirror_side[k])
-        out[name] = (missing, differing, extra)
-    return out
+
+def git_staged_parity(repo_root: Path):
+    """比较 **staged 态**（index）的「根侧」与各「镜像侧」——r22 ENS-F4 漏检③。
+
+    ⚠ 为什么 HEAD 态之外还要比 index：HEAD 比对只能抓「已提交的漂移」；
+      「两侧 add 完、还没 commit」的窗口里 HEAD 仍是旧的一致态 ⇒ commit 前
+      的体检（收批门禁正落在这个窗口）看不到即将进入提交态的漂移 ⇒
+      「可发布」结论超前于真实提交内容。index 是**下一次提交的正文**，
+      比它 = 在漂移进入发布前拦住。
+
+    ⚠ 防误伤（与 T9c 同理由）：仅工作区改动（未 add）不进 index ⇒ 不报；
+      「改包但还没同步镜像」的正常开发中间态不假红。
+
+    返回与 git_committed_parity 同构 {镜像名: (missing, differing, extra)}；
+    index 无内容（刚 init / 全部已提交且无 staged）⇒ {}；
+    git 不可用 ⇒ None（调用方按「探测受阻」处理，不洗成通过）。
+    """
+    try:
+        raw = subprocess.run(
+            ["git", "-C", str(repo_root), "ls-files", "-s", "-z"],
+            capture_output=True,
+            timeout=GIT_LS_TREE_TIMEOUT_S).stdout.decode(
+                "utf-8", "surrogateescape")
+    except subprocess.TimeoutExpired as e:
+        raise TimeoutError(
+            f"git ls-files 超时（>{GIT_LS_TREE_TIMEOUT_S}s）——"
+            f"探测受阻不得洗成通过"
+        ) from e
+    except OSError:
+        return None
+    if not raw:
+        return {}
+    root_side, mirrors = _split_tree_records(raw, sha_pos=1)
+    # staged 语义＝「有 staged 差异才报告」：全空条目不出现在结果里
+    #（HEAD 态不同——全空条目表示「有镜像且一致」，必须保留）。
+    return {n: t for n, t in _diff_sides(root_side, mirrors).items()
+            if t[0] or t[1] or t[2]}
 
 
 # ───────────────────────────────────────────────────── 包根解析

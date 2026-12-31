@@ -795,6 +795,136 @@ class TestDoctorCommittedParityGuard(unittest.TestCase):
                          f"嵌套于外部 git 仓库的完好包被误红（假红）\n{out}")
 
 
+class TestEnsF4ParityBlindspots(unittest.TestCase):
+    """r22 ENS-F4：[26] 提交态比对的三漏检形态封堵。
+
+    r11 评审（P2）实证 `git_committed_parity` 三个盲区：
+      ① mode 位——ls-tree 记录 `<mode> <type> <sha>`，旧实现只取 sha ⇒
+         根侧 100755 / 镜像侧 100644 的同名文件（blob 相同）检不出；
+      ② packages/ 直下裸文件——`rel` 为空被静默丢弃 ⇒ 容器污染不可见
+         （r2 的 rsync 自复制事故即此家族的目录形态）；
+      ③ staged 未提交——只看 HEAD ⇒ 「add 完待 commit」的漂移在
+         commit 前的体检里不可见，「可发布」结论超前于真实提交内容。
+    全程临时 git 沙盒（同 T9 手法），不碰生产仓库。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp(prefix="vetmed-ensf4-"))
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    @staticmethod
+    def _git(repo, *args):
+        subprocess.run(["git", "-C", str(repo)] + list(args),
+                       capture_output=True, check=False)
+
+    @classmethod
+    def _commit_all(cls, repo, msg="init"):
+        cls._git(repo, "add", "-A")
+        cls._git(repo, "-c", "user.email=t@t", "-c", "user.name=t",
+                 "commit", "-qm", msg)
+
+    @classmethod
+    def _make_repo(cls) -> Path:
+        """基线沙盒：根侧 + 镜像侧各一份 mirror_sync.py + 同内容 doc.txt，已提交。"""
+        repo = Path(tempfile.mkdtemp(prefix="vetmed-ensf4-case-", dir=str(cls.tmp)))
+        cls._git(repo, "init", "-q", ".")
+        (repo / "scripts").mkdir(parents=True)
+        (repo / "packages" / "vet-med-ppt-team" / "scripts").mkdir(parents=True)
+        shutil.copy2(str(HERE / "mirror_sync.py"),
+                     str(repo / "scripts" / "mirror_sync.py"))
+        shutil.copy2(str(HERE / "mirror_sync.py"),
+                     str(repo / "packages" / "vet-med-ppt-team" / "scripts" / "mirror_sync.py"))
+        (repo / "doc.txt").write_text("DOC\n", encoding="utf-8")
+        (repo / "packages" / "vet-med-ppt-team" / "doc.txt").write_text(
+            "DOC\n", encoding="utf-8")
+        cls._commit_all(repo)
+        return repo
+
+    def _ms(self):
+        import importlib.util as _ilu
+        _spec = _ilu.spec_from_file_location(
+            "ms_ensf4_ut", HERE / "mirror_sync.py")
+        _ms = _ilu.module_from_spec(_spec)
+        _spec.loader.exec_module(_ms)
+        return _ms
+
+    def _run_check(self, repo):
+        import importlib.util as _ilu
+        _spec = _ilu.spec_from_file_location(
+            "es_ensf4_ut", HERE / "ensure_settings.py")
+        es = _ilu.module_from_spec(_spec)
+        sys.modules["es_ensf4_ut"] = es
+        _spec.loader.exec_module(es)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = es.check_mirror_committed_parity(str(repo))
+        return rc, buf.getvalue()
+
+    def test_E4a_mode_bit_drift_detected(self):
+        """E4a（漏检①）：同 blob 不同 mode ⇒ 必须检为 differing（旧实现漏检）。"""
+        repo = self._make_repo()
+        # 根侧 +x、镜像侧保持 644：内容不变 ⇒ sha 相同、mode 不同
+        os.chmod(repo / "doc.txt", 0o755)
+        self._commit_all(repo, "root-exec-bit")
+        ms = self._ms()
+        res = ms.git_committed_parity(repo)
+        self.assertIn("vet-med-ppt-team", res)
+        _, differing, _ = res["vet-med-ppt-team"]
+        self.assertIn("doc.txt", differing,
+                      f"mode 位漂移（100755 vs 100644）必须检出；实得 differing={differing}")
+
+    def test_E4b_packages_root_stray_reported(self):
+        """E4b（漏检②）：packages/ 直下裸文件 ⇒ 必须以 _packages_root 条目报告。"""
+        repo = self._make_repo()
+        (repo / "packages" / "stray.md").write_text("STRAY\n", encoding="utf-8")
+        self._commit_all(repo, "container-stray")
+        ms = self._ms()
+        res = ms.git_committed_parity(repo)
+        self.assertIn("_packages_root", res,
+                      f"packages/ 直下裸文件不得静默丢弃；实得 keys={sorted(res)}")
+        _, _, extra = res["_packages_root"]
+        self.assertIn("stray.md", extra)
+
+    def test_E4c_staged_drift_detected_by_staged_parity(self):
+        """E4c（漏检③）：两侧 staged 内容不同（未 commit）⇒ git_staged_parity 必须检出。"""
+        repo = self._make_repo()
+        (repo / "doc.txt").write_text("ROOT-EDITED\n", encoding="utf-8")
+        (repo / "packages" / "vet-med-ppt-team" / "doc.txt").write_text(
+            "MIRROR-EDITED\n", encoding="utf-8")
+        self._git(repo, "add", "-A")          # staged 但未 commit
+        ms = self._ms()
+        res = ms.git_staged_parity(repo)
+        self.assertIn("vet-med-ppt-team", res,
+                      f"staged 漂移必须检出（HEAD 干净但 index 已分叉）；实得 {res}")
+        _, differing, _ = res["vet-med-ppt-team"]
+        self.assertIn("doc.txt", differing)
+
+    def test_E4d_staged_parity_quiet_on_clean_and_unstaged(self):
+        """E4d（防误伤）：无 staged / 仅工作区改动 ⇒ git_staged_parity 不报漂移。"""
+        repo = self._make_repo()
+        ms = self._ms()
+        self.assertEqual(ms.git_staged_parity(repo), {},
+                         "干净 index 不得报漂移")
+        (repo / "doc.txt").write_text("WORKTREE-ONLY\n", encoding="utf-8")
+        self.assertEqual(ms.git_staged_parity(repo), {},
+                         "仅工作区改动（未 add）不得报漂移（T9c 同理由）")
+
+    def test_E4e_ensure_blocks_on_staged_drift(self):
+        """E4e：ensure [26] 消费 staged 比对——staged 漂移 ⇒ rc=1 且文案点名 staged。"""
+        repo = self._make_repo()
+        (repo / "doc.txt").write_text("ROOT-EDITED\n", encoding="utf-8")
+        (repo / "packages" / "vet-med-ppt-team" / "doc.txt").write_text(
+            "MIRROR-EDITED\n", encoding="utf-8")
+        self._git(repo, "add", "-A")
+        rc, out = self._run_check(repo)
+        self.assertNotEqual(rc, 0, "staged 漂移必须阻断（提交将带上漂移）")
+        self.assertIn("staged", out.lower(), f"文案必须点名 staged\n{out}")
+
+
 class TestEnsureSelfDescription(unittest.TestCase):
     """ENS-F5（r17 · v3.32.0）：模块 docstring / 耗时文案必须与真实检查项与行为一致。"""
 
