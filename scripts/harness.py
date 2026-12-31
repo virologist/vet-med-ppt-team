@@ -9126,8 +9126,10 @@ def cmd_next(args):
         if cur.get("branch"):
             print(f"\n【关键分支】{cur['branch']}")
         if gate1_missing:
-            print(f"\n⛔ 卡住：{len(gate1_missing)} 项未满足，补齐并经用户确认后方可进入下一闸。",
-                 file=sys.stderr)
+            # r18：结论行必须走 **stdout**（同提交 f42716c 的测试 _run_next 只读 stdout；
+            #   且成功结论「✅ 无未满足项」就在 stdout ⇒ 打 stderr 属意外不对称——
+   #   仓库惯例 rc=1 结论打 stdout（60:22 抽样）；rc=1 语义不变。
+            print(f"\n⛔ 卡住：{len(gate1_missing)} 项未满足，补齐并经用户确认后方可进入下一闸。")
             return 1
         print("\n✅ 无未满足项（机器面）；语义与审美仍需人工终审。")
     return 0
