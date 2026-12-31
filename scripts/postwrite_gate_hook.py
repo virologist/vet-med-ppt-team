@@ -68,6 +68,8 @@ RULES = {
     "surgery_deck.py": ((), ("--dry-run",), "--base"),
     "inject_notes.py": ((), ("--dry-run",), "--base"),
     "template_migrate.py": (("migrate", "--confirm"), (), "--out"),
+    # r39 ATOM-05：snapshot.py rollback <deck> <target> 是 .pptx 写盘路径（目标为位置参数）
+    "snapshot.py": (("rollback",), (), "@pos1"),
 }
 
 
@@ -256,6 +258,30 @@ def _targets(opt, seg, cwd):
     绝不静默当「复验通过」（对抗审查 high/medium：r13 存量假绿，
     `--base $PWD/c` 未展开时静默 exit 0，而真 shell 会展开并真的写盘）。
     """
+    if opt == "@pos1":
+        # r39 ATOM-05：snapshot.py rollback <deck> <target> —— deck 为子命令后第 1 个
+        # 位置参数（跳过 --workspace 等带值选项与其值）。
+        k = None
+        for i, t in enumerate(seg):
+            if os.path.basename(t) == "snapshot.py":
+                k = i
+                break
+        if k is None:
+            return [], None
+        vals, skip = [], False
+        for t in seg[k + 1:]:
+            if skip:
+                skip = False
+                continue
+            if t.startswith("--"):
+                if t in ("--workspace", "--max", "--keep", "--tag", "--trigger",
+                         "--gate-exit"):
+                    skip = True
+                continue
+            vals.append(t)
+        if len(vals) >= 2 and vals[0] == "rollback":
+            return [vals[1]], None
+        return [], None
     if opt in ("--deck", "--out"):
         v = _opt_value(seg, opt)
         if not v:

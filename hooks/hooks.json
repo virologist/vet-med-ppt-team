@@ -45,6 +45,17 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(*snapshot.py*)",
+            "command": "python3 -I \"$CLAUDE_PLUGIN_ROOT/scripts/postwrite_gate_hook.py\"",
+            "timeout": 60
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [
@@ -87,6 +98,17 @@
           {
             "type": "command",
             "if": "Bash(*template_migrate.py*)",
+            "command": "python3 -I \"$CLAUDE_PLUGIN_ROOT/scripts/postwrite_gate_hook.py\"",
+            "timeout": 60
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(*snapshot.py*)",
             "command": "python3 -I \"$CLAUDE_PLUGIN_ROOT/scripts/postwrite_gate_hook.py\"",
             "timeout": 60
           }

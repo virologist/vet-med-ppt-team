@@ -614,6 +614,16 @@ class TestPostwriteGateHook(unittest.TestCase):
         p3 = self._bash(f"env FOO=1 python3 scripts/deck_surgery.py --deck {self.broken} --apply")
         self.assertEqual(p3.returncode, 2, p3.stderr[-200:])
 
+    # ---------- r39 ATOM-05：snapshot.py rollback 写盘路径挂门禁 ----------
+    def test_h39_snapshot_rollback_is_guarded(self):
+        """r39 ATOM-05：`snapshot.py rollback <deck> <target>` 是 .pptx 写盘路径 ⇒
+        写后门禁须复验；非 rollback 子命令（list/snap/status）不写盘 ⇒ 静默。"""
+        p = self._bash(f"python3 scripts/snapshot.py rollback {self.broken} abc12345")
+        self.assertEqual(p.returncode, 2, p.stderr[-300:])
+        self.assertIn("broken.pptx", p.stderr)
+        p2 = self._bash(f"python3 scripts/snapshot.py list {self.broken}")
+        self._silent(p2, "snapshot list 不是写盘命令")
+
     # ---------- H5：绝不执行被匹配的命令 ----------
     def test_h16_never_executes_matched_command(self):
         fake = Path(self.dir) / "fake"
@@ -707,6 +717,14 @@ class TestHooksManifest(unittest.TestCase):
     def test_m04_hook_script_and_lint_resolve(self):
         self.assertTrue(HOOK.exists(), "清单指向的 scripts/postwrite_gate_hook.py 不存在")
         self.assertTrue((HERE / "ooxml_lint.py").exists(), "hook 依赖的 ooxml_lint.py 不在同目录")
+
+    def test_m07_snapshot_rollback_whitelisted_both_events(self):
+        """r39 ATOM-05：snapshot.py 写后门禁须注册（PostToolUse + PostToolUseFailure 各一条）。"""
+        d = self._load()
+        for ev in ("PostToolUse", "PostToolUseFailure"):
+            ifs = [h.get("if", "") for g in d["hooks"][ev] for h in g.get("hooks", [])]
+            hits = [i for i in ifs if "snapshot.py" in i]
+            self.assertEqual(len(hits), 1, f"{ev} 缺 snapshot.py 白名单条目：{ifs}")
 
 
 if __name__ == "__main__":
