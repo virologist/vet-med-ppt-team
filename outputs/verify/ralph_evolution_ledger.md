@@ -2294,3 +2294,19 @@ ATOM-04 + MACRO-03。
   closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
   `outputs/regression_evidence_v3316_r39_atom05.json`。版本位 **3.31.6 不变**。
 - **挂账队列**：r39 后未清 P2：MESO-05、MESO-02④；未清 P1：无。
+
+#### r40 施工记录（2026-12-31，挂账队列 P2：MESO-05；批次 b1798731442 / start 5ff365d）
+
+- **落地**（见 CHANGELOG r40）：yaml `loop_a.history_keep: 200` + `loop_a_batch_cfg`
+  增 history_keep/batch_history_keep + batch-gc 压 history 入 archived_history（不删除）
+  + dry-run plan 两键；顺带修 batch_history_keep 读不到（bcfg 缺键恒回退 20）。
+- **TDD**：T11 RED→GREEN（301→200 / archived 101 / dry-run 不改）；T20 两键来自 yaml；
+  TestBatchGc 4 passed、loop_contract 108；config 套件 57；quick 体检绿；registry 刷新。
+- **验证**：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip（batch
+  b1798731442 / start 5ff365d / generated_at 2026-12-31T23:44:07）；镜像 --confirm
+  零差异；缓存同步；agents sha256 一致。
+- **收批记录（r40）**：批次 **b1798731442**（start_commit `5ff365d`，声明 7 文件）→
+  closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
+  `outputs/regression_evidence_v3316_r40_meso05.json`。版本位 **3.31.6 不变**。
+- **挂账队列**：r40 后未清 P2：MESO-02④（round-close 辅助，评估后建议级 WONTFIX）；
+  未清 P1：无。**r32 四层评审挂账队列至此清零（P1 全清 + P2 除 ④ 外全清）**。

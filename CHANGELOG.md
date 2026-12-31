@@ -8010,3 +8010,27 @@ hooks/hooks.json、scripts/test_postwrite_gate_hook.py、CHANGELOG.md）。
 
 #### 挂账队列（r39 后）
 - 未清 P2：MESO-05、MESO-02④。
+
+### r40（2026-12-31，挂账队列 P2：MESO-05 loopA_state history 压缩 + batch_history_keep 消费修复）
+
+批次 `b1798731442`（start_commit `5ff365d`，声明 7 文件：scripts/loop_contract.py、
+scripts/harness.py、config/harness.yaml、scripts/test_batch_gate_b19.py、
+scripts/test_loop_contract.py、references/inspection-zones.yaml、CHANGELOG.md）。
+
+#### Fixed（本轮清偿 1 P2 + 顺带修一处隐性失效）
+- **MESO-05 history 无上限压缩**：新增 yaml `loop_a.history_keep: 200`；`loop_a_batch_cfg`
+  增 `history_keep` 与 `batch_history_keep` 两键；batch-gc 在本次流水之后把超
+  history_keep 的最老条目移入 `archived_history`（不删除、可追溯）；dry-run plan 增
+  `history_archive`/`history_keep`。
+- **顺带修**：`batch_history_keep` 此前 bcfg 无此键 ⇒ yaml 值读不到（恒回退 20）；
+  现 bcfg 恒取（同时消除「传 --keep 时 bcfg 未定义」的分支隐患）。
+
+#### Verified（验证）
+- TDD：T11（history 压缩 301→200 / archived 101 / dry-run 不改）RED→GREEN；
+  T20 加 batch_history_keep/history_keep 来自 yaml 断言；TestBatchGc 4 passed、
+  loop_contract 108 passed；配置套件 57；quick 体检全绿。
+- 体检/回归：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip
+  （batch `b1798731442` / start `5ff365d` / generated_at `2026-12-31T23:44:07`）。
+
+#### 挂账队列（r40 后）
+- 未清 P2：MESO-02④（round-close 辅助，评估后 WONTFIX/建议级）。
