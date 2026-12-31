@@ -2281,3 +2281,16 @@ ATOM-04 + MACRO-03。
   closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
   `outputs/regression_evidence_v3316_r38_atom03.json`。版本位 **3.31.6 不变**。
 - **挂账队列**：r38 后未清 P2：ATOM-05、MESO-05、MESO-02④；未清 P1：无。
+
+#### r39 施工记录（2026-12-31，挂账队列 P2：ATOM-05；批次 b1798730939 / start b6da11b）
+
+- **落地**（见 CHANGELOG r39）：hook `RULES` 增 snapshot.py（need=rollback，目标 @pos1
+  位置参数）+ `_targets` 支持 @pos1 + hooks.json 两事件各加 `Bash(*snapshot.py*)`。
+- **TDD**：h39/m07 RED→GREEN；test_postwrite_gate_hook 46 passed。
+- **验证**：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip（batch
+  b1798730939 / start b6da11b / generated_at 2026-12-31T23:35:45）；镜像 --confirm
+  零差异；缓存同步；agents sha256 一致。
+- **收批记录（r39）**：批次 **b1798730939**（start_commit `b6da11b`，声明 4 文件）→
+  closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
+  `outputs/regression_evidence_v3316_r39_atom05.json`。版本位 **3.31.6 不变**。
+- **挂账队列**：r39 后未清 P2：MESO-05、MESO-02④；未清 P1：无。

@@ -7990,3 +7990,23 @@ scripts/test_audit_evidence_gate.py、scripts/test_tpa_contract.py、CHANGELOG.m
 
 #### 挂账队列（r38 后）
 - 未清 P2：ATOM-05、MESO-05、MESO-02④。
+
+### r39（2026-12-31，挂账队列 P2：ATOM-05 snapshot.py rollback 写后门禁）
+
+批次 `b1798730939`（start_commit `b6da11b`，声明 4 文件：scripts/postwrite_gate_hook.py、
+hooks/hooks.json、scripts/test_postwrite_gate_hook.py、CHANGELOG.md）。
+
+#### Fixed（本轮清偿 1 P2）
+- **ATOM-05 snapshot.py rollback 未挂 hook**：`RULES` 增 `snapshot.py` 规则
+  （need=("rollback",)，目标 `@pos1` 位置参数解析：跳过 --workspace 等带值选项）；
+  `_targets` 支持 `@pos1`；hooks.json 的 PostToolUse + PostToolUseFailure 各加一条
+  `Bash(*snapshot.py*)`（白名单 4→5 写盘脚本）。
+- 守卫：h39（rollback 命中 rc=2 + list 不命中静默）、m07（两事件各一条 snapshot 白名单）。
+
+#### Verified（验证）
+- TDD：h39/m07 RED→GREEN；test_postwrite_gate_hook 46 passed。
+- 体检/回归：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip
+  （batch `b1798730939` / start `b6da11b` / generated_at `2026-12-31T23:35:45`）。
+
+#### 挂账队列（r39 后）
+- 未清 P2：MESO-05、MESO-02④。
