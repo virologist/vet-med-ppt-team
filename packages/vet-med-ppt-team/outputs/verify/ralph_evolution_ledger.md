@@ -1839,3 +1839,54 @@ batch-extend 补齐）。
   「✅ 全部通过，可发布」（[26] staged 预检绿）。
 - 证据归档（根+镜像成对）：`outputs/regression_evidence_v3316_r25_har4.json`。
 - 版本位：**3.31.6 不变**。HAR 组自检员四项**全部闭环**（1 归档 + 3 修复）。
+
+### 第 26 轮补充｜2026-12-31（r26：豁免清单双源无漂移守卫 + check_contracts 裸 open 清偿）
+
+用户指令（2026-12-31）：「下一轮继续，按挂账队列推进」——r25 后挂账四项中选定
+「豁免清单双源无漂移守卫」（其余：他包治理无权修、批量放宽缩排需版式判据立项、
+MACRO-08/HAR-F10 需裁定）。
+批次 **b1798715439**（start_commit `b656dea`，声明 4 文件 + `check_contracts.py`
+开工后 batch-extend 补齐 = 5）。
+
+#### 现状核验
+
+- **[已接线] 两轨均消费共享单一源**（r17 ENS-F8 病根已根治）：体检第 17 项
+  `_dex.EXTERNAL_SCRIPTS`+`_dex.is_exempt_ref`；契约 C8
+  `_FUTURE/_QUOTE_MARKERS`+`_exemptions().is_exempt_ref`——全部经惰性单例
+  加载 `dangling_ref_exemptions.py` ⇒ 本轮为**防回潮守卫**，非重新接线。
+
+#### 落地
+
+| 项 | 处置 |
+|---|---|
+| ① 双源复发 | `TestExemptionSingleSourceGuard.test_G1`：AST 扫两消费文件，豁免清单名出现在赋值目标即红（不看右侧形态，包装/别名进化形态全覆盖） |
+| ② 单一源旁路 | `test_G2`：两文件必须真引用 `dangling_ref_exemptions.py` 文件名 |
+| ③ 消费越界 | `test_G3`：`<loader>().X`/别名 `<v>.X` 双形态 AST 提取 ⊆ 共享模块动态 `dir()` 公开名；提取器实测输出与核验一致（ensure_settings: EXTERNAL_SCRIPTS+is_exempt_ref；check_contracts: FUTURE+QUOTE+is_exempt_ref） |
+| ④ 守卫自证 | `test_G0`：注入毒片段（双源定义+不存在属性）必须被抓到（r24 T12 手法，防回潮守卫直接绿 + 能红性自证） |
+| ⑤ 顺手清偿 | check_contracts.py 8 处裸 open with 化（236/258/407/447/455/573/672/790）——G3 落地后 test_contracts 回归暴露 `:790 ResourceWarning`（unclosed ERRORS.md），r24 同类残留；batch-extend 补声明后施工（逐处 count==1 断言，跨行 258-259 整体入清单） |
+
+#### 验证
+
+- test_dangling_script_ref **7/7 绿**（D1-D3 既有 + G0-G3 新增）；
+  test_contracts **40 例绿且 ResourceWarning 归零**（with 化前 1 条）；
+  全量体检 28 项 rc=0「✅ 全部通过」（零红灯零警告）。
+- 17 套件回归 17/17 rc=0（batch `b1798715439` / start `b656dea` /
+  generated_at `2026-12-31T19:20:39`，批次绑定一次到位）。
+- 过程一笔如实：batch-extend 首两次失败（入口走错 `loop_contract.py`；缺
+  `--loop a --actor`），第三次正确通过（声明 4→5）。
+
+#### 挂账（未动）
+
+- `smart-textbook-team` vendor 漂移（他包治理，本仓无权）；批量放宽缩排（r21 记，
+  需屠明熙版式判据立项）；MACRO-08 / HAR-F10（结构性，需单独轮次裁定）。
+
+#### 收批记录（r26）
+
+- 批次 **b1798715439**（start_commit `b656dea`，声明 5 文件——check_contracts.py
+  开工后 batch-extend 补齐）→ **closed=confirmed**（confirmed_reason=`evidence_ok`）。
+- 17 套件收批回归 **17/17 rc=0**（batch `b1798715439` / start `b656dea` /
+  generated_at `2026-12-31T19:20:39`，批次绑定一次到位）；全量体检 28 项 rc=0
+  「✅ 全部通过」；镜像同步零差异（240 文件）。
+- 证据归档（根+镜像成对，sha256 `4d4669…` 逐一相等）：
+  `outputs/regression_evidence_v3316_r26_exguard.json`。
+- 版本位：**3.31.6 不变**。豁免清单双源无漂移守卫落地（挂账队列 -1）。
