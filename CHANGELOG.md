@@ -7190,3 +7190,58 @@ r13 挂账 B5 =「hooks.json 的 `if` 真机触发链未实测（需重启 Claud
 - 全量回归 **17/17 rc=0**（batch `b1798677021` / start_commit `be126d6` /
   generated_at `2026-12-31T08:34:30`）；收批 `confirmed_reason=evidence_ok`。
 - test_contracts 39 passed；镜像零差异；根 == 镜像 == 插件缓存。
+
+### r19 补充（2026-12-31，ENS-F2 体检并行化：363s→187s，存量失败重新浮出并定责）
+
+用户指令（2026-12-31 08:58）：「先做 ENS-F2 体检并行化」。
+
+#### Added（新增）
+- **体检第 7 项并行执行**（`check_regression`）：
+  - **并行度**：`harness.yaml#loop_a.regression_parallel_jobs`（本轮设 4）；兜底 = **1（旧行为全串行）**
+    ——并行是**显式 opt-in**：yaml 不可读/键缺失/值非法一律回退串行并 stderr 告警（宁可慢不可错）。
+  - **串行豁免清单**：`harness.yaml#loop_a.regression_serial_suites`（本轮 13 个）——共享态套件
+    （读写包级 `.workbuddy/` 状态：Loop 账本/trace/deck_registry）**绝不并发**（彼此之间与并行组之间
+    都不并发）；豁免组**先跑**，并行组进线程池（套件本身是子进程 ⇒ GIL 无关）。
+  - **原序聚合**：结果按套件排序恢复后再出报告 ⇒ 报告与串行时代**逐字节同构**
+    （`format_regression_report` 链全为纯函数 ⇒ 并行不改变任何判定）。
+  - 加载器/分组函数照 `load_regression_timeout_s` 同款纪律（纯函数 + 回退显式告警）；
+    新增纯函数 `split_groups`（清单为空 ⇒ 全串行口径，防调用方误用）。
+- **配置三处同步**（改 yaml 的连带成本显式化）：`harness.yaml#loop_a` +2 键 ⇒
+  **zone registry `harness.yaml#loop_a` 段指纹刷新**（key_count 67→81，keys_sha256 99e71236→f738009e，
+  `sync_zone_registry --confirm`）；豁免清单与 `ensure_settings.py#REGRESSION_SERIAL_SUITES_DEFAULT`
+  **双源同值**（同 `_FALLBACK` 受控逃生舱模式，改清单两处同步）。
+- 新增 `scripts/test_regression_parallel.py` **12 例**（真子进程无 mock）：加载器回退/坏值 5 ·
+  split_groups 3 · 并行原序聚合 · 并行 vs 串行阻断一致 · 并行下超时走超时通道（不假红，且进
+  未验证累加器）· 并行下真失败仍阻断 · 豁免清单防并发（flock OVERLAP 实验台端到端）。
+
+#### 实证（实验室对照 + 真机验收）
+- **实验室对照**（/tmp 副本，`be126d6` 代码，71 套件）：串行 **363s** vs 并行 N=4 **101s**（**3.6×**）；
+  **rc 翻移 0/71**——但 10 个套件因副本缺 `.git` 环境性失败（其中 7 个恰是共享态嫌疑）⇒
+  它们没跑到竞态路径 ⇒ **不可据此豁免** ⇒ 豁免清单取保守口径（静态筛 13 个）。
+- **真机全量体检**：**187s**（并行 jobs=4 + 13 豁免；ℹ 行可见并行度与豁免来源）。
+- **回归**：`test_regression_parallel` 12 passed；zone 守卫 21 passed（registry 刷新后）。
+
+#### 存量失败重新浮出（非本轮引入——已用干净基线定责）
+- 并行化把全量体检压到 187s ⇒ 第 7 项**重新可负担** ⇒ 存量失败**浮出**：**5/72 套件失败**
+  （`test_batch_extend_and_scope` / `test_batch_gate_b21` / `test_batch_gate_b23` /
+  `test_federation_sync_guard` / `test_regression_skip_report`）。
+- **定责**：`be126d6`（r18 收口态、无 r19 改动）**干净 worktree 串行重跑，5/5 同样 rc=1**
+  ⇒ **全部存量**。此前不可见是因近期各轮只跑 `--quick`（跳过第 7 项）——第 7 项的大网
+  （72 套件 ⊃ 17 套件回归名单）从未收网。
+- 其中 4 个属 r17 已记录的**联邦真源路径缺陷**族（`SHARED_CORE` 解析到 `<repo>/shared-core`，
+  真源在 `vendor/shared-core/` ⇒ import 失败；b21/b23/federation_sync_guard 同族）；
+  `test_batch_extend_and_scope` / `test_regression_skip_report` 成因待查（新 inventory 条目）。
+- **不隐藏**：体检 rc=1 是诚实的存量状态；17 套件收批回归不受影响（全绿）。
+  修复属后续轮次（联邦真源路径单独立项 + 两个新条目待查）。
+
+#### Changed（流程）
+- 首跑回归 16/17（[26] 判「根有镜像无」）的时序陷阱教训已按 r18 纪律规避：
+  证据归档**根+镜像成对**。
+
+#### 待审 / 未验证（如实保留）
+- `test_batch_extend_and_scope` / `test_regression_skip_report` 两个存量失败成因**待查**
+  （新 inventory 条目；本轮只定责不修复）。
+- 豁免清单双源（yaml/代码常量）无漂移守卫——改清单须两处同步（已在两处注释里写明）。
+- **[medium] normAutofit / fontScale 零建模**（r16 记）。
+- HAR 组自检员遗留：`single_writer_check` 读 `loop_b.single_writer`、`loop defaults --loop a`
+  标 `"loop": "B"`、`cmd_trend` 解析失败静默 continue、联邦真源路径解析（**基线红**，建议单独立项）。
