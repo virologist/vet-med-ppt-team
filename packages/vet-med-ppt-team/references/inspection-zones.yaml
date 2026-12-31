@@ -543,6 +543,18 @@ segments:
   consumer: 会话层+主理人
   disposition: 新增键须登记
   note: 降级通道（spawn 失败/不可用时的处置）。与 domain-profiles.yaml#fallback **同名但不同语义**（ADR-6）。
+- id: visual-rules.yaml#autofit
+  file: visual-rules.yaml
+  prefix: autofit
+  key_count: 7
+  keys_sha256: 5271d2c090ca9f9ed2491650ea65407fecf76123
+  leaf_unused: 5
+  leaf_weak: 2
+  consumer: 脚本
+  disposition: 新增键须登记
+  note: normAutofit 缩排手术判据（r30·屠明熙方向 C，用户 2026-12-31 批准）。消费者 = deck_surgery.fix_autofit_shrunken：surgery_enabled
+    / max_glyph_growth 代码直读；target_pt_source / end_state / handle_ln_spc_reduction
+    / scope_kinds / post_verify 为契约声明键（实现按其固化，docstring 对照）。
 - id: visual-rules.yaml#font
   file: visual-rules.yaml
   prefix: font

@@ -61,7 +61,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PKG = os.path.dirname(HERE)
 RULES_YAML = os.path.join(PKG, "config", "visual-rules.yaml")
 
-FIX_KINDS = ["superscript", "normid", "font", "note", "color", "density",
+FIX_KINDS = ["superscript", "normid", "font", "note", "autofit", "color", "density",
              "blank", "geometry"]
 
 # 上标字符映射：正文里的「数字+单位」应写成上标形式（本包国标/教材惯例）
@@ -102,6 +102,7 @@ def load_rules():
         font = r.get("font") or {}
         density = r.get("density") or {}
         geometry = r.get("geometry") or {}
+        autofit = r.get("autofit") or {}
         return {
             "body_min_pt": float(font.get("body_min_pt", 12.0)),
             "note_min_pt": float(font.get("note_min_pt", 9.0)),
@@ -114,6 +115,8 @@ def load_rules():
             "overlap_ratio": float(geometry.get("overlap_ratio", 0.15)),
             "offcanvas_tolerance_in": float(geometry.get("offcanvas_tolerance_in", 0.25)),
             "shrink_order": list(density.get("shrink_order") or []),
+            "autofit_surgery_enabled": bool(autofit.get("surgery_enabled", False)),
+            "autofit_max_glyph_growth": float(autofit.get("max_glyph_growth", 1.25)),
         }
     except Exception as e:
         print(f"⚠ visual-rules.yaml 加载失败（{e}），回退内置阈值", file=sys.stderr)
@@ -121,7 +124,8 @@ def load_rules():
                 "footer_min_pt": 8.0, "footer_max_chars": 40,
                 "max_colors_per_slide": 5, "max_body_chars_per_slide": 150,
                 "max_chars_per_slide": 400,
-                "overlap_ratio": 0.15, "offcanvas_tolerance_in": 0.25, "shrink_order": []}
+                "overlap_ratio": 0.15, "offcanvas_tolerance_in": 0.25, "shrink_order": [],
+                "autofit_surgery_enabled": False, "autofit_max_glyph_growth": 1.25}
 
 
 def _iter_runs_ex(prs):
@@ -491,11 +495,126 @@ def fix_geometry(prs, rules, pages=None):
     return stats, details
 
 
+def fix_autofit_shrunken(prs, rules, pages=None):
+    """normAutofit 缩排受害 run 的版式手术（r30·屠明熙方向 C，用户 2026-12-31 批准）。
+
+    触发谓词与 fix_font r21 T20 **同源**：声明 ≥ 正文下限 ∧ `_render_scale(shape) < 1`
+    ∧ 声明×scale < 正文下限（渲染被缩排压线）。fix_font 对此类 run 只记
+    font_autofit_shrunken 不动（抬声明而系数不变 = 假修复）；本通道做**真手术**：
+      ① 移除 `a:bodyPr/a:normAutofit`，原位替换 `<a:noAutofit/>`（终态——PowerPoint
+        不再自动缩排，渲染字号 = 声明字号）；
+      ② 声明字号 = 正文下限（body_min_pt）——**本通道是全库唯一允许的声明下调**
+        （如 18→12）：缩排被移除后原声明会放大回原值而溢出风险未知，落回下限是
+        最小合法渲染字号；fix_font「只抬不降」纪律不因此松动（fix_font 不改）。
+
+    风控（判据单一数据源 = visual-rules.yaml#autofit）：
+      - surgery_enabled（总闸，fail-closed：缺省/false ⇒ 全拒，记 autofit_surgery_disabled）
+      - growth = 下限/当前渲染字号 ≤ max_glyph_growth（默认 1.25）；超限禁手术
+        （渲染放大超 25% 会挤压排版），转 shrink_order 降密人工路径，记
+        autofit_shrink_denied（normAutofit 与声明均原样保留）。
+      - normAutofit@lnSpcReduction（行距压缩）逐形状记录进 detail（record 模式，
+        禁静默丢）；v1 不做行距手术。
+
+    scope（v1 仅正文）：标题占位符 / 页脚·页码框 / 图注·来源 run 一律不入
+    （判定与 fix_font 同源：_shape_is_title_ph / _is_footer_frame_for_font /
+    _is_note_candidate），记 autofit_skipped_scope；标题/图注/页脚仍由 fix_font
+    与 fix_note 按各自下限管辖。谓词不命中（缩排后渲染仍达下限）⇒ 静默放行
+    （mild 桶不美容——手术只修真受害者，不做预防性美化）。
+
+    post_verify 约定（yaml#autofit.post_verify=P0_and_geometry）：术后必须复跑
+    verify_deck（P0=0）与几何检查——本函数不代跑（流程义务在调用方）。
+    """
+    from pptx.util import Pt
+    from pptx.oxml.ns import qn
+    from lxml import etree
+    from verify_deck import (_is_footer_frame_for_font, _is_note_candidate,   # 同目录；裁判判定
+                             _rect, _render_scale, _resolve_run_sz, _shape_is_title_ph)
+    stats = {"changed": 0, "denied": 0, "skipped_scope": 0, "unresolved": 0}
+    details = []
+    body_floor = rules["body_min_pt"]
+    footer_floor = float(rules.get("footer_min_pt", 8.0))
+    footer_max = int(rules.get("footer_max_chars", 40) or 40)
+    slide_h = prs.slide_height
+    enabled = bool(rules.get("autofit_surgery_enabled", False))
+    max_growth = float(rules.get("autofit_max_glyph_growth", 1.25))
+    for si, slide, shape, para, run in _iter_runs_ex(prs):
+        if pages and si not in pages:
+            continue
+        txt = (run.text or "").strip()
+        if not txt:
+            continue                      # 空 run：裁判 empty_runs_skipped，同 fix_font 不动
+        try:
+            pt = _resolve_run_sz(para, run, shape, slide)
+        except Exception:
+            pt = None
+        if pt is None:
+            details.append({"slide": si, "action": "font_unresolved", "text": txt[:40]})
+            stats["unresolved"] += 1
+            continue
+        pt = round(pt, 1)
+        if _shape_is_title_ph(shape):
+            details.append({"slide": si, "action": "autofit_skipped_scope",
+                            "scope": "title", "text": txt[:40]})
+            stats["skipped_scope"] += 1
+            continue
+        if (_is_footer_frame_for_font(shape.text_frame.text.strip(), _rect(shape),
+                                     slide_h, footer_max)
+                or _is_note_candidate(txt)):
+            details.append({"slide": si, "action": "autofit_skipped_scope",
+                            "scope": "footer_or_note", "text": txt[:40]})
+            stats["skipped_scope"] += 1
+            continue
+        rs = _render_scale(shape)
+        if rs >= 1.0 or pt * rs >= body_floor:
+            continue                      # 谓词不命中：mild 桶不美容，静默放行
+        render_pt = round(pt * rs, 1)
+        growth = round(body_floor / (pt * rs), 3)
+        rec = {"slide": si, "from_declared_pt": pt, "render_pt": render_pt,
+               "growth": growth, "text": txt[:40]}
+        lsr = None
+        try:
+            bodyPr = shape.text_frame._txBody.find(qn("a:bodyPr"))
+            na = bodyPr.find(qn("a:normAutofit")) if bodyPr is not None else None
+            if na is not None:
+                raw = na.get("lnSpcReduction")
+                if raw:
+                    lsr = int(raw)
+        except Exception:
+            na = None
+        if lsr is not None:
+            rec["ln_spc_reduction"] = lsr   # record 模式：逐形状记录，禁静默丢
+        if not enabled:
+            rec["action"] = "autofit_surgery_disabled"
+            stats["denied"] += 1
+            details.append(rec)
+            continue
+        if growth > max_growth:
+            rec["action"] = "autofit_shrink_denied"
+            stats["denied"] += 1
+            details.append(rec)
+            continue
+        # ── 手术：normAutofit 原位换 noAutofit + 声明=正文下限 ──
+        if bodyPr is None or na is None:
+            details.append({"slide": si, "action": "font_unresolved", "text": txt[:40]})
+            stats["unresolved"] += 1
+            continue
+        no_af = etree.Element(qn("a:noAutofit"))
+        na.addnext(no_af)                 # 原位替换：保留 bodyPr 子元素序
+        bodyPr.remove(na)
+        run.font.size = Pt(body_floor)
+        rec["action"] = "autofit_unshrunken"
+        rec["to_declared_pt"] = body_floor
+        stats["changed"] += 1
+        details.append(rec)
+    return stats, details
+
+
 FIXERS = {
     "superscript": fix_superscript,
     "normid": fix_normid,
     "font": fix_font,
     "note": fix_note,
+    "autofit": fix_autofit_shrunken,
     "color": fix_color,
     "density": fix_density,
     "blank": fix_blank,
@@ -565,11 +684,15 @@ def _atomic_save(prs, deck_path):
 
 
 def main():
+    # r30：RawTextHelpFormatter——FIX_KINDS 加 autofit 后枚举超宽，argparse 自动折行
+    # 会把 'density' 裂成 'dens\nity' 打断 b23 T11 的子串断言；显式换行保词完整。
+    from argparse import RawTextHelpFormatter
     ap = argparse.ArgumentParser(
-        description="通用课件手术工具 v3.28.6（修复项参数化；默认 dry-run）")
+        description="通用课件手术工具 v3.28.6（修复项参数化；默认 dry-run）",
+        formatter_class=RawTextHelpFormatter)
     ap.add_argument("--deck", required=True, help="目标课件 .pptx 绝对路径")
     ap.add_argument("--fix", default="all",
-                    help=f"修复项，逗号分隔；可选：{'/'.join(FIX_KINDS)}/all")
+                    help=f"修复项，逗号分隔；可选：\n{'/'.join(FIX_KINDS)}/all")
     ap.add_argument("--pages", default="",
                     help="只处理指定页（逗号分隔页号，如 7,9,34）；缺省全篇")
     ap.add_argument("--apply", action="store_true",

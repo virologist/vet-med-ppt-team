@@ -381,6 +381,140 @@ class TestFixFontJudgeParity(unittest.TestCase):
 
 
 @unittest.skipUnless(PPTX_AVAILABLE, "python-pptx 不可用")
+class TestAutofitSurgery(unittest.TestCase):
+    """r30（屠明熙方向 C，用户 2026-12-31 批准）：normAutofit 缩排受害 run 的版式手术。
+
+    判据单一数据源 = visual-rules.yaml#autofit（load_rules 读入 rules 键）：
+      AU1 谓词命中（T20 同源）∧ growth≤上限 → 手术：normAutofit→noAutofit + 声明=档下限
+          （声明下调是本通道唯一豁免，fix_font 只抬不降纪律不因此松动）
+      AU2 growth 超限 → 拒手术（转 shrink_order 降密人工路径），normAutofit 与声明均不动
+      AU3 surgery_enabled=false → fail-closed 全拒
+      AU4 标题 run 不入（v1 scope 仅正文）
+      AU5 页脚/图注 run 不入（与 fix_font 同源判定）
+      AU6 谓词不命中（缩排后渲染仍达下限）→ 不动（mild 桶不美容）
+      AU7 lnSpcReduction 逐形状记录（record 模式——禁静默丢）
+    """
+
+    RULES_AF = {"body_min_pt": 12.0, "note_min_pt": 9.0,
+                "title_min_pt": 28.0, "footer_min_pt": 8.0,
+                "footer_max_chars": 40,
+                "autofit_surgery_enabled": True,
+                "autofit_max_glyph_growth": 1.25}
+
+    FOOTER_TEXT = "动物疫病检验检疫技术 · 第 3 章  12"
+
+    def _autofit_body(self, sz_centipt, font_scale, ln_spc=None, text=None,
+                      bottom=False):
+        """普通正文文本框：声明 sz_centipt（百分之一磅）+ normAutofit@fontScale。"""
+        from pptx.oxml.ns import qn
+        from lxml import etree
+        prs = Presentation()
+        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        y = int(prs.slide_height * 0.95) if bottom else Pt(50)
+        box = slide.shapes.add_textbox(Pt(50), y, Pt(600), Pt(100))
+        run = box.text_frame.paragraphs[0].add_run()
+        run.text = text if text is not None else BODY_TEXT
+        run.font.size = Pt(sz_centipt / 100.0)
+        bodyPr = box.text_frame._txBody.find(qn("a:bodyPr"))
+        na = etree.SubElement(bodyPr, qn("a:normAutofit"))
+        na.set("fontScale", str(font_scale))
+        if ln_spc is not None:
+            na.set("lnSpcReduction", str(ln_spc))
+        return prs, box, run
+
+    def _norm_autofit(self, box):
+        from pptx.oxml.ns import qn
+        bodyPr = box.text_frame._txBody.find(qn("a:bodyPr"))
+        return bodyPr.find(qn("a:normAutofit"))
+
+    def test_AU1_predicate_hit_growth_ok_surgery(self):
+        # 声明 18pt × scale 0.62 = 渲染 11.16 < 12 触发；growth = 12/11.16 ≈ 1.075 ≤ 1.25
+        prs, box, run = self._autofit_body(1800, 62000)
+        stats, details = ds.fix_autofit_shrunken(prs, self.RULES_AF)
+        self.assertEqual(stats["changed"], 1)
+        self.assertIsNone(self._norm_autofit(box), "normAutofit 必须被移除")
+        from pptx.oxml.ns import qn
+        self.assertIsNotNone(
+            box.text_frame._txBody.find(qn("a:bodyPr")).find(qn("a:noAutofit")),
+            "终态必须是 <a:noAutofit/>")
+        self.assertEqual(round(run.font.size.pt, 1), 12.0,
+                         "术后声明=档下限（18→12 是本通道唯一允许的声明下调）")
+        d = details[0]
+        self.assertEqual(d["action"], "autofit_unshrunken")
+        self.assertEqual(d["from_declared_pt"], 18.0)
+        self.assertEqual(d["render_pt"], 11.2)          # round(18*0.62, 1)
+        self.assertAlmostEqual(d["growth"], 1.075, places=3)
+
+    def test_AU2_growth_over_limit_denied(self):
+        # 声明 12pt × scale 0.50 = 渲染 6pt；growth = 12/6 = 2.0 > 1.25 ⇒ 拒手术
+        prs, box, run = self._autofit_body(1200, 50000)
+        stats, details = ds.fix_autofit_shrunken(prs, self.RULES_AF)
+        self.assertEqual(stats["changed"], 0)
+        self.assertEqual(stats["denied"], 1)
+        self.assertIsNotNone(self._norm_autofit(box), "拒手术时 normAutofit 必须原样保留")
+        self.assertEqual(round(run.font.size.pt, 1), 12.0, "拒手术时声明字号不动")
+        self.assertEqual(details[0]["action"], "autofit_shrink_denied")
+        self.assertEqual(details[0]["growth"], 2.0)
+
+    def test_AU3_surgery_disabled_fail_closed(self):
+        prs, box, run = self._autofit_body(1800, 62000)
+        rules = dict(self.RULES_AF, autofit_surgery_enabled=False)
+        stats, details = ds.fix_autofit_shrunken(prs, rules)
+        self.assertEqual(stats["changed"], 0)
+        self.assertEqual(stats["denied"], 1)
+        self.assertIsNotNone(self._norm_autofit(box))
+        self.assertEqual(details[0]["action"], "autofit_surgery_disabled")
+
+    def test_AU4_title_run_out_of_scope(self):
+        from pptx.oxml.ns import qn
+        from lxml import etree
+        prs = _deck_with_title("禽流感防控要点", 30.0)
+        title = prs.slides[0].shapes.title
+        bodyPr = title.text_frame._txBody.find(qn("a:bodyPr"))
+        na = etree.SubElement(bodyPr, qn("a:normAutofit"))
+        na.set("fontScale", "50000")               # 30×0.5=15 <28 若入 scope 会触发
+        stats, details = ds.fix_autofit_shrunken(prs, self.RULES_AF)
+        self.assertEqual(stats["changed"], 0)
+        self.assertEqual(stats["skipped_scope"], 1, "标题不入 v1 手术范围")
+        self.assertIsNotNone(self._norm_autofit(title))
+
+    def test_AU5_footer_and_note_out_of_scope(self):
+        # 页脚：声明 14pt × 0.6 = 8.4 <12 谓词命中，但页脚归 fix_note 管辖（底部位才判页脚）
+        prs_f, box_f, _ = self._autofit_body(1400, 60000, text=self.FOOTER_TEXT,
+                                             bottom=True)
+        stats, details = ds.fix_autofit_shrunken(prs_f, self.RULES_AF)
+        self.assertEqual(stats["changed"], 0)
+        self.assertEqual(stats["skipped_scope"], 1)
+        self.assertEqual(details[0]["action"], "autofit_skipped_scope")
+        # 图注：同参数、图注文本
+        prs_n, box_n, _ = self._autofit_body(1400, 60000, text=LONG_CAPTION)
+        stats, details = ds.fix_autofit_shrunken(prs_n, self.RULES_AF)
+        self.assertEqual(stats["changed"], 0)
+        self.assertEqual(stats["skipped_scope"], 1)
+
+    def test_AU6_predicate_miss_no_cosmetic_surgery(self):
+        # 声明 14pt × 0.90 = 12.6 ≥ 12 ⇒ 谓词不命中（mild 桶不美容）
+        prs, box, run = self._autofit_body(1400, 90000)
+        stats, details = ds.fix_autofit_shrunken(prs, self.RULES_AF)
+        self.assertEqual(stats["changed"], 0)
+        self.assertEqual(details, [], "谓词不命中不得有任何动作")
+        self.assertIsNotNone(self._norm_autofit(box), "normAutofit 原样保留")
+
+    def test_AU7_ln_spc_reduction_recorded(self):
+        prs, box, run = self._autofit_body(1800, 62000, ln_spc=10000)
+        stats, details = ds.fix_autofit_shrunken(prs, self.RULES_AF)
+        self.assertEqual(stats["changed"], 1)
+        self.assertEqual(details[0].get("ln_spc_reduction"), 10000,
+                         "lnSpcReduction 必须逐形状记录（record 模式，禁静默丢）")
+
+    def test_AU8_dispatch_wired(self):
+        self.assertIn("autofit", ds.FIX_KINDS)
+        self.assertIs(ds.FIXERS["autofit"], ds.fix_autofit_shrunken)
+
+
+
+
+@unittest.skipUnless(PPTX_AVAILABLE, "python-pptx 不可用")
 class TestBackupSafety(unittest.TestCase):
     """r2 P0（A1/M-01）：备份名秒级 + 拒绝覆盖——同分钟两次 apply 不再冲掉改前态。"""
 

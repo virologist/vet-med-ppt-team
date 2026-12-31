@@ -33,6 +33,18 @@ font:
   #   source 此前不命中 ⇒ 合规许可行被当正文判 P0 并被 fix_font 抬到 12pt。
   note_keywords: [来源, Source, 图注, PMC, CC-BY, CC BY, 参考文献, 数据来, 引自, http, DOI, PMID, 许可, 出处]
 
+# ── normAutofit 缩排手术判据（r30·屠明熙方向 C，用户 2026-12-31 批准）──
+#   判据人：屠明熙（visual）｜施工：deck_surgery.fix_autofit_shrunken（Maker/Checker 分离不合并）
+#   触发谓词与 fix_font r21 T20 同源：声明 ≥ body 下限 ∧ _render_scale<1 ∧ 声明×scale < 下限。
+autofit:
+  surgery_enabled: true        # 手术总闸（fail-closed：缺省/false ⇒ fix_autofit_shrunken 全拒；随方向 C 批准置 true）
+  max_glyph_growth: 1.25       # 风控：growth = 档下限/当前渲染字号 ≤ 此值才准手术；超限转 shrink_order 降密人工路径
+  target_pt_source: floor      # 术后声明字号 = body_min_pt（18→12 是本通道唯一允许的声明下调；fix_font 只抬不降不变）
+  end_state: no_autofit        # 术后终态：normAutofit 原位替换为 <a:noAutofit/>
+  handle_ln_spc_reduction: record  # lnSpcReduction 逐形状记录进审计 detail，禁静默丢；v1 不做行距手术
+  scope_kinds: ["正文"]         # v1 仅正文 run：标题/页脚/图注不入（fix_font/fix_note 各自管辖不变）
+  post_verify: P0_and_geometry # 术后复核义务：verify_deck P0=0 + 几何检查（调用方流程义务，脚本不代跑）
+
 # ── 单页容量红线 ──
 density:
   max_colors_per_slide: 5  # 单页最多颜色数（超出=配色混乱）
