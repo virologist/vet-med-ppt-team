@@ -724,6 +724,50 @@ class TestDanglingRefExemptionUnified(unittest.TestCase):
             _sh.rmtree(tmp, ignore_errors=True)
 
 
+class TestEnsureNoBareOpen(unittest.TestCase):
+    """T12（r24）：ensure_settings.py 全文**零裸 `open()`**（防回潮静态判据）。
+
+    背景（r20→r23→r24 演进）：裸 `open(...).read(lines)` 靠 refcount 兜底回收
+    ⇒ `io.IOBase.__del__` 发 ResourceWarning（真实联邦扫描 stderr 可复现）。
+    r23 修了 scan_federation_shims 两处（G11 运行时判据）；r24（用户指令
+    「顺手把其余裸 open 也 with 化」）AST 级清点 **29 处**全量 with 化。
+
+    判据用 **AST** 而非 grep：grep 单行判不了「多行 with 的 body 调用」（r24
+    实测把 28 处高估/误报），也漏「`open(...).read()` 链式形态」（open 藏在
+    `.read()` 的 Attribute.value 里）。本测试把清点逻辑固化为守卫：
+      · `with` 头部的 open 已被上下文管理 ⇒ 不算；
+      · 其余任何 `open(...)` 调用（含链式）都算裸 ⇒ 红。
+    """
+
+    def test_T12_no_bare_open_calls(self):
+        import ast as _ast
+        src_path = os.path.join(HERE, "ensure_settings.py")
+        src = open(src_path, encoding="utf-8").read()
+        hits = []
+
+        class _V(_ast.NodeVisitor):
+            def visit_With(self, node):
+                for s in node.body:        # with 头部的 open 已被管理
+                    self.visit(s)
+
+            def visit_Call(self, node):
+                if isinstance(node.func, _ast.Name) and node.func.id == "open":
+                    hits.append((node.lineno, _ast.unparse(node)[:80]))
+                if isinstance(node.func, _ast.Attribute):
+                    self.visit(node.func.value)   # 链式 open(...).read()
+                for a in node.args:
+                    self.visit(a)
+                for k in node.keywords:
+                    self.visit(k.value)
+
+        _V().visit(_ast.parse(src))
+        self.assertEqual(
+            hits, [],
+            f"ensure_settings.py 残留 {len(hits)} 处裸 open()——必须 with 化"
+            f"（裸 open 靠 refcount 兜底回收 ⇒ __del__ 发 ResourceWarning）；"
+            f"明细：{hits[:8]}")
+
+
 class TestActionCommandsExist(unittest.TestCase):
     """T11：契约 C9「工作地图 actions 段命令必须已注册」（可照跑性）。
 

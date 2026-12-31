@@ -205,7 +205,9 @@ def check_snapshot_size(expert_dir):
     yaml_path = os.path.join(expert_dir, "config", "harness.yaml")
     try:
         in_snap = False
-        for line in open(yaml_path, encoding="utf-8"):
+        with open(yaml_path, encoding="utf-8") as _f:
+            _yaml_lines = _f.readlines()
+        for line in _yaml_lines:
             s = line.strip()
             if not s or s.startswith("#"):
                 continue
@@ -1217,7 +1219,8 @@ def check_doc_implementation_drift(expert_dir):
         UNVERIFIED.append((12, "文档-实现一致性未判：CHANGELOG.md 或 scripts/harness.py 不存在"))
         return 0
     # 1) 扫 CHANGELOG 声称的子命令
-    chlog_text = open(chlog, encoding="utf-8").read()
+    with open(chlog, encoding="utf-8") as _f:
+        chlog_text = _f.read()
     # 匹配 `harness.py <command>` 形式（命令在 2-30 字符之间）
     # 排除：`harness.py --help` / `harness.py <cmd>` 子命令 / `harness.py 描述` 中的 cmd 等
     pat = re.compile(r"harness\.py\s+([a-z][a-z0-9-]{2,30})", re.I)
@@ -1548,14 +1551,16 @@ def check_version_consistency(expert_dir):
     #③ harness.yaml（全文扫描：version 行在长注释块之后，不能只读文件头）
     ypath = os.path.join(expert_dir, "config", "harness.yaml")
     if os.path.isfile(ypath):
-        ytxt = open(ypath, encoding="utf-8", errors="replace").read()
+        with open(ypath, encoding="utf-8", errors="replace") as _f:
+            ytxt = _f.read()
         m = _re.search(r'^version:\s*"?v?([0-9.]+)"?\s*$', ytxt, _re.M)
         rows.append(("config/harness.yaml", _norm(m.group(1)) if m else "<无 version 段>"))
 
     # ④ harness.py doctor 自报常量
     hpath = os.path.join(expert_dir, "scripts", "harness.py")
     if os.path.isfile(hpath):
-        htxt = open(hpath, encoding="utf-8", errors="replace").read()
+        with open(hpath, encoding="utf-8", errors="replace") as _f:
+            htxt = _f.read()
         m = _re.search(r'"version":\s*"(v[0-9.]+)"', htxt)
         rows.append(("scripts/harness.py doctor 常量", _norm(m.group(1)) if m else "<无 version 常量>"))
         # ⑤ harness.py 文件头 docstring（v3.17.0 补：独立测试发现第 6 处未同步）
@@ -1595,7 +1600,8 @@ def check_version_consistency(expert_dir):
         p = os.path.join(expert_dir, *rel.split("/"))
         if not os.path.isfile(p):
             continue
-        txt = open(p, encoding="utf-8", errors="replace").read()
+        with open(p, encoding="utf-8", errors="replace") as _f:
+            txt = _f.read()
         m = _re.search(r'^version:\s*"?v?([0-9.]+)"?\s*$', txt, _re.M)
         rows.append((rel, _norm(m.group(1)) if m else "<无 version 段>"))
 
@@ -1668,7 +1674,8 @@ def check_version_consistency(expert_dir):
             rel = f"{sub}/{fn}"
             if rel in _NON_PACK_VERSION_YAML:
                 continue
-            txt = open(os.path.join(d, fn), encoding="utf-8", errors="replace").read()
+            with open(os.path.join(d, fn), encoding="utf-8", errors="replace") as _f:
+                txt = _f.read()
             if _re.search(r'^version:\s*"?v?[0-9.]+"?\s*$', txt, _re.M):
                 _found.add(rel)
     _unlisted = sorted(_found - _watched)
@@ -1741,7 +1748,8 @@ def check_agent_frontmatter(expert_dir):
             continue
         path = os.path.join(agents_dir, name)
         try:
-            lines = open(path, encoding="utf-8", errors="replace").read().split("\n")
+            with open(path, encoding="utf-8", errors="replace") as _f:
+                lines = _f.read().split("\n")
         except OSError:
             continue
         checked += 1
@@ -1898,7 +1906,8 @@ def check_audience_profile(expert_dir):
                 continue      # schema 自身含 forbidden 字面量（自检用），跳过
             fp = os.path.join(d, name)
             try:
-                txt = open(fp, encoding="utf-8", errors="replace").read()
+                with open(fp, encoding="utf-8", errors="replace") as _f:
+                    txt = _f.read()
             except OSError:
                 continue
             for pat in stale:
@@ -2044,7 +2053,8 @@ def check_dangling_script_ref(expert_dir):
     for label, fp in targets:
             sub, name = label.split("/") if "/" in label else ("", label)
             try:
-                txt = open(fp, encoding="utf-8", errors="replace").read()
+                with open(fp, encoding="utf-8", errors="replace") as _f:
+                    txt = _f.read()
             except OSError:
                 continue
             # ① 裸文件名：沿用原判据（本地 scripts/ 有，或已登记为外部依赖）
@@ -2284,7 +2294,8 @@ def _collect_ast_reads(scripts_dir):
             continue
         fp = os.path.join(scripts_dir, fn)
         try:
-            tree = ast.parse(open(fp, encoding="utf-8", errors="replace").read())
+            with open(fp, encoding="utf-8", errors="replace") as _f:
+                tree = ast.parse(_f.read())
         except Exception:
             continue
         for node in ast.walk(tree):
@@ -2385,7 +2396,8 @@ def _collect_chain_reads(scripts_dir):
             continue
         fp = os.path.join(scripts_dir, fn)
         try:
-            tree = ast.parse(open(fp, encoding="utf-8", errors="replace").read())
+            with open(fp, encoding="utf-8", errors="replace") as _f:
+                tree = ast.parse(_f.read())
         except Exception:
             continue
         # 先收集局部变量绑定（单名赋值：x = <可还原链>）
@@ -3090,7 +3102,8 @@ def check_dead_config_keys(expert_dir):
     for cf in cfg_files:
         fp = os.path.join(cfg_dir, cf)
         try:
-            data = yaml.safe_load(open(fp, encoding="utf-8"))
+            with open(fp, encoding="utf-8") as _f:
+                data = yaml.safe_load(_f)
         except Exception as e:
             print(f"[18/{N}] ⚠ {cf} 解析失败：{e}")
             return 1
@@ -3155,7 +3168,8 @@ def check_dead_config_keys(expert_dir):
         _d = _b31_parsed.get(cf)
         if _d is None:
             try:
-                _d = yaml.safe_load(open(os.path.join(cfg_dir, cf), encoding="utf-8"))
+                with open(os.path.join(cfg_dir, cf), encoding="utf-8") as _f:
+                    _d = yaml.safe_load(_f)
             except Exception:
                 continue
         _stack = [("", _d)]
@@ -3293,7 +3307,8 @@ def scan_yaml_bool_keys(cfg_dir):
             continue
         fp = os.path.join(cfg_dir, cf)
         try:
-            text = open(fp, encoding="utf-8").read()
+            with open(fp, encoding="utf-8") as _f:
+                text = _f.read()
         except Exception:
             continue
         try:
@@ -3651,8 +3666,10 @@ def check_fallback_drift(expert_dir):
         return 0
     try:
         import yaml
-        src = open(vd, encoding="utf-8", errors="replace").read()
-        rules = yaml.safe_load(open(rules_p, encoding="utf-8"))
+        with open(vd, encoding="utf-8", errors="replace") as _f1:
+            src = _f1.read()
+        with open(rules_p, encoding="utf-8") as _f2:
+            rules = yaml.safe_load(_f2)
     except Exception as e:
         print(f"[19/{N}] ⚠ 读取失败：{e}")
         return 1
@@ -3940,8 +3957,10 @@ def check_three_source_single_source(expert_dir):
         return 0
     try:
         import yaml
-        budgets = (yaml.safe_load(open(har, encoding="utf-8")) or {}).get("budgets") or {}
-        tsc = (yaml.safe_load(open(dom, encoding="utf-8")) or {}).get("three_source_check") or {}
+        with open(har, encoding="utf-8") as _f:
+            budgets = (yaml.safe_load(_f) or {}).get("budgets") or {}
+        with open(dom, encoding="utf-8") as _f:
+            tsc = (yaml.safe_load(_f) or {}).get("three_source_check") or {}
     except Exception as e:
         print(f"[21/{N}] ⚠ 读取失败：{e}")
         return 1
@@ -3981,7 +4000,8 @@ def check_three_source_single_source(expert_dir):
               f"无法做判定点字面量检查")
         return 1
     try:
-        vd_src = open(vd, encoding="utf-8", errors="replace").read()
+        with open(vd, encoding="utf-8", errors="replace") as _f:
+            vd_src = _f.read()
     except OSError as e:
         print(f"[21/{N}] ⚠ 读 verify_deck.py 失败：{e}")
         return 1
@@ -4119,7 +4139,8 @@ def check_handoff_paths(expert_dir):
                 continue
             fp = os.path.join(d, name)
             try:
-                lines = open(fp, encoding="utf-8", errors="replace").read().split("\n")
+                with open(fp, encoding="utf-8", errors="replace") as _f:
+                    lines = _f.read().split("\n")
             except OSError:
                 continue
             for i, ln in enumerate(lines):
@@ -4174,8 +4195,9 @@ def _agent_display_names(agents_dir):
             continue
         mid = fn[:-3]
         try:
-            lines = open(os.path.join(agents_dir, fn), encoding="utf-8",
-                         errors="replace").read().split("\n")
+            with open(os.path.join(agents_dir, fn), encoding="utf-8",
+                         errors="replace") as _f:
+                lines = _f.read().split("\n")
         except OSError:
             continue
         name = None
@@ -4313,7 +4335,8 @@ def check_cross_review_mapping(expert_dir):
         return 0
     try:
         import yaml
-        guard = yaml.safe_load(open(guard_path, encoding="utf-8")) or {}
+        with open(guard_path, encoding="utf-8") as _f:
+            guard = yaml.safe_load(_f) or {}
     except Exception as e:
         print(f"[22/{N}] 🔴 读取 config/guard.yaml 失败：{e}")
         return 1
@@ -4353,8 +4376,9 @@ def check_cross_review_mapping(expert_dir):
     hpath = os.path.join(expert_dir, "config", "harness.yaml")
     if os.path.exists(hpath):
         try:
-            members = set(((yaml.safe_load(open(hpath, encoding="utf-8")) or {})
-                           .get("members") or {}).keys())
+            with open(hpath, encoding="utf-8") as _f:
+                members = set(((yaml.safe_load(_f) or {})
+                               .get("members") or {}).keys())
         except Exception:
             members = set()
 
@@ -4364,7 +4388,8 @@ def check_cross_review_mapping(expert_dir):
     reviewers = {spec.get("reviewer") for spec in mapping.values()
                  if isinstance(spec, dict)}
     try:
-        lines = open(doc_path, encoding="utf-8", errors="replace").read().split("\n")
+        with open(doc_path, encoding="utf-8", errors="replace") as _f:
+            lines = _f.read().split("\n")
     except OSError as e:
         print(f"[22/{N}] 🔴 读取 {doc_rel} 失败：{e}")
         return 1
@@ -4563,7 +4588,8 @@ def check_domain_binding_residue(expert_dir):
         return 0
     try:
         import yaml
-        hy = yaml.safe_load(open(hy_path, encoding="utf-8")) or {}
+        with open(hy_path, encoding="utf-8") as _f:
+            hy = yaml.safe_load(_f) or {}
     except Exception as e:
         print(f"[23/{N}] 🔴 读取 config/hygiene-words.yaml 失败：{e}")
         return 1
@@ -4591,7 +4617,8 @@ def check_domain_binding_residue(expert_dir):
     prof_text = ""
     prof_domains = {}
     if os.path.exists(prof_path):
-        prof_text = open(prof_path, encoding="utf-8", errors="replace").read()
+        with open(prof_path, encoding="utf-8", errors="replace") as _f:
+            prof_text = _f.read()
         try:
             import yaml as _y
             pdata = _y.safe_load(prof_text) or {}
@@ -4615,7 +4642,8 @@ def check_domain_binding_residue(expert_dir):
                 continue
             fp = os.path.join(d, name)
             try:
-                lines = open(fp, encoding="utf-8", errors="replace").read().split("\n")
+                with open(fp, encoding="utf-8", errors="replace") as _f:
+                    lines = _f.read().split("\n")
             except OSError:
                 continue
             scanned += 1
@@ -4703,7 +4731,8 @@ def check_stage_order_drift(expert_dir):
         return 0
     try:
         import yaml
-        cfg = yaml.safe_load(open(hp, encoding="utf-8"))
+        with open(hp, encoding="utf-8") as _f:
+            cfg = yaml.safe_load(_f)
     except Exception as e:
         print(f"[24/{N}] ⚠ harness.yaml 解析失败：{e}")
         return 1
@@ -4771,7 +4800,8 @@ def check_harness_fallback_structure(expert_dir):
         return 0
     try:
         import yaml
-        cfg = yaml.safe_load(open(hp, encoding="utf-8"))
+        with open(hp, encoding="utf-8") as _f:
+            cfg = yaml.safe_load(_f)
     except Exception as e:
         print(f"[25/{N}] ⚠ harness.yaml 解析失败：{e}")
         return 1
