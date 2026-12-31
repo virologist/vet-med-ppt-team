@@ -7942,3 +7942,29 @@ scripts/test_tpa_contract.py、scripts/test_cc_capability_probe.py、CHANGELOG.m
 #### 挂账队列（r36 后）
 - 未清 P2：MICRO-04/05、ATOM-03、ATOM-05、MESO-05、MESO-02④。
 - 未清 P1：无。
+
+### r37（2026-12-31，挂账队列 P2：MICRO-04/05——建议级 rubric：mixed_fonts / risky_font / notes_length）
+
+批次 `b1798729921`（start_commit `7568833`，声明 5 文件：scripts/verify_deck.py、
+config/visual-rules.yaml、scripts/test_verify_deck.py、references/inspection-zones.yaml、
+CHANGELOG.md）。
+
+#### Fixed（本轮清偿 2 P2：MICRO-04 → 2 判据 + MICRO-05）
+- **MICRO-04a mixed_fonts**（`_rubric_mixed_fonts`）：单页去重字体名（latin∪ea）>
+  max_fonts_per_slide(3) ⇒ 条目；新增 `_run_font_names` / `_slide_run_fonts` 采集
+  run 的 latin（run.font.name）与 ea（rPr/a:ea @typeface）。
+- **MICRO-04b risky_font**（`_rubric_risky_font`）：字体名含 hints（同 TPA
+  RISKY_EA_HINTS：行楷/隶书/华文彩云/琥珀/舒同/瘦金/pop/海报/幼线/卡通/手写）⇒ 条目。
+- **MICRO-05 notes_length**（`_rubric_notes_length`）：备注 < min_chars(15) 或
+  > max_chars(240) ⇒ 条目（空备注归既有「缺备注」，不重复计）。
+- 配置：visual-rules.yaml#checks 三键（enabled: true）+ `_FALLBACK["checks"]` 镜像；
+  registry 刷新（checks 14→31 叶）。
+
+#### Verified（验证）
+- TDD：TestMicroRubricChecksR37 10 例 RED → GREEN；test_verify_deck 95 passed；
+  config 套件 57 passed；ensure_settings --quick 全绿（19 项 checks 31 叶一致）。
+- 体检/回归：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip
+  （batch `b1798729921` / start `7568833` / generated_at `2026-12-31T23:19:29`）。
+
+#### 挂账队列（r37 后）
+- 未清 P2：ATOM-03、ATOM-05、MESO-05、MESO-02④。

@@ -2252,3 +2252,19 @@ ATOM-04 + MACRO-03。
   `outputs/regression_evidence_v3316_r36_p2quick.json`。版本位 **3.31.6 不变**。
 - **挂账队列**：r36 后未清 P2：MICRO-04/05、ATOM-03、ATOM-05、MESO-05、MESO-02④；
   未清 P1：无。
+
+#### r37 施工记录（2026-12-31，挂账队列 P2：MICRO-04/05；批次 b1798729921 / start 7568833）
+
+- **落地**（见 CHANGELOG r37）：verify_deck 新增建议级 rubric 三判据
+  `_rubric_mixed_fonts` / `_rubric_risky_font` / `_rubric_notes_length` +
+  字体采集 `_run_font_names` / `_slide_run_fonts`；yaml checks 三键 + `_FALLBACK`
+  镜像；registry 刷新（checks 14→31 叶）。
+- **TDD**：TestMicroRubricChecksR37 10 例 RED → GREEN；verify_deck 95 passed；
+  config 套件 57 passed；ensure_settings --quick 全绿（19 项 31 叶一致）。
+- **验证**：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip（batch
+  b1798729921 / start 7568833 / generated_at 2026-12-31T23:19:29）；镜像 --confirm
+  零差异；缓存同步；agents sha256 一致。
+- **收批记录（r37）**：批次 **b1798729921**（start_commit `7568833`，声明 5 文件）→
+  closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
+  `outputs/regression_evidence_v3316_r37_micro0405.json`。版本位 **3.31.6 不变**。
+- **挂账队列**：r37 后未清 P2：ATOM-03、ATOM-05、MESO-05、MESO-02④；未清 P1：无。
