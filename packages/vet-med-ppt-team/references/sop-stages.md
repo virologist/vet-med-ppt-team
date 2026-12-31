@@ -243,6 +243,7 @@ stage 4 | 闸4.5 案例三源核验（v3.3.0） | members: dvm-content-expert, v
    - 退出码：`0` 通过 / `1` P0 硬阻断（禁止写回）/ `2` P1 阻断（可带修复计划写回，交付前清零）/ `3` P2 阻断（备注覆盖率不足）/ `4` **运行错误（非课件红灯，走缺陷回流修脚本）**
    - `--hours` **必填**，取闸 1 冻结的口径
    - **P2 覆盖率含机器草稿，但必须看 `machine_note_ratio`**：交付物需明示"其中 N 页为 AI 草稿，待教师复核"
+   - **Loop B 细颗粒路径并跑 tpa 审计**（r32 回填）：`audit_pptx.py <副本> --strict [--allow-hidden "<理由>"]` + `scripts/audit_evidence_gate.py`（作废判据见 `references/tpa-integration.md` §3；第二意见自动化 `--mcp-check`）——三源诊断（verify_deck + audit_pptx + MCP check_layout）并列报告；本 gate 仍是唯一裁判，tpa 审计源经消费门后为并列诊断源
 1.1 **增量门禁（v3.5.0，改造类任务强制）**：施工前记录基线（P0/P1/P2 计数 + 页数三口径 + md5 + 关键串清单），
     施工后比对——**自引入 = 0 才准放行**，存量缺陷挂账不阻断；报告必写
     `P0=6（基线 6，自引入 0）` 格式，**禁只报绝对数**（详见 `adjudication-rules.md#迭代六原则`）。

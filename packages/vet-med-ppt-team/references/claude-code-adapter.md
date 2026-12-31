@@ -11,7 +11,7 @@
 | 成员回传 | SendMessage 回传主理人 | subagent **最终文本即回传**；仍要求「绝对路径 + ≤800 字摘要」落盘契约 | `references/spawn-protocol.md` |
 | 跨成员信息流 | 只经主理人中转 | 同左（沿用）；并行时在**同一条消息**发多个 Agent 调用 | 主理人 MD 协作机制 |
 | 判据 skill | 无统一入口 | `Skill("teaching-pptx-architect")`、`Skill("vet-med-ppt-team:pedagogical-design-requirements")` | 已装 skill 目录 |
-| 版面 MCP | 外部脚本 / 手工 | MCP `powerpoint`：`ppt_describe()` → `ppt_run(tool="ppt_check_layout", ...)` | 本机 `~/.claude.json#mcpServers` |
+| 版面 MCP | 外部脚本 / 手工 | MCP `powerpoint`：`ppt_describe()` → `ppt_run(tool="ppt_check_layout", ...)`；自动化第二意见 `audit_pptx.py <副本> --strict --mcp-check`（或 `mcp_probe.py` → `--mcp-report`，见 tpa-integration.md §3） | 本机 `~/.claude.json#mcpServers` |
 | 状态机/门禁 | `harness.py` | **同一套** `harness.py`（跨平台无差异） | `references/harness-engine.md` |
 
 共享 `agents/*.md` 里出现的 TeamCreate / SendMessage 字样属 WorkBuddy 平台；Claude Code 会话一律按上表解释。
@@ -22,7 +22,7 @@
 
 - **MCP**（必需：`powerpoint`；可选：`pubmed` / `firecrawl` / `fetch` / `markitdown` / `context7`）
   来源 = `~/.claude.json#mcpServers` + `~/.claude.json#projects[<workspace>].mcpServers` + `<workspace>/.mcp.json`。
-- **Skills**（必需：`teaching-pptx-architect`，并校验核心 scripts：inspect_pptx / audit_pptx / workspace_mgr / build_pptx）
+- **Skills**（必需：`teaching-pptx-architect`，并校验核心 scripts：inspect_pptx / audit_pptx / workspace_mgr / build_pptx / find_sources——清单唯一源 `scripts/cc_capability_probe.py#SKILL_CORE_SCRIPTS`，r32 起不再在本文硬编码个数）
   来源 = `~/.claude/skills/*/SKILL.md` + `<workspace>/.claude/skills/*/SKILL.md` + `~/.claude/plugins/cache/**/skills/*/SKILL.md`。
 - **Subagents**（期望名单来自包内 `.claude-plugin/plugin.json#agents`，条数以该文件为准——探针动态读取比对，勿在文档写死数字；r9 评审 DOC-F2：「共 6 名」注释自 v3.31.3 增补起即过期）
   来源优先级：插件缓存 `plugins/cache/*/*/*/agents/<名>.md`（`subagent_type=vet-med-ppt-team:<名>`）

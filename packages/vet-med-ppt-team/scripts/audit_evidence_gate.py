@@ -59,6 +59,13 @@ def judge(doc):
     if len(checks) < REQUIRED_MIN_CHECKS:
         reasons.append(f"预注册检查不完整：仅 {len(checks)} 项 < {REQUIRED_MIN_CHECKS} 项"
                        f"（输出可能被截断或结构变更）")
+    # r32 MACRO-02：--allow-hidden 隐藏页豁免必须透出（豁免不得隐形）且必须有理由（暗门拒收）
+    ah = doc.get("allow_hidden")
+    if ah is not None:
+        if not isinstance(ah, dict):
+            reasons.append("allow_hidden 结构不符（应为 {reason, slides}）")
+        elif not str(ah.get("reason") or "").strip():
+            reasons.append("allow_hidden 理由为空（隐藏页豁免必须写理由）")
     hard_fail = sum(1 for c in checks
                     if c.get("ok") is False and c.get("severity") == "hard")
     return {"status": "voided" if reasons else "valid",
@@ -68,7 +75,8 @@ def judge(doc):
             "hard_fail": hard_fail,
             "verdict": doc.get("verdict"),
             "score": doc.get("score"),
-            "file": doc.get("file")}
+            "file": doc.get("file"),
+            "allow_hidden": ah}
 
 
 def main(argv=None):
@@ -108,6 +116,10 @@ def main(argv=None):
         else:
             print(f"✓ audit 证据可用：{r['path']}（{r.get('checks_total', 0)} 项，"
                   f"hard 失败 {r.get('hard_fail', 0)}，verdict={r.get('verdict')}）")
+            ah = r.get("allow_hidden")
+            if isinstance(ah, dict):
+                print(f"  allow_hidden 隐藏页豁免：slides={ah.get('slides')} "
+                      f"理由={ah.get('reason')}")
 
     if a.json:
         op = os.path.abspath(a.json)

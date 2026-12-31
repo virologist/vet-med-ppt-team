@@ -33,7 +33,7 @@ python3 scripts/cc_capability_probe.py --workspace "<工作区>" \
 | 成员回传 | subagent 最终文本即回传；要求「绝对路径 + ≤800 字摘要」 | — |
 | 教学设计判据 | `Skill("vet-med-ppt-team:pedagogical-design-requirements")` | 直接读 `references/pedagogical-rubric.md` |
 | 课件诊断/重构 | `Skill("teaching-pptx-architect")` 七步法 | 直接调其 scripts（inspect / audit / workspace_mgr） |
-| 版面第二意见 | MCP `powerpoint`：`ppt_describe()` → `ppt_run(tool="ppt_check_layout", ...)` | 披露「未做 MCP 第二意见」，本地 audit 照跑 |
+| 版面第二意见 | MCP `powerpoint`：`ppt_describe()` → `ppt_run(tool="ppt_check_layout", ...)`；自动化路径 `audit_pptx.py <副本> --strict --mcp-check`（或 `mcp_probe.py --deck … --out x.json` → `--mcp-report x.json`，产 sha256 绑定的 `tpa.mcp_layout.v1`，见 tpa-integration.md §3） | 披露「未做 MCP 第二意见」，本地 audit 照跑 |
 | 状态/门禁 | `python3 scripts/harness.py ...`（跨平台同一套） | — |
 
 > 共享 `agents/*.md` 里出现的 TeamCreate/SendMessage 属 WorkBuddy 通道；在 Claude Code 一律按本表映射，
@@ -59,13 +59,13 @@ python3 scripts/harness.py loop start --deck "<原稿.pptx>" --workspace "<ws>" 
 # 副本在 <名>_wip/；读取→解析→诊断→修改→生成：
 python3 <tpa>/scripts/inspect_pptx.py <wip副本> --out <wip>/outputs/verify/inspect.json
 python3 scripts/verify_deck.py <wip副本> --json <wip>/outputs/verify/verify.json
-python3 <tpa>/scripts/audit_pptx.py <wip副本> --strict --json <wip>/outputs/verify/audit.json
+python3 <tpa>/scripts/audit_pptx.py <wip副本> --strict --json <wip>/outputs/verify/audit.json   # 隐藏页须显式豁免时补 --allow-hidden "<理由>"（理由=台账批次号/依据+恢复条件；空理由消费门判作废，见契约 §3）
 python3 scripts/audit_evidence_gate.py <wip>/outputs/verify/audit.json --json <wip>/outputs/verify/audit_gate.json   # audit 证据消费门（必跑；rc=1=作废；判定产物落盘备查）
 python3 scripts/deck_surgery.py --deck <wip副本> --fix <项> --pages <页> --report <wip>/outputs/verify/surgery.json  # 先 dry-run，再 --apply
 python3 scripts/harness.py gate --deck <wip副本> --hours <N> --level all
 ```
 
-- 细颗粒诊断：`verify_deck` 分级（P0–P3）+ `audit_pptx` 语义/几何 + MCP `ppt_check_layout` 第二意见，三源**诊断**并列报告（区别于闸 4 的案例内容源核验）。
+- 细颗粒诊断：`verify_deck` 分级（P0–P3）+ `audit_pptx` 语义/几何 + MCP `ppt_check_layout` 第二意见，三源**诊断**并列报告（区别于闸 4 的案例内容源核验）。第二意见自动化：`--mcp-check`（需 uvx ppt-mcp / `TPA_MCP_CMD`）→ audit 报告多 `geometry_mcp`（soft）/`geometry_mcp_warn`（info）两行（契约 §3）。
   **audit 源的作废判据**（契约见 `references/tpa-integration.md`）：integrity 检查 ok≠true ∨ sha256 缺失 ∨ slide_count=0 ⇒ 该报告**全部其余预注册项**（项数见契约 §3）的 ok=true 均**未执行**，不得读作通过——消费门 `audit_evidence_gate.py` rc=1 ⇒ 披露「tpa audit 证据作废」并降为两源诊断，禁止直接引用 audit JSON 的检查计数。
 - 精细修改：一次一项、改前备份、改后复跑 gate；每轮 `loop add-item / verify / delta / continue`，用户确认后才进位。
 - 交付：`outputs/verify/` 报告 + `<wip>/deliverables/` 版本化 PPTX + `loop freeze` / `make-gate`。

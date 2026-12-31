@@ -108,6 +108,29 @@ class TestTpaContract(unittest.TestCase):
                          f"探针核心脚本清单缺契约 §1 消费脚本：{missing}"
                          f"（tpa 存在性校验会漏判 ⇒ degraded 假 ready）")
 
+    # ── T4：tpa 2026-12-24 第二意见（--mcp-check/--mcp-report/geometry_mcp）↔ 契约 ──
+    def test_T4_mcp_second_opinion_and_geometry_checks_documented(self):
+        audit_src = Path(self.tpa, "scripts", "audit_pptx.py").read_text(encoding="utf-8")
+        if "--mcp-check" not in audit_src and "--mcp-report" not in audit_src:
+            self.skipTest("tpa audit 无 --mcp-check/--mcp-report（旧版 tpa）")
+        doc = (PKG / "references" / "tpa-integration.md").read_text(encoding="utf-8")
+        for needle in ("--mcp-check", "--mcp-report", "geometry_mcp"):
+            self.assertIn(needle, doc,
+                          f"tpa 有 {needle} 而 tpa-integration.md 未登记（§1/§3）")
+        self.assertIn("geometry_mcp_warn", doc, "可选 info 行未登记")
+        self.assertIn("mcp_layout", doc, "mcp_probe 产出报告 schema 未登记")
+        self.assertNotIn("powerpoint MCP 可用性探测", doc,
+                         "mcp_probe 语义误写：它是 check_layout 第二意见探针，不是可用性探测")
+
+    # ── T5：--allow-hidden（隐藏页显式豁免）↔ 契约 ──
+    def test_T5_allow_hidden_documented(self):
+        audit_src = Path(self.tpa, "scripts", "audit_pptx.py").read_text(encoding="utf-8")
+        if "--allow-hidden" not in audit_src:
+            self.skipTest("tpa audit 无 --allow-hidden（旧版 tpa）")
+        doc = (PKG / "references" / "tpa-integration.md").read_text(encoding="utf-8")
+        self.assertIn("--allow-hidden", doc, "tpa 有 --allow-hidden 而契约未登记")
+        self.assertIn("hidden_slide", doc, "hidden_slide 检查项未进契约")
+
 
 def _required_ids_from_ast(path):
     tree = ast.parse(Path(path).read_text(encoding="utf-8"))

@@ -15,9 +15,9 @@
 | `inspect_pptx.py` | 逐页解析（每页 JSON 缓存） | Loop B 第 2 步「解析」；`--out` 落 `outputs/verify/inspect.json` |
 | `find_sources.py` | `standards --audience <id>` 出阈值；`book-plan` 出教材区间 | 阈值见本文 §4；book 挂载见 `book-skills-protocol`（tpa 侧） |
 | `build_pptx.py` | apply spec（restyle/add-diagram 等） | 七步重构路径用；Loop B 用本包 `deck_surgery.py` |
-| `audit_pptx.py` | 14 项语义/几何审计（`--strict --no-clean`） | 必须经本文 §3 消费门读取 |
+| `audit_pptx.py` | 14 项预注册语义/几何审计（`--strict --no-clean`）；`--mcp-check`/`--mcp-report` 另加 geometry_mcp/geometry_mcp_warn 两行；隐藏页豁免 `--allow-hidden "<理由>"`（见 §3） | 必须经本文 §3 消费门读取 |
 | `pptx_common.py` | heal_shape_ids / save_atomic | 被上述脚本内部引用，不直接调用 |
-| `mcp_probe.py` | powerpoint MCP 可用性探测 | 与本包 `cc_capability_probe.py` 并列参考，不替代 |
+| `mcp_probe.py` | MCP check_layout 第二意见探针：stdio JSON-RPC 连 ppt-mcp（open→check_layout→close），产 sha256/scope 绑定的 `tpa.mcp_layout.v1` 报告，供 `audit_pptx.py --mcp-report <json>` / `--mcp-check` 消费 | 第二意见自动化路径：`audit_pptx.py <副本> --strict --mcp-check`（需 uvx ppt-mcp / env `TPA_MCP_CMD`）；本包 `cc_capability_probe.py` 是**可用性探针**（另一件事，不替代） |
 | `render_diagram.py` / `fetch_images.py` | 绘图 / 配图 | 按需；产物走包内 `figure-assets.yaml` 治理 |
 
 五档路由（Keep / Patch / Split / Diagram / Rebuild）属**七步重构路径**的判据；Loop B
@@ -52,6 +52,23 @@ tpa `audit_pptx.py` 预注册 14 项检查（源码 :249-256，即使未执行�
 交付报告首行披露「tpa audit 证据作废：integrity 失败，其余 N 项未执行」；
 **严禁**直接引用 audit JSON 的 checks 计数。gate 用法：
 `python3 scripts/audit_evidence_gate.py <audit.json> [--json out.json]`。
+
+**可选检查行（`--mcp-report` / `--mcp-check`，tpa 2026-12-24 17bf88b 起）**：
+带 MCP 第二意见时 audit JSON 的 `checks` 由 14 项增至 16 项——新增 `geometry_mcp`
+（severity=soft：MCP `ppt_check_layout` 的 error 项）与 `geometry_mcp_warn`（severity=info：
+warning 仅记录）。语义：`--gate` 只拦 hard（soft 不拦）；`--strict` 下任一 soft fail ⇒ rc≠0；
+`--exempt` 可豁免 `geometry_mcp`；MCP 报告 sha256 与 deck 不符 / 覆盖不足 / MCP 未跑完 ⇒
+`geometry_mcp` 判失败（detail 写明原因）。消费门 `audit_evidence_gate.judge` 的判据不变：
+integrity ok ∧ sha256 非空 ∧ slide_count>0 ∧ `len(checks) ≥ 14`（14→16 仍满足）∧
+hard_fail 只计 severity==hard 的失败行。`--baseline <原稿>` 时另出 `meaning_drift`（info）。
+
+**隐藏页口径（`--allow-hidden "<理由>"`，tpa 2026-12-24 a014bc6 起）**：
+`hidden_slide` 是预注册 soft：课件含隐藏页即判失败（`--strict` 下 rc≠0）。本包把隐藏页
+当**合规处置**（缺页修法/课堂删页）⇒ 需显式确认：`audit_pptx.py <副本> --strict
+--allow-hidden "<理由>"`——`hidden_slide` 置 ok 且理由写入 `rep["allow_hidden"]`
+（`{"reason": ..., "slides": [...]}`）。**签字纪律**：理由必须写「台账批次号/签字依据 +
+恢复条件」；空理由等于暗门豁免——消费门 `audit_evidence_gate.judge` 对空理由判作废
+（r32 起），摘要行透出 allow_hidden 的 slides+理由。
 
 ## 4. 受众阈值表（tpa 五级，`find_sources.py standards` / `standards_fallback.json`）
 

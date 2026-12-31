@@ -140,6 +140,42 @@ class TestGate(unittest.TestCase):
         self.assertEqual(r["status"], "voided")
         self.assertTrue(any("14" in x for x in r["reasons"]))
 
+    # ── r32 MACRO-02：allow_hidden（--allow-hidden 隐藏页豁免）透出 + 空理由拒收 ──
+
+    def test_G11_allow_hidden_is_surfaced(self):
+        """有效豁免必须透出到消费门输出（隐藏页豁免不得隐形）。"""
+        doc = _valid_doc()
+        doc["allow_hidden"] = {"reason": "台账 b1798725619 · 缺页修法，毕业条件：补页",
+                               "slides": [3, 7]}
+        r = gate.judge(doc)
+        self.assertEqual(r["status"], "valid")
+        self.assertEqual(r.get("allow_hidden"), doc["allow_hidden"],
+                         "judge() 必须透出 allow_hidden（reason + slides）")
+
+    def test_G12_allow_hidden_empty_reason_voided(self):
+        """空理由的 --allow-hidden = 暗门豁免 ⇒ 作废（豁免必须有据）。"""
+        doc = _valid_doc()
+        doc["allow_hidden"] = {"reason": "  ", "slides": [3]}
+        r = gate.judge(doc)
+        self.assertEqual(r["status"], "voided")
+        self.assertTrue(any("allow_hidden" in x for x in r["reasons"]),
+                        f"空理由未进 reasons：{r['reasons']}")
+
+    def test_G13_cli_prints_allow_hidden(self):
+        """CLI 摘要必须把隐藏页豁免打出来（slides + 理由）。"""
+        import contextlib
+        import io
+        doc = _valid_doc()
+        doc["allow_hidden"] = {"reason": "r32 测试豁免理由", "slides": [2, 5]}
+        p = self._write("ah.json", doc)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = gate.main([p])
+        self.assertEqual(rc, 0)
+        out = buf.getvalue()
+        self.assertIn("allow_hidden", out)
+        self.assertIn("r32 测试豁免理由", out)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)
