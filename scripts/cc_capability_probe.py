@@ -32,7 +32,7 @@ EXIT_READY, EXIT_DEGRADED, EXIT_USAGE, EXIT_BLOCKED = 0, 1, 2, 3
 REQUIRED_MCP = ("powerpoint",)
 OPTIONAL_MCP = ("pubmed", "firecrawl", "fetch", "markitdown", "context7")
 REQUIRED_SKILLS = ("teaching-pptx-architect",)
-SKILL_CORE_SCRIPTS = ("inspect_pptx.py", "audit_pptx.py", "workspace_mgr.py", "build_pptx.py", "find_sources.py")
+SKILL_CORE_SCRIPTS = ("inspect_pptx.py", "audit_pptx.py", "workspace_mgr.py", "build_pptx.py", "find_sources.py", "pptx_measure.py")
 RELATED_SKILLS = ("teaching-pptx-architect", "vet-ppt-pipeline",
                   "pedagogical-design-requirements")
 AGENT_ASSEMBLER = "scripts/assemble_domain_prompt.py"

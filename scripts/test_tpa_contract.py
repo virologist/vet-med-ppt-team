@@ -37,7 +37,7 @@ _CORE_CONTRACT_SCRIPTS = (
     # §1 表中「本包消费方式」直接列出的脚本（pptx_common/mcp_probe/render/fetch
     # 属内部引用或按需，不进核心清单）
     "inspect_pptx.py", "audit_pptx.py", "workspace_mgr.py", "build_pptx.py",
-    "find_sources.py",
+    "find_sources.py", "pptx_measure.py",
 )
 
 
@@ -130,6 +130,19 @@ class TestTpaContract(unittest.TestCase):
         doc = (PKG / "references" / "tpa-integration.md").read_text(encoding="utf-8")
         self.assertIn("--allow-hidden", doc, "tpa 有 --allow-hidden 而契约未登记")
         self.assertIn("hidden_slide", doc, "hidden_slide 检查项未进契约")
+
+    # ── T6：pptx_measure.py（度量引擎）须三处登记（r36 MACRO-03）──
+    def test_T6_pptx_measure_listed_everywhere(self):
+        if not os.path.isfile(os.path.join(self.tpa, "scripts", "pptx_measure.py")):
+            self.skipTest("tpa 无 pptx_measure.py（旧版 tpa）")
+        doc = (PKG / "references" / "tpa-integration.md").read_text(encoding="utf-8")
+        self.assertIn("pptx_measure.py", doc, "契约 §1 脚本表缺 pptx_measure.py")
+        probe = (_HERE / "cc_capability_probe.py").read_text(encoding="utf-8")
+        self.assertIn('"pptx_measure.py"', probe,
+                      "探针 SKILL_CORE_SCRIPTS 缺 pptx_measure.py")
+        dre = (_HERE / "dangling_ref_exemptions.py").read_text(encoding="utf-8")
+        self.assertIn("pptx_measure.py", dre,
+                      "EXTERNAL_SCRIPTS 缺 pptx_measure.py（悬空引用检查会红）")
 
 
 def _required_ids_from_ast(path):

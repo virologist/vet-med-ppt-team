@@ -56,7 +56,7 @@ EXTERNAL_SCRIPTS = frozenset({
     #   **不进本包分发** ⇒ 属外部依赖，与 shared-core 同口径登记。
     "inspect_pptx.py", "pptx_common.py", "find_sources.py",
     "fetch_images.py", "render_diagram.py", "workspace_mgr.py",
-    "build_pptx.py", "audit_pptx.py", "mcp_probe.py",
+    "build_pptx.py", "audit_pptx.py", "mcp_probe.py", "pptx_measure.py",
 })
 
 #: **前瞻性引用**标记：该行在说「将来要建的文件」，不是「现在应存在的文件」。

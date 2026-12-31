@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 
 AGENTS = ["vet-med-ppt-team-team-lead", "dvm-content-expert", "pedagogy-architect",
           "visual-slide-designer", "ppt-producer", "verifier"]
-CORE_SCRIPTS = ["inspect_pptx.py", "audit_pptx.py", "workspace_mgr.py", "build_pptx.py", "find_sources.py"]
+CORE_SCRIPTS = ["inspect_pptx.py", "audit_pptx.py", "workspace_mgr.py", "build_pptx.py", "find_sources.py", "pptx_measure.py"]
 
 
 def _load_mod():

@@ -17,6 +17,7 @@
 | `build_pptx.py` | apply spec（restyle/add-diagram 等） | 七步重构路径用；Loop B 用本包 `deck_surgery.py` |
 | `audit_pptx.py` | 14 项预注册语义/几何审计（`--strict --no-clean`）；`--mcp-check`/`--mcp-report` 另加 geometry_mcp/geometry_mcp_warn 两行；隐藏页豁免 `--allow-hidden "<理由>"`（见 §3） | 必须经本文 §3 消费门读取 |
 | `pptx_common.py` | heal_shape_ids / save_atomic | 被上述脚本内部引用，不直接调用 |
+| `pptx_measure.py` | 度量引擎（inspect_pptx 与 audit_pptx 共用同一份度量；estimate_text_fit / 对比度 / 动画安全等） | 被内部引用，不直接调用（r36 MACRO-03 补登记） |
 | `mcp_probe.py` | MCP check_layout 第二意见探针：stdio JSON-RPC 连 ppt-mcp（open→check_layout→close），产 sha256/scope 绑定的 `tpa.mcp_layout.v1` 报告，供 `audit_pptx.py --mcp-report <json>` / `--mcp-check` 消费 | 第二意见自动化路径：`audit_pptx.py <副本> --strict --mcp-check`（需 uvx ppt-mcp / env `TPA_MCP_CMD`）；本包 `cc_capability_probe.py` 是**可用性探针**（另一件事，不替代） |
 | `render_diagram.py` / `fetch_images.py` | 绘图 / 配图 | 按需；产物走包内 `figure-assets.yaml` 治理 |
 
