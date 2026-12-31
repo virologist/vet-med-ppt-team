@@ -7320,3 +7320,41 @@ bodyPr `normAutofit@fontScale=50%` ⇒ PowerPoint 真渲染 6pt，裁判只看�
   r21 后如实判 P0。**修复器不自动改**（T20 纪律）——批量放宽缩排属版式决策，
   需屠明熙判据支持后另行立项（挂账）。
 
+
+### r22 补充（2026-12-31，ENS-F4：[26] 提交态比对三漏检封堵）
+
+用户指令（2026-12-31 14:01）：「先清 ENS-F4 镜像提交态三漏检」。
+批次 `b1798696895`（start_commit `278d492`，声明 4 文件）。r11 评审（P2）实证
+`git_committed_parity` 三个盲区，本轮逐一定型并封堵：
+
+#### Fixed（修复，三漏检 3/3）
+- **[漏检① mode 位]**：比对键从 sha 升为 **(mode, sha)** 二元组——git 提交树记录
+  mode（100644 vs 100755），旧实现只取 sha ⇒ 同 blob 不同可执行位的提交态漂移
+  不可见（可执行位丢失进发布）。mirror_sync 复制用 `copy2` 保 mode ⇒ 无常态假红
+  （修前已实测生产 HEAD 236 文件 mode 不对称=0）。
+- **[漏检② packages/ 直下裸文件]**：`rel` 为空被静默丢弃 ⇒ 容器污染不可见
+  （r2 的 rsync 自复制事故即此家族的目录形态）。修：收进伪镜像 `_packages_root`
+  条目，(None, None) 占位走通用比对自然落在 extra ⇒ 与「镜像多出」同口径
+  **只报告不删**；ensure 绿文案过滤哨兵名（非真镜像）。
+- **[漏检③ staged 未提交]**：只看 HEAD ⇒ 「add 完待 commit」窗口里 HEAD 仍是
+  旧一致态，commit 前的体检（收批门禁正落此窗口）看不到即将进入提交态的漂移。
+  修：新增 `git_staged_parity()`（`git ls-files -s`，index=下一次提交的正文），
+  ensure [26] 追加 staged 判定——漂移判红阻断、文案点名 staged；仅工作区改动
+  不进 index ⇒ 不假红（与 T9c 同理由）。HEAD 与 staged 两态探测受阻均不得洗成
+  通过（ENS-F1 口径延续）。
+
+#### Verified（验证）
+- TDD：先写红 ⇒ **RED 5 failed**（E4a mode / E4b 直下 / E4c staged 检出 /
+  E4d staged 防误伤 / E4e ensure 判红）→ 落实现 ⇒ **GREEN 59 passed**
+  （54 既有 + E4×5，T9 双向护栏不受影响）。
+- 落地过程踩掉一个次生坑：`ls-files -s` 格式为 `<mode> <sha> <stage>`（sha 在
+  parts[1]，与 ls-tree 的 parts[2] 不同）⇒ 首版误取 stage 常量 "0" ⇒ differing
+  恒空（又一种假绿）——E4c/E4d 双例钉住后修正，`_split_tree_records(raw, sha_pos)`
+  显式分道。
+- 生产体检 rc=0「✅ 全部通过，可发布」，[26] 绿且新文案生效（「逐 (mode, blob)
+  相同；含 staged 预检」）；17 套件回归 17/17 rc=0。
+
+#### 附带发现（如实保留）
+- `loopA_state.json` 残留 **17 个 r16 时代误开批次**（start `cc694a9`，
+  2026-12-30 20:21-20:22 密集开批）——施工代理越权开批的存量，未阻塞任何门禁；
+  待 `batch-gc --drop-open` 显式废弃（挂账，下轮顺手清）。
