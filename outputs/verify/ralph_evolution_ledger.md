@@ -2085,3 +2085,74 @@ MACRO-08/HAR-F10 需裁定）。
   `outputs/regression_evidence_v3316_r31_ledger.json`。版本位 **3.31.6 不变**。
 - **挂账队列**：测试账本污染根因清偿出队；「体检跑 72 套件含 trace_events 而
   回归 17 名单不含」的口径差属既有设计（体检=全量、回归=核心圈），不动。
+
+#### r32 施工记录（2026-12-31，ralph-loop 新循环第 1 轮：四层评审 → 4 P1 清偿；批次 b1798725619 / start 4e62f31）
+
+用户指令（2026-12-31 21:39Z 起，/ralph-loop 重激活 max 3 iterations，completion promise
+E2E_VERIFIED）：「请严格按 @ralph_team_evolution.md 执行本轮专家团诊断、改造、端到端回归与
+四层进化评审，并将结果持久化写入 outputs/verify/ralph_evolution_ledger.md。把‘…/teaching-pptx-architect’
+中的相关功能、要求等写进这个专家团」。
+
+**Phase 0 基线**：harness doctor rc=0；ensure_settings 28 项 rc=0「✅ 全部通过」；
+git 干净（HEAD 4e62f31）、无 index.lock；ralph-loop iteration 1/3。
+
+**Phase 1 四层链式评审**（Workflow wf_c4c18720-51f，4 代理：宏观/中观/微观/原子化；
+首次启动因应用退出中断 → resumeFromRunId 续跑，3 层缓存 + 1 层重跑）：P1×10 / P2×10。
+
+| 层 | P1（本轮定级） | P2 |
+|---|---|---|
+| 宏观 | MACRO-01 mcp_probe 误述 + --mcp-check/--mcp-report/geometry_mcp 零覆盖；MACRO-02 --allow-hidden 未进契约 | MACRO-03 pptx_measure 三清单缺位；MACRO-04 adapter 核心脚本清单过期；MACRO-05 SOP 闸4 无 tpa 审计 |
+| 中观 | MESO-01 测试事件 413/628 写生产 trace 账本；MESO-02 开批/收批接口手工；MESO-03 体检/回归套件重复跑 | MESO-04 测试留 100 个 .lock；MESO-05 history 无压缩 |
+| 微观 | MICRO-01 verify_deck 无框内溢出判定；MICRO-02 unsafe_animation 零检测；MICRO-03 low_contrast 零检测 | MICRO-04 mixed_fonts/risky_font；MICRO-05 notes_length |
+| 原子化 | ATOM-01 换行 cd 吞段假绿；ATOM-02 argparse 前缀缩写假绿 | ATOM-03 gate 只看 len>=14；ATOM-04 echo 假阳性；ATOM-05 snapshot rollback 未挂 hook |
+
+复核：ATOM-01（`_split` 换行并段 → cd 分支 continue 吞写盘命令，现场复现）、ATOM-02
+（四脚本无 allow_abbrev，`--appl` 走到「课件不存在」）、MICRO-01..03（grep 计数 0）、
+MESO-01（628 事件实测：reflow 231 / gate 夹具 91 / lint 夹具 91 = 413 条夹具事件）均亲测。
+
+**Phase 2 本轮清偿（4 P1 + 2 P2）**：ATOM-01（`_logical_lines` 引号外换行=命令分隔、
+续行合并）；ATOM-02（四写盘脚本 allow_abbrev=False，含 template_migrate 子解析器）；
+MACRO-01（tpa-integration §1 mcp_probe 语义纠正 + §3 geometry_mcp/geometry_mcp_warn 语义 +
+SKILL/adapter 自动化第二意见路径）；MACRO-02（--allow-hidden 进契约 + audit_evidence_gate
+透出 allow_hidden + 空理由作废 + CLI 摘要）；P2 MACRO-04（adapter 5 脚本，指向
+SKILL_CORE_SCRIPTS 唯一源）、MACRO-05（sop-stages 闸4 补 tpa 审计一行）。
+
+**Phase 3 真实样本 E2E**（禽流感防控.pptx → `_wip/禽流感防控_工作副本_ralphE2E_r32.pptx`，
+自原稿复制 sha=b70d828e 与原件一致）：
+
+| 阶段 | 工具 | rc | 耗时 | 原始结果 |
+|---|---|---|---|---|
+| 0 能力探测 | cc_capability_probe | 1 | 0.5s | degraded：3 可选 MCP 被策略拒绝（fetch/markitdown/context7）；blockers 0；session_checks pending |
+| 1 读取 | loop status --loop b | 0 | — | task_id ralph-e2e-r2，original_unchanged=true |
+| 2 解析 | tpa inspect_pptx | 0 | 1.8s | 103 页；integrity 1 项 invalid_shape_id（slide37 cNvPr id='0'，存量） |
+| 3 诊断 A | verify_deck --hours 4 --level all | 1 | 0.5s | p0=2 p1=3 p3=1；issues 17（缺备注9/字号过小5/主框密度2/元素重叠1） |
+| 3 诊断 B | tpa audit --strict --no-clean | 3 | 0.4s | FAIL score 0 sha256 null slide_count 0；14 项仅 integrity 失败 |
+| 3 诊断 C | audit_evidence_gate | 1 | — | 作废（3 理由：sha256 null / slide_count 0 / integrity fail）；13 项 ok=true 未执行不得读作通过 |
+| 4 修改 | deck_surgery --fix font --pages 68 --apply | 0 | 1.5s | changed 2（11→12pt ×2）；font_skipped_note×2（来源/许可）；备份 sha=b70d828e（=改前态）；md5_after bba4f29d |
+| 4′ 写后门禁 | hook 对 `$COPY` 变量 → 如实披露「未覆盖」；显式 ooxml_lint | 0 | — | 0 ERROR / 21 WARN |
+| 4″ 复验 | verify_deck after | 2 | — | p0=0 p1=3 p3=1；字号过小 5→3（2 条 P0 清零） |
+| 5 生成 | deliverables/禽流感防控_ralphE2E_r32_20261231.pptx | — | — | sha=d7e358c3；verify rc=2 p0=0/p1=3/p3=1 |
+| 资产核验 | sha256 | — | — | 原件 b70d828e / 工作副本 f91d80df 未变；E2E 副本/备份/生成件已清理（JSON 证据 r32_e2e_* 7 份保留） |
+
+**Phase 4 验证**：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip
+（batch `b1798725619` / start `4e62f31` / generated_at `2026-12-31T22:15:45`，
+--start-commit 从 git rev-parse HEAD 取，批次绑定一次到位）；镜像 --confirm 零差异；
+插件缓存同步；agents sha256 三处一致（8/8 OK）。
+
+**Phase 5 退出条件实判（任务书 §6）**：
+
+| 条件 | 实测 | 判定 |
+|---|---|---|
+| P0 清零 | 四层评审新发现 P0=0（P1×10，本轮清 4） | ✓ |
+| 规划 P1 全落地 | 本轮规划 4 条 P1（ATOM-01/02、MACRO-01/02）TDD 闭环 + 回归绿 | ✓ |
+| 真实样本端到端全链路 | Phase 3 全链路跑通（上表） | ✓ |
+| 回归无新增失败 | 17 套件 17/17 rc=0 零 skip（batch b1798725619 / start 4e62f31） | ✓ |
+| 同步检查 | 镜像零差异 + 缓存一致 + agents sha256 8/8 | ✓ |
+| 存量 P1 清零（全局） | 本轮评审新发现 P1 余 6 条未清（MICRO-01..03、MESO-01..03） | ✗ |
+
+**结论**：本轮自建条件全绿，但账本队列尚有未验证落地的 P1（本轮评审新发现 6 条）⇒
+按任务书 §4 Phase 5 **不输出 promise**，下一轮（iteration 2）继续闭环。
+
+**收批记录（r32）**：批次 **b1798725619**（start_commit `4e62f31`，声明 14 文件）→
+closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
+`outputs/regression_evidence_v3316_r32_fourlayer.json`。版本位 **3.31.6 不变**。

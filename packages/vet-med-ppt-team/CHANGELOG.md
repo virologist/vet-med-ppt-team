@@ -7754,3 +7754,55 @@ CHANGELOG.md）。
   察觉 state 在悄悄长）。守卫测试（G1/G2）从此把「零污染」变成回归断言。
 - gc 的 keep 判据按 id 序保留最新，对「测试批次持续新生于尾部」的污染形态
   天然失效——theme 维度的清理需要判据或人工迁移（本轮后者，archived 带 note 可溯）。
+
+### r32（2026-12-31，ralph-loop 新循环第 1 轮：四层评审 → 清 ATOM 写后门禁假绿 P1×2 + TPA 契约刷新 P1×2）
+
+新循环第 1 轮：Phase 1 四层链式评审（Workflow wf_c4c18720-51f，宏观/中观/微观/原子化
+4 代理）→ 定级 P1×10 / P2×10 → 本轮清偿 4 条 P1 + 2 条 P2；余入账本队列。
+批次 `b1798725619`（start_commit `4e62f31`，声明 14 文件）。
+
+#### Fixed（本轮清偿）
+- **ATOM-01 写后门禁换行吞段假绿**（postwrite_gate_hook.py）：`_split` 原用 shlex
+  （换行=空白）⇒ `cd X\npython3 scripts/deck_surgery.py … --apply` 并成一段、cd 分支
+  整段 continue 吞掉写盘命令 ⇒ 静默 exit 0。修：`_logical_lines()` 按**引号外**换行
+  切逻辑行（引号内换行原样保留、`\`+换行按 shell 语义删除=续行），逐行 shlex 并补
+  `;` 分隔 token。
+- **ATOM-02 argparse 前缀缩写假绿**：四写盘脚本（deck_surgery / surgery_deck /
+  inject_notes / template_migrate 含子解析器）未关 `allow_abbrev` ⇒ `--appl` 等价
+  `--apply` 可写盘而 hook 的 `_has_exact` 精确 token 判据静默跳过。修：四脚本
+  `allow_abbrev=False`（template_migrate 子解析器逐个关）。
+- **MACRO-01 TPA 第二意见契约刷新**：tpa-integration.md §1 把 mcp_probe.py 误写为
+  「powerpoint MCP 可用性探测」——实为 check_layout 第二意见探针（产 sha256/scope
+  绑定 `tpa.mcp_layout.v1`，供 `audit_pptx.py --mcp-report/--mcp-check` 消费）；§3 补
+  `geometry_mcp`(soft)/`geometry_mcp_warn`(info) 语义（checks 14→16；--gate 不拦
+  soft、--strict 拦；--exempt 可豁免；报告 sha256 不符/覆盖不足判失败）；SKILL.md /
+  adapter 补自动化第二意见路径（`--mcp-check` / `--mcp-report`）。
+- **MACRO-02 --allow-hidden 进契约 + 消费门透出**：hidden_slide 是预注册 soft（含
+  隐藏页 --strict 必 rc≠0）；本包隐藏页是合规处置 ⇒ 约定 `--allow-hidden "<理由>"`
+  （理由=台账批次号/依据+恢复条件）；`audit_evidence_gate.judge` 新增 allow_hidden
+  透出 + 空理由判作废（暗门豁免拒收），CLI 摘要打印 slides+理由。
+- 顺手 P2：MACRO-04 adapter 核心脚本清单补 find_sources（5 个；指向
+  `SKILL_CORE_SCRIPTS` 唯一源）；MACRO-05 sop-stages 闸 4 补 tpa 审计/消费门一行。
+
+#### Verified（验证）
+- TDD：h35/h36/h37（test_postwrite_gate_hook）RED→GREEN（全套 43 passed）；
+  T4/T5（test_tpa_contract）+ G11/G12/G13（test_audit_evidence_gate）RED→GREEN
+  （18 passed）；test_deck_surgery + test_template_migrate 64 passed / 24 subtests 零回归。
+- Phase 3 真实样本 E2E（禽流感防控.pptx → _wip 副本，sha b70d828e 与原件一致）：
+  探针 rc=1 degraded（3 可选 MCP 被策略拒绝；blockers 0，0.5s）→ 解析 inspect
+  rc=0（1.8s，103 页，slide37 cNvPr id='0' 存量）→ 诊断 verify rc=1（0.5s，
+  p0=2/p1=3/p3=1，issues 17：缺备注9/字号过小5/主框密度2/元素重叠1）、audit
+  rc=3（0.4s，FAIL score 0，14 项仅 integrity 失败）、消费门 rc=1 作废（3 条）→
+  修改 `--fix font --pages 68 --apply` rc=0（1.5s，changed 2：11→12pt ×2；
+  font_skipped_note×2：来源/许可；备份 sha b70d828e=改前态；md5_after bba4f29d；
+  写后门禁对 `$COPY` 变量如实披露「未覆盖」→ 显式 ooxml_lint rc=0 / 0 ERROR）→
+  复验 rc=2 p0=0/p1=3/p3=1（字号过小 5→3，2 条 P0 清零）→ 生成件 sha `d7e358c3`
+  verify rc=2 p0=0/p1=3 → 资产核验：原件 b70d828e / 工作副本 f91d80df 未变；
+  E2E 副本/备份/生成件已清理（JSON 证据 r32_e2e_* 7 份保留）。
+
+#### 四层评审 P1 队列（本轮已清 4 / 未清 6 → 下一轮）
+- 已清：ATOM-01、ATOM-02、MACRO-01、MACRO-02。
+- 未清（P1）：MICRO-01（verify_deck 无框内溢出判据）、MICRO-02（unsafe_animation
+  零检测）、MICRO-03（low_contrast 零检测）、MESO-01（测试事件 413/628 写进生产
+  trace 账本）、MESO-02（开批/收批机器接口手工）、MESO-03（体检/回归套件重复跑）。
+- P2 未清：MACRO-03、MICRO-04/05、ATOM-03/04/05、MESO-04/05。
