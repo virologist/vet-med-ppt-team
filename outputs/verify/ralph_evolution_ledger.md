@@ -1571,3 +1571,28 @@ r13 前置门数字（477 份模拟）：2 份新增共 153 条 P0。r16 落地�
   处置：r17 证据镜像副本补交 + 本轮起证据**根+镜像成对**提交（`a9e7b9a`）。
 - 批次 **b1798677021**（start_commit `be126d6`，声明 scripts/harness.py）→ closed/confirmed
   （evidence_ok）。台账与 CHANGELOG 本节循 `45eb6da` 先例作为批后 docs 提交落盘。
+
+### 第 18 轮补充｜2026-12-31（r19：ENS-F2 体检并行化 363s→187s + 五个存量失败重新浮出并定责）
+
+用户指令（2026-12-31 08:58）：「先做 ENS-F2 体检并行化」。批次 **b1798678851**（声明 4 文件，
+后扩 references/inspection-zones.yaml）。
+
+#### 设计（保守优先）
+- 并行度 `loop_a.regression_parallel_jobs`（=4），**兜底 1 = 旧行为**（并行显式 opt-in，
+  yaml 失效即回串行）；豁免清单 `loop_a.regression_serial_suites`（13 个共享态套件，绝不并发）。
+- 实验室对照（/tmp 副本 + `be126d6` 代码 + 71 套件）：串行 363s vs N=4 101s（3.6×），
+  rc 翻移 0/71——但 10 个环境性失败（副本缺 .git）未跑到竞态路径 ⇒ 不可据此豁免
+  ⇒ 豁免清单取静态筛保守口径。
+- 原序聚合：纯函数链（analyze/format/collect）⇒ 并行不改判定；结果按套件排序恢复后出报告。
+
+#### 验收
+- 真机全量体检 **187s**（ℹ 行：并行度 4 来源 yaml · 串行豁免 13 来源 yaml）。
+- `test_regression_parallel` 12 passed（先 RED 10 failed ⇒ GREEN）；zone 守卫 21 passed。
+- **五个存量失败重新浮出并定责**：`be126d6` 干净 worktree 串行重跑 5/5 同样 rc=1 ⇒
+  全部存量（`batch_extend_and_scope`/`b21`/`b23`/`federation_sync_guard`/`regression_skip_report`）。
+  4 个属 r17 记录的联邦真源路径缺陷族；另两个成因待查（新 inventory）。
+  此前不可见 = 近期各轮只跑 --quick（第 7 项从未收网）⇒ 并行化的红利正是让大网重新可负担。
+
+#### 挂账（未动）
+- 两个待查存量失败（batch_extend_and_scope / regression_skip_report）+ 联邦真源路径（单独立项）。
+- 豁免清单双源无漂移守卫；normAutofit/fontScale（r16 记）；HAR 组自检员遗留四项（r17 记）。
