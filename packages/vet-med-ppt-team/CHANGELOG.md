@@ -7506,3 +7506,77 @@ inspection-zones 为开工后 extend 补齐）。
 - batch-extend 首两次调用失败：一次走错入口（`loop_contract.py` 无此子命令，
   正确入口 `harness.py loop batch-extend`），一次缺 `--loop a --actor`；
   正确格式第三次通过（声明 4→5）。
+
+### r27 补充（2026-12-31，MACRO-08 实探回填验收门 + HAR-F10 闸4.5 接线：双 A 裁定落地）
+
+用户指令（2026-12-31 19:31）：「下一轮继续，先裁 MACRO-08/HAR-F10 方向」——
+现状核验后双选项裁定，用户选 **MACRO-08=A（结构化回填+验收门）**、
+**HAR-F10=A（闸4.5 接线进 gate 执行器）**。
+批次 `b1798717220`（start_commit `1972c0f`，声明 5 文件，`config/harness.yaml` +
+`references/inspection-zones.yaml` 为开工后 extend 补齐 = 7）。
+
+#### 现状核验（两挂账实体比台账一句话更准）
+- **MACRO-08**：探针已列 3 项实探要求（声明式不伪造）但——session_checks 只是
+  字符串清单无回填通道；`harness.py` 零处读 capability_report.json（报告生成后
+  编排层无消费点）；gate1-check 不验收 ⇒ 声明→实探→**回填→验收**四环后两环不存在。
+- **HAR-F10 表述已过期**：`verify_deck --three-source-check`（v3.3.0 起）→ harness
+  内核 ~840 行全可达（PubMed online 实查链活）——**非死代码**；实体是**编排层断链**：
+  stages 表闸4.5 `gate: "three_source_check"` 声明无执行器，`cmd_gate` 无此分支，
+  闸4.5 只靠会话层按 SKILL.md 手动跑。`domain_config#three_source_check.enabled: true`
+  ⇒ 「配置说开、编排不跑」（与 ENS「声明≠执行」同型）。
+
+#### Added（MACRO-08：结构化回填+验收门）
+- **探针回填通道**：`cc_capability_probe --record-session-check key=status[:detail]`
+  （可多次；key∈{mcp,skill,subagent}，status∈{ok,fail}，非法 fail loud exit 2）；
+  回填后 `session_checks` 升结构化（{key,check,status,detail}）+
+  `session_checks_status: submitted`（未回填保持字符串清单 + `pending`，向后兼容）。
+- **fail 判级与声明层同口径**：实探 mcp/skill fail ⇒ blocked；subagent fail ⇒
+  degraded（capability=subagent:session-probe，detail 入披露）——回填不掩盖声明层
+  自身的环境降级。
+- **gate1 第 11 项验收**：`gate1_freeze` 新增 `session_checks`（required）；
+  `_session_checks_state()`：报告缺失/pending ⇒ ready + 披露（时序弹性，实探最迟
+  闸4 前完成）；submitted 有 fail ⇒ **阻断**（闸1 早拦）；报告损坏 ⇒ ready + 如实记
+  解析失败。zone registry 同步刷新。
+
+#### Added（HAR-F10：闸4.5 机器执行器）
+- **`_gate_three_source(cfg, w, level)`**：level=all 且 enabled=true 强制真跑
+  `verify_deck --three-source-check --workspace <w>`（timeout 同 max_stage_minutes）；
+  enabled=false ⇒ skip+trace 留痕；level 非 all ⇒ skip（低档不跑）。
+- **cmd_gate 接线**：主门禁 rc=0 且 level=all 时强制闸4.5——rc=1 ⇒ 交付阻断
+  （「未查到 ≠ 通过」fail-closed 语义透传）；rc=4 ⇒ 运行错误走缺陷回流；
+  trace 新增 `three_source_passed/blocked/skipped` 三事件。主门禁未过 ⇒ 短路不空转。
+
+#### Verified（验证）
+- TDD：探针 7 新例 **RED**（TypeError/KeyError 缺实现态）→ **GREEN 46/46**；
+  harness 5 新例 **RED**（4 失败 + 1 短路守卫例现状绿）→ **GREEN 76/0**。
+- CLI 真跑冒烟：回填三项全 ok ⇒ submitted + 结构化（真实环境声明层 degraded 不被
+  回填掩盖）。
+- 闸4.5 空库真冒烟：无 cases 库 ⇒ pass_rate=0 < 0.8 ⇒ rc=1 fail-closed ✓。
+- 全量体检 28 项 rc=0（含两轮红灯清偿后复跑「✅ 全部通过」）；17 套件回归
+  17/17 rc=0（batch `b1798717220` / start `1972c0f` / generated_at
+  `2026-12-31T20:05:28`，批次绑定一次到位）。
+
+#### 过程记录（如实）
+- HAR-F10 台账改判：r17 评审「~840 行零 CLI 调用者」在 v3.3.0+ 时代已不准确
+  （活链存在），实体改判为「编排层断链（闸4.5 无执行器）」——本轮核验后如实落账。
+- **体检首跑红灯 3/72 套件（第 7 项），全为接线连带、当轮清偿**：
+  ① `test_external_tools` T12 断言「闸1 清单应为 10 项」→ 更新 11 项 + session_checks
+  断言；② `test_batch_gate_b19` T11 AST 扫出三个新 trace 事件未登记 → 补
+  `harness#TRACE_EVENTS_DECLARED` + `yaml#observability.trace_events` 双处；
+  ③ `test_arch_drift` T12 扫出 8 处「闸1 十项」散文表述过期（harness.py ×5、
+  team-lead.md ×2、sop-stages.md ×1）→ 全部同步「十一项」——项数扩缩必须同步
+  全部散文表述（v3.28.9 C3 守卫第一次实弹命中，守卫有效）。
+  另 `test_trace_events` 缺产出豁免：three_source_* 三事件触发前置=「主门禁全绿
+  + level=all」，单元测试结构性不可触发 ⇒ 豁免产出要求并明示（lint_passed 同款，
+  接线行为由 test_harness r27 例直调锁定）。声明 8→12 文件（extend ×3 补齐）。
+- **体检二跑红灯 2/72**：`test_inspection_zone_registry_red`（harness.yaml#observability
+  digest 变）+ `test_dead_config_disposition` T9（登记段 ≠ 实时状态）——根因同一：
+  registry 刷新时序（第一次 sync 在 trace_events 事件登记**之前**跑）⇒ 重刷
+  `sync_zone_registry --confirm` 后两套件绿（21/21 + 36/36）。教训：yaml 多处改动
+  时 registry 刷新必须收尾做一次，不能中途刷了就当完事。
+- **收批首拒（M-06 守卫实弹命中）**：batch-close 判 `evidence_start_commit_mismatch`
+  ——给 run_regression 手拼的 start_commit 第 11 位起抄错（`…31f93…` ≠ 批次登记
+  `…31f9c…`），证据被判定「产生于另一基线」拒收。守卫正确拦截张冠李戴；
+  改从 `git rev-parse HEAD` 取真实哈希重跑回归后重收。教训：40 位哈希**永远从
+  git 取，禁止手拼**。（显示层一笔：该拒绝分支文案未输出 reason 名，排障时
+  需进程内直调 verdict——顺手挂账 HAR 显示缺陷。）
