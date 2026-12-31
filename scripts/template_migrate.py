@@ -515,7 +515,8 @@ class RegistryManager:
 
 # ============== CLI ==============
 def main():
-    ap = argparse.ArgumentParser(description="PPTX 模板迁移工具（v3.2.0-batch3）")
+    ap = argparse.ArgumentParser(description="PPTX 模板迁移工具（v3.2.0-batch3）",
+                                 allow_abbrev=False)   # r32 ATOM-02
     sub = ap.add_subparsers(dest="cmd")
 
     sp = sub.add_parser("fingerprint")
@@ -543,6 +544,10 @@ def main():
     sp.add_argument("--deck", required=True)
     sp.add_argument("--registry", required=True)
     sp.add_argument("--domain", default="animal-medicine")
+
+    # r32 ATOM-02：子解析器不继承父 allow_abbrev ⇒ 逐个关（--conf 曾等价 --confirm）
+    for _p in sub.choices.values():
+        _p.allow_abbrev = False
 
     args = ap.parse_args()
     if not args.cmd:

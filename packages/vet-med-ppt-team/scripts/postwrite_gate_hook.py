@@ -71,11 +71,54 @@ RULES = {
 }
 
 
+def _logical_lines(text):
+    """按**引号外**换行切逻辑行；`\\<换行>` 按 shell 语义删除并并入本行（r32 ATOM-01）。
+
+    为什么先切行：shlex 把换行当空白 ⇒ `cd X\\npython3 … --apply` 被并成一段、
+    cd 分支整段 `continue` 吞掉写盘命令 ⇒ 静默 fail-open（r32 对抗复核实测）。
+    引号内换行原样保留（`bash -c "…\\n…"` 由 _segments 的 wrapper 分支再拆）。
+    """
+    text = text.replace("\r\n", "\n")
+    lines, cur, quote = [], [], None
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if quote is None:
+            if c == "\\" and i + 1 < n and text[i + 1] == "\n":
+                i += 2                      # 续行：shell 删除反斜杠+换行
+                continue
+            if c == "\\" and i + 1 < n:
+                cur.append(c); cur.append(text[i + 1]); i += 2; continue
+            if c in ("'", '"'):
+                quote = c; cur.append(c); i += 1; continue
+            if c == "\n":
+                lines.append("".join(cur)); cur = []; i += 1; continue
+            cur.append(c); i += 1; continue
+        cur.append(c)
+        if quote == '"' and c == "\\" and i + 1 < n:
+            cur.append(text[i + 1]); i += 2; continue
+        if c == quote:
+            quote = None
+        i += 1
+    if cur:
+        lines.append("".join(cur))
+    return lines
+
+
 def _split(text):
-    """punctuation-aware 分词（分隔符独立成 token）。引号不闭合 → ValueError。"""
-    lex = shlex.shlex(text, posix=True, punctuation_chars=True)
-    lex.whitespace_split = True
-    return list(lex)
+    """punctuation-aware 分词（分隔符独立成 token；引号外换行 = 命令分隔符）。
+
+    r32 ATOM-01：逐逻辑行分词，行间补 `;` 分隔 token（与 `&&`/`;` 同等地被
+    `_segments` 切段）。引号不闭合 → ValueError（维持原契约）。
+    """
+    out = []
+    for i, line in enumerate(_logical_lines(text)):
+        if i:
+            out.append(";")
+        lex = shlex.shlex(line, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        out.extend(lex)
+    return out
 
 
 def _segments(tokens, depth=0):

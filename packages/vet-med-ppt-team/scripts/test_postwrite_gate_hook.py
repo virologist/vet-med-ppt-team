@@ -562,6 +562,45 @@ class TestPostwriteGateHook(unittest.TestCase):
         self.assertNotIn("zip 结构损坏", p.stderr,
                          "解释器打不开脚本 ≠ zip 损坏——不得把「没验成」报成「检出缺陷」")
 
+    # ---------- r32 ATOM-01：换行分隔的多行命令不得被 cd 分支吞段 ----------
+    def test_h35_newline_separated_write_command_is_caught(self):
+        """r32 ATOM-01：shell 视换行为命令分隔符——`cd X\\n写盘命令` 曾被并成一段、
+        cd 分支整个 continue 吞掉（静默 fail-open）。"""
+        sub = Path(self.dir) / "sub_nl"
+        sub.mkdir()
+        _broken_zip(sub / "corrupt.pptx")
+        p = self._bash(f"cd {sub}\npython3 scripts/deck_surgery.py --deck corrupt.pptx --apply")
+        self.assertEqual(p.returncode, 2, p.stderr[-300:])
+        self.assertIn("corrupt.pptx", p.stderr)
+
+    def test_h36_newline_split_respects_quotes_and_line_continuation(self):
+        """换行切段只对**引号外**换行生效：引号内换行不误伤；反斜杠续行仍是一条命令。"""
+        p = self._bash('echo "line1\npython3 scripts/deck_surgery.py --apply"')
+        self._silent(p, "引号内换行不得当命令分隔符")
+        sub = Path(self.dir) / "sub_cont"
+        sub.mkdir()
+        _broken_zip(sub / "cont.pptx")
+        p2 = self._bash(
+            f"cd {sub} && python3 scripts/deck_surgery.py \\\n --deck cont.pptx --apply")
+        self.assertEqual(p2.returncode, 2, p2.stderr[-300:])
+        self.assertIn("cont.pptx", p2.stderr)
+
+    def test_h37_write_scripts_reject_argparse_abbreviation(self):
+        """r32 ATOM-02：写盘脚本必须 `allow_abbrev=False`——`--appl` 曾被 argparse
+        当作 `--apply` 接受，而 hook 的精确 token 判据会静默跳过（假绿）。"""
+        for name in ("deck_surgery.py", "surgery_deck.py", "inject_notes.py",
+                     "template_migrate.py"):
+            p = subprocess.run([sys.executable, str(HERE / name), "--hel"],
+                               capture_output=True, text=True, timeout=60)
+            self.assertEqual(p.returncode, 2,
+                             f"{name} --hel 未被拒（argparse 前缀缩写仍开着）")
+            self.assertIn("usage:", p.stderr, f"{name}: {p.stderr[-200:]}")
+        p = subprocess.run([sys.executable, str(HERE / "deck_surgery.py"), "--deck",
+                            os.path.join(self.dir, "nope.pptx"), "--appl"],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("unrecognized", p.stderr, "--appl 仍被当成 --apply")
+
     # ---------- H5：绝不执行被匹配的命令 ----------
     def test_h16_never_executes_matched_command(self):
         fake = Path(self.dir) / "fake"

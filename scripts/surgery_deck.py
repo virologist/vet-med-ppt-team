@@ -233,7 +233,8 @@ def md5_of(path, buf=1 << 20):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="批量版面外科工具（v2.1.0）")
+    ap = argparse.ArgumentParser(description="批量版面外科工具（v2.1.0）",
+                                 allow_abbrev=False)   # r32 ATOM-02
     ap.add_argument("--base", required=True, help="课程根目录")
     ap.add_argument("--decks", help="相对路径清单文件（每行一条），缺省用 deck_registry.json 全部键")
     ap.add_argument("--dry-run", action="store_true")

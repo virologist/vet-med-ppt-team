@@ -689,7 +689,8 @@ def main():
     from argparse import RawTextHelpFormatter
     ap = argparse.ArgumentParser(
         description="通用课件手术工具 v3.28.6（修复项参数化；默认 dry-run）",
-        formatter_class=RawTextHelpFormatter)
+        formatter_class=RawTextHelpFormatter,
+        allow_abbrev=False)   # r32 ATOM-02：禁前缀缩写（--appl 曾等价 --apply，写后门禁漏判）
     ap.add_argument("--deck", required=True, help="目标课件 .pptx 绝对路径")
     ap.add_argument("--fix", default="all",
                     help=f"修复项，逗号分隔；可选：\n{'/'.join(FIX_KINDS)}/all")

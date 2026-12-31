@@ -370,7 +370,8 @@ def process(path, cov, bs, dry_run, inject_box=None):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="讲稿备注注入工具（v3.22.0）")
+    ap = argparse.ArgumentParser(description="讲稿备注注入工具（v3.22.0）",
+                                 allow_abbrev=False)   # r32 ATOM-02
     ap.add_argument("--base", required=True)
     ap.add_argument("--decks", help="相对路径清单文件；缺省用 deck_registry.json 全部键")
     ap.add_argument("--dry-run", action="store_true")
