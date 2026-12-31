@@ -270,6 +270,10 @@ gate1_freeze:
     label: "任务模式与深度档（生成/检查/增补/重构-L1/L2 五取值；接单时显式确认）"
     required: true
     source: "config/harness.yaml#routing.mode_values"
+  - id: session_checks
+    label: "会话层实探回填（探针三实探项；pending 披露不阻断，实探 fail 阻断）"
+    required: true
+    source: "scripts/cc_capability_probe.py --record-session-check（r27 MACRO-08）"
     note: "mode 与 L0-L3 复杂度正交：L 级定派多少人，mode 定走哪条流程通道。用户接单时显式确认；不指定时须向用户确认默认 generate 是否适用（检查/重构类任务静默按 generate 跑 = 走错流程通道）。restructure-L2 须重过闸2 反向设计三件套 + 对接教学设计判据（references/pedagogical-rubric.md）。"
 # ── 坍缩（把「用哪个域 / 哪些专家」坍缩成一份可确认的专家团配置）────
 # 规格原文：「坍缩结果须**主动输出**并与我对齐、**经确认后生效**」。
@@ -360,6 +364,9 @@ observability:
                  "batch_open", "batch_close", "batch_extend", "reflow",
                  "member_write_check", "verify_tier", "sediment", "trend",
                  "domain_pack_check",
+                 # ── r27（HAR-F10）：闸4.5 接线三事件 ──
+                 "three_source_passed", "three_source_blocked",
+                 "three_source_skipped",
                  # ── v3.28.9（C1-a / R9）：登记此前逃逸的 10 类生产事件 ──
                  # agent_spawn          ← spawn（成员实际拉起；iron-rules.md:58 逐字引用此名）
                  # insight_carrier_init ← 洞察载体初始化（工作区 trace 占比 38.6%）

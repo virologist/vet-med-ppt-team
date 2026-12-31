@@ -1115,6 +1115,119 @@ def test_spans_without_envelope_bad_lines_visible_r25():
 
 
 # ══════════════════════════ 直跑入口 ══════════════════════════
+# ════════════ r27：MACRO-08 gate1 验收 + HAR-F10 闸4.5 接线 ════════════
+def _mk_cap_report(w, status, session_checks=None, blockers=None):
+    """落一份 capability_report.json（探针报告形态，gate1 第 11 项数据源）。"""
+    sub = os.path.join(w, ".workbuddy")
+    os.makedirs(sub, exist_ok=True)
+    obj = {"schema": "vmp.cc-capability.v1", "platform": "claude-code",
+           "probe_level": "declarative", "verdict": "ready", "exit_code": 0,
+           "session_checks": session_checks or ["实探 MCP", "实探 skill",
+                                                "实探 subagent"],
+           "session_checks_status": status,
+           "blockers": blockers or []}
+    p = os.path.join(sub, "capability_report.json")
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False)
+    return p
+
+
+def test_gate1_能力报告pending_披露不阻断_r27():
+    """r27（MACRO-08）：报告 pending（实探未回填）⇒ 第 11 项 ready=true（披露不阻断），
+    gate1 rc 与无报告基线一致。"""
+    w = tempfile.mkdtemp(prefix="gate1_cap_")
+    try:
+        rc_base, _, _ = run(["gate1-check", "--workspace", w, "--json"])
+        _mk_cap_report(w, "pending")
+        rc_p, out_p, err_p = run(["gate1-check", "--workspace", w, "--json"])
+        check("pending 报告不改 gate1 rc", rc_p == rc_base,
+              f"基线={rc_base} → pending={rc_p}")
+        joined = (out_p or "") + (err_p or "")
+        check("pending 披露可见（未回填）", "未回填" in joined, joined[-300:])
+    finally:
+        import shutil
+        shutil.rmtree(w, ignore_errors=True)
+
+
+def test_gate1_能力报告实探fail_阻断_r27():
+    """r27（MACRO-08）：submitted 且 session_checks 有 fail ⇒ 第 11 项 ready=false
+    （闸1 阻断），输出点名 fail 项。"""
+    w = tempfile.mkdtemp(prefix="gate1_fail_")
+    try:
+        _mk_cap_report(w, "submitted", session_checks=[
+            {"key": "mcp", "check": "实探 MCP", "status": "fail",
+             "detail": "ppt_describe 超时"}])
+        rc, out, err = run(["gate1-check", "--workspace", w, "--json"])
+        check("实探 fail ⇒ gate1 rc=1（阻断）", rc == 1, f"rc={rc}")
+        joined = (out or "") + (err or "")
+        check("输出点名 mcp fail 细节", "ppt_describe 超时" in joined,
+              joined[-300:])
+    finally:
+        import shutil
+        shutil.rmtree(w, ignore_errors=True)
+
+
+def test_闸45_空workspace_fail_closed_r27():
+    """r27（HAR-F10）：闸4.5 执行器真跑——enabled=true 且 workspace 无 cases 库
+    ⇒ 空库 pass_rate=0 < 阈值 ⇒ rc=1（fail-closed，不静默放行）。"""
+    import harness as _h
+    w = tempfile.mkdtemp(prefix="gate45_empty_")
+    try:
+        skipped, rc, note = _h._gate_three_source({"budgets": {}}, w, "all")
+        check("闸4.5 空库不 skip（enabled=true 强制）", skipped is False, note)
+        check("闸4.5 空库 fail-closed rc=1", rc == 1, f"rc={rc} {note}")
+    finally:
+        import shutil
+        shutil.rmtree(w, ignore_errors=True)
+
+
+def test_闸45_disabled与低level_跳过_r27():
+    """r27（HAR-F10）：enabled=false ⇒ skip+rc=0；level 非 all ⇒ skip（低档不跑）。"""
+    import harness as _h
+    w = tempfile.mkdtemp(prefix="gate45_skip_")
+    try:
+        skipped, rc, note = _h._gate_three_source({"budgets": {}}, w, "L2")
+        check("level 非 all ⇒ skip", skipped is True and rc == 0, note)
+        # enabled=false：monkeypatch _DOMAIN_CFG 指向临时 yaml
+        dom = os.path.join(w, "domain_config.yaml")
+        with open(dom, "w", encoding="utf-8") as f:
+            f.write("three_source_check:\n  enabled: false\n")
+        orig = _h._DOMAIN_CFG
+        try:
+            _h._DOMAIN_CFG = dom
+            skipped, rc, note = _h._gate_three_source({"budgets": {}}, w, "all")
+            check("enabled=false ⇒ skip+rc=0", skipped is True and rc == 0, note)
+        finally:
+            _h._DOMAIN_CFG = orig
+    finally:
+        import shutil
+        shutil.rmtree(w, ignore_errors=True)
+
+
+def test_闸45_主门禁未过不跑_r27():
+    """r27（HAR-F10）：主门禁 rc≠0 短路——损坏课件 lint rc=4 短路 ⇒
+    trace 无 three_source 事件（闸4.5 不在坏课件上空转）。"""
+    w = tempfile.mkdtemp(prefix="gate45_short_")
+    try:
+        deck = os.path.join(w, "corrupt.pptx")
+        with open(deck, "wb") as f:
+            f.write(b"this is not a zip file")
+        rc, out, err = run(["gate", "--deck", deck, "--hours", "1",
+                            "--level", "all", "--workspace", w])
+        check("损坏课件 gate rc=4（lint 短路）", rc == 4, f"rc={rc}")
+        trace = os.path.join(w, ".workbuddy", "harness_trace.jsonl")
+        events = []
+        if os.path.exists(trace):
+            with open(trace, encoding="utf-8") as f:
+                events = [json.loads(line).get("event") for line in f if line.strip()]
+        check("主门禁未过 ⇒ trace 无 three_source_*（短路）",
+              not any(e and e.startswith("three_source_") for e in events),
+              str(events))
+    finally:
+        import shutil
+        shutil.rmtree(w, ignore_errors=True)
+
+
 def main():
     ap = __import__("argparse").ArgumentParser()
     ap.add_argument("--deck", default="", help="可选：额外跑门禁冒烟的课件路径")

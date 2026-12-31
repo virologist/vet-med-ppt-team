@@ -2274,6 +2274,36 @@ def _scan_collapse_dirs(dirs, collapse_state):
                 return
 
 
+def _session_checks_state(w):
+    """r27（MACRO-08）：读 capability_report.json 验收会话层实探回填（闸1 第 11 项）。
+
+    语义（2026-12-31 用户裁定 A「结构化回填+验收门」）：
+      · 报告不存在 ⇒ ready（不阻断——探针可能未跑或在别的 workspace 跑）；
+      · pending（未回填）⇒ ready + detail 披露（时序弹性：实探最迟闸4 前完成）；
+      · submitted 且有 fail ⇒ **阻断**（实探确认必需能力不可用，闸1 早拦）；
+      · 报告损坏 ⇒ ready + 如实记解析失败（探针侧已 fail loud，落盘产物坏不把闸1 打死）。
+    """
+    p = os.path.join(w, ".workbuddy", "capability_report.json")
+    if not os.path.exists(p):
+        return True, "无能力报告（探针未跑或在他工作区跑）——不阻断"
+    try:
+        with open(p, encoding="utf-8") as f:
+            rep = json.load(f)
+    except Exception as e:
+        return True, f"能力报告解析失败（{type(e).__name__}）——不阻断，建议重跑探针"
+    status = rep.get("session_checks_status")
+    if status == "submitted":
+        fails = [c for c in (rep.get("session_checks") or [])
+                 if isinstance(c, dict) and c.get("status") == "fail"]
+        if fails:
+            det = "；".join(
+                f"{c.get('key')} fail（{c.get('detail') or '未给出细节'}）"
+                for c in fails)
+            return False, f"会话层实探失败：{det}——必需能力不可用，阻断"
+        return True, "会话层实探已回填且全部通过"
+    return True, "会话层实探未回填（pending）——按 adapter 降级纪律执行，不阻断"
+
+
 def cmd_gate1_check(args):
     """闸1 冻结清单的**机器校验**（v3.18.0 新增）。
 
@@ -2388,6 +2418,8 @@ def cmd_gate1_check(args):
         "insight_carrier_targets": _insight_carrier_state(w, cfg, args),
         # ── v3.30.0 B2 新增第 10 项：任务模式与深度档（升级项①）──
         "task_mode": _task_mode_state(cfg, intake),
+        # ── r27（MACRO-08）新增第 11 项：会话层实探回填验收 ──
+        "session_checks": _session_checks_state(w),
     }
 
     rows, not_ready = [], []
@@ -3057,6 +3089,9 @@ TRACE_EVENTS_DECLARED = ("team_create", "preflight", "spawn", "spawn_failed", "d
                          "batch_open", "batch_close", "batch_extend", "reflow", "member_write_check",
                          "verify_tier", "sediment", "trend", "domain_pack_check",
                          "compaction",
+                         # ── r27（HAR-F10）：闸4.5 接线三事件 ──
+                         "three_source_passed", "three_source_blocked",
+                         "three_source_skipped",
                          # ── v3.28.9（C1-a / R9）：补齐此前逃逸的 10 类 ──
                          "agent_spawn", "insight_carrier_init", "lint_passed",
                          "loop_start", "self_report_false", "verify_ref",
@@ -3636,6 +3671,35 @@ def _lint_supports(lint_path, flag):
         return False
 
 
+def _gate_three_source(cfg, w, level):
+    """r27（HAR-F10）：闸4.5 三源核验执行器。返回 (skipped, rc, note)。
+
+    此前 stages 表闸4.5 gate="three_source_check" 零执行器（r17 评审记
+    「三源子系统 ~840 行零 CLI 调用者」——实为编排层断链：verify_deck
+    --three-source-check 活链存在，但 gate 编排不强制）⇒ 本函数把闸4.5
+    接进 gate：level=all 且 enabled=true 时强制真跑，未达标 fail-closed。
+    """
+    if level != "all":
+        return True, 0, f"level={level} 非 all——闸4.5 不在低档门禁执行"
+    try:
+        tsc = load_three_source_config()
+    except Exception as e:
+        return False, 4, f"三源配置读取失败（运行错误）：{type(e).__name__}: {e}"
+    if not (isinstance(tsc, dict) and tsc.get("enabled")):
+        return True, 0, "domain_config#three_source_check.enabled=false——闸4.5 配置关闭，跳过"
+    vd = os.path.join(HERE, "verify_deck.py")
+    if not os.path.exists(vd):
+        return False, 4, "verify_deck.py 缺失（运行错误，依赖缺失非课件质量）"
+    timeout = int((cfg.get("budgets") or {}).get("max_stage_minutes", 20)) * 60
+    cmd = [sys.executable, vd, "--three-source-check", "--workspace", w]
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return False, 4, f"三源核验超时（>{timeout}s）——按运行错误走缺陷回流"
+    note = ((p.stderr or "") + (p.stdout or ""))[-300:]
+    return False, p.returncode, note
+
+
 def cmd_gate(args):
     """包装 verify_deck：统一退出码语义 + 抓 traceback + 写入 trace。
     关键：exit 4（运行错误）必须与 exit 1（P0 阻断）分流处置——
@@ -3862,6 +3926,29 @@ def cmd_gate(args):
             "stderr_tail": (p.stderr or "")[-300:]})
     print(f"\n[harness.gate] exit={p.returncode}（{meaning}） 耗时 {secs}s —— "
           f"已写入 trace；exit=4 属运行错误，走缺陷回流，不得当作课件红灯打回成员。")
+    # ── r27（HAR-F10）：闸4.5 接线——主门禁过且 level=all 时强制三源核验 ──
+    if p.returncode == 0 and args.level == "all":
+        ts_skip, ts_rc, ts_note = _gate_three_source(cfg, w, args.level)
+        if ts_skip:
+            _trace(w, cfg, "three_source_skipped", args.actor or "ppt-producer",
+                   {"deck": os.path.basename(args.deck), "note": ts_note,
+                    "task_id": _gate_tid})
+            print(f"\n[harness.gate] 闸4.5 三源核验跳过：{ts_note}", file=sys.stderr)
+        elif ts_rc != 0:
+            _trace(w, cfg, "three_source_blocked", args.actor or "ppt-producer",
+                   {"deck": os.path.basename(args.deck), "exit": ts_rc,
+                    "task_id": _gate_tid, "stderr_tail": ts_note})
+            ts_meaning = ("三源核验未达标（fail-closed：未查到 ≠ 通过）" if ts_rc == 1
+                          else f"三源核验运行错误（exit {ts_rc}）")
+            print(f"\n[harness.gate] 闸4.5 三源核验未通过（exit {ts_rc}：{ts_meaning}）"
+                  f"——交付阻断（闸4.5 声明自此有机器执行器）。{ts_note}",
+                  file=sys.stderr)
+            return ts_rc if ts_rc in (1, 4) else 1
+        else:
+            _trace(w, cfg, "three_source_passed", args.actor or "ppt-producer",
+                   {"deck": os.path.basename(args.deck), "exit": 0,
+                    "task_id": _gate_tid})
+            print("\n[harness.gate] 闸4.5 三源核验通过。")
     return p.returncode
 
 
@@ -9014,7 +9101,7 @@ def cmd_next(args):
 
     为什么需要（2026-11-11 真实运行取证）：
       · `doctor` 返回 28 个子命令 + `pending_work`，**不回答**任务级问题；
-      · 实测 `gate1-check` 报「闸1 未就绪 1/10 项：task_mode」，而 `doctor` 的
+      · 实测 `gate1-check` 报「闸1 未就绪 1/11 项：task_mode」，而 `doctor` 的
         pending_work 仍指向另一个 Loop B 任务 ⇒ **两个真源不联动**，
         冷启动的 AI 无从判断「先补 task_mode 还是先做 Loop B」；
       · 操作说明散落在 8+ 处人读文档，冷启动要读几千行才知道下一步。
@@ -9121,7 +9208,7 @@ def cmd_next(args):
         for x in where:
             print(f"   · {x}")
         if gate1_ready is True:
-            print("   · 闸1 十项就绪 ✓")
+            print("   · 闸1 十一项就绪 ✓")
         elif gate1_ready is False:
             print(f"   · ⚠ 闸1 未就绪 {len(gate1_missing)} 项：")
             for x in gate1_missing:
@@ -9194,7 +9281,7 @@ def cmd_doctor(args):
         # v3.21.0 补：gate1-check 此前**只在 argparse 里、不在 doctor 表里**——
         #   ⇒ 对 LLM 冷启动不可见（不可发现 = 对 LLM 不存在），闸1 冻结自检白拿。
         #   实测（2026-10-26 独立诊断）：argparse 23 个子命令 vs doctor 表 22 个，缺口即此。
-        ("gate1-check", "v3.18.0：闸1 冻结清单就绪度校验（十项；未就绪 exit 1 阻断）", "无", "--json", "0/1/3", "harness.py gate1-check --workspace <工作区>"),
+        ("gate1-check", "v3.18.0：闸1 冻结清单就绪度校验（十一项；未就绪 exit 1 阻断）", "无", "--json", "0/1/3", "harness.py gate1-check --workspace <工作区>"),
         ("insights", "v3.21.0 洞察载体：多专家围绕**同一份给定内容**（PPT 某页 / 某个知识模块）"
                      "的洞察与设计汇入**同一份载体**；载体是全程唯一事实源，轮报/冻结/验收全部从它投影。"
                      "★ 目标上互斥、载体上共享：同轴内不重复做，同一目标上的多轴条目并存是正常的"
@@ -9964,8 +10051,8 @@ def main():
     _ws(p)
     p.set_defaults(func=cmd_collapse)
 
-    # v3.18.0：闸1 冻结清单的机器校验（gate1_freeze 十项；项数真源 = config/harness.yaml#gate1_freeze）
-    p = sub.add_parser("gate1-check", help="闸1 冻结清单就绪度校验（十项；未就绪 exit 1 阻断）")
+    # v3.18.0：闸1 冻结清单的机器校验（gate1_freeze 十一项；项数真源 = config/harness.yaml#gate1_freeze）
+    p = sub.add_parser("gate1-check", help="闸1 冻结清单就绪度校验（十一项；未就绪 exit 1 阻断）")
     p.add_argument("--json", action="store_true", help="以 JSON 输出")
     p.add_argument("--allow-no-carrier", dest="allow_no_carrier", action="store_true",
                    help="v3.22.0 G3：纯诊断单不落洞察载体时的显式豁免（输出标注降级，非静默）")
