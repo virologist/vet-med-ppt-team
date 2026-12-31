@@ -1,0 +1,93 @@
+{
+  "suites": [
+    {
+      "suite": "test_harness",
+      "rc": 0,
+      "duration_s": 18.0
+    },
+    {
+      "suite": "test_five_gates",
+      "rc": 0,
+      "duration_s": 3.4
+    },
+    {
+      "suite": "test_dead_config_disposition",
+      "rc": 0,
+      "duration_s": 14.3
+    },
+    {
+      "suite": "test_inspection_zone_registry_red",
+      "rc": 0,
+      "duration_s": 21.4
+    },
+    {
+      "suite": "test_arch_drift",
+      "rc": 0,
+      "duration_s": 3.6
+    },
+    {
+      "suite": "test_domain_pack",
+      "rc": 0,
+      "duration_s": 3.0
+    },
+    {
+      "suite": "test_deck_surgery",
+      "rc": 0,
+      "duration_s": 0.6
+    },
+    {
+      "suite": "test_cc_capability_probe",
+      "rc": 0,
+      "duration_s": 0.5
+    },
+    {
+      "suite": "test_audit_evidence_gate",
+      "rc": 0,
+      "duration_s": 0.1
+    },
+    {
+      "suite": "test_batch_pre_edit",
+      "rc": 0,
+      "duration_s": 0.3
+    },
+    {
+      "suite": "test_tpa_contract",
+      "rc": 0,
+      "duration_s": 0.1
+    },
+    {
+      "suite": "test_mirror_sync",
+      "rc": 0,
+      "duration_s": 2.1
+    },
+    {
+      "suite": "test_verify_deck",
+      "rc": 0,
+      "duration_s": 7.3
+    },
+    {
+      "suite": "test_postwrite_gate_hook",
+      "rc": 0,
+      "duration_s": 5.5
+    },
+    {
+      "suite": "test_loop_contract",
+      "rc": 0,
+      "duration_s": 2.8
+    },
+    {
+      "suite": "test_host_broker_resilience",
+      "rc": 0,
+      "duration_s": 0.2
+    },
+    {
+      "suite": "ensure_settings",
+      "rc": 0,
+      "duration_s": 2.3
+    }
+  ],
+  "generated_at": "2026-12-31T20:08:17",
+  "pkgs_root": "/Users/biodog/Library/CloudStorage/OneDrive-Personal/GPT/Claude/vet-med-ppt-team",
+  "batch_id": "b1798717220",
+  "start_commit": "1972c0f31f9c93e71c806af2df13329086ab14c4"
+}
