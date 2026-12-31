@@ -7358,3 +7358,32 @@ bodyPr `normAutofit@fontScale=50%` ⇒ PowerPoint 真渲染 6pt，裁判只看�
 - `loopA_state.json` 残留 **17 个 r16 时代误开批次**（start `cc694a9`，
   2026-12-30 20:21-20:22 密集开批）——施工代理越权开批的存量，未阻塞任何门禁；
   待 `batch-gc --drop-open` 显式废弃（挂账，下轮顺手清）。
+
+### r23 补充（2026-12-31，scan_federation_shims ResourceWarning 封堵）
+
+用户指令（2026-12-31 14:41）：「先清 scan_federation_shims 的 ResourceWarning」。
+批次 `b1798699333`（start_commit `0c21687`，声明 3 文件）。
+
+#### Fixed（修复）
+- **ensure_settings `scan_federation_shims` 两处裸 `open()` with 化**（r20 挂账的
+  P3 卫生项）：shim 头部读取（`open(shim).readlines()`）与 vendor 哈希
+  （`open(vend,"rb").read()`）——裸 open 靠 refcount 兜底回收 ⇒ `__del__` 发
+  ResourceWarning（真实联邦扫描 stderr 可复现：research-orchestration-team /
+  smart-textbook-team 的 shim/vendor）。
+
+#### Verified（验证）
+- TDD：先写红 ⇒ G11（`test_federation_sync_guard`）→ **GREEN 19 passed**。
+  **判据踩坑如实记录**：首版用 `simplefilter("error", ResourceWarning)`——
+  `__del__` 内异常不可传播（unraisable）⇒ pytest 只记
+  PytestUnraisableExceptionWarning ⇒ **1 passed 但 3 warnings＝病灶还在却判绿**
+  （假绿）。修正：`catch_warnings(record=True) + always` 捕获后断言记录为空。
+- 真机复验：`-W default::ResourceWarning` 显式开启告警下跑联邦守卫全套件
+  （含 G5 真实联邦扫描）⇒ **ResourceWarning 计数 0**、OK。
+- 范围纪律：`ensure_settings.py` 其余 ~28 处裸 `open()` 属同类隐患但无实证告警，
+  **不在本轮范围**（挂账清单见台账）。
+
+#### Known issues（挂账，未修）
+- **[P3] ensure_settings 其余裸 `open()` ~28 处**（不含本轮 with 化的 2 处）
+  ——同类 refcount 兜底形态，无实证告警；复现检索：
+  `grep -n "open(.*).read" scripts/ensure_settings.py | grep -v "with open"`；
+  建议后续单轮 with 化 + G11 同款判据推广。
