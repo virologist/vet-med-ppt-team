@@ -2062,3 +2062,26 @@ MACRO-08/HAR-F10 需裁定）。
   `outputs/regression_evidence_v3316_r30_autofit.json`。版本位 **3.31.6 不变**。
 - **挂账队列**：「批量放宽缩排」判据+手术通道已落地闭环出队；真实课件施工归
   Loop B 待用户发起。工程侧当前无挂账。
+
+#### r31 施工记录（2026-12-31，批次 b1798723656 / start 473687e——测试账本隔离漏接清偿）
+
+- **诊断**：挂账队列空后的主动审计——生产账本 15 具「契约测试批次」尸体 +
+  history 21% 测试动作；溯源 = 每轮体检跑 test_trace_events B13 段留一具
+  （1456=r29 体检、2333/2960=r30 两轮，时间戳铁证）。B2 批两次复发备案在册
+  （v3.30.0 B3），r24 清过 17 具——第三次爆发 ⇒ 根因清偿。
+- **根因**：VET_LOOP_STATE_OVERRIDE 隔离机制（v3.30.0 B3）已建，test_trace_failures
+  已接，test_trace_events.run() **漏接** ⇒ B13 四调用（open/extend/close/reflow）
+  写生产账本。
+- **修复**：run_ledger() helper 注入 override，四调用切换；生产代码零改动；
+  死代码 _last_batch_id 删除（无调用点）。
+- **TDD**：G1/G2 守卫 RED（G1 点名 15 具）→ GREEN；G2 中途守卫自身误用 run()
+  红一次（改走 run_ledger，3772 尸体 drop-open 废弃留痕）。
+- **存量清理**：gc --keep 8 压 15 具；余 5 具（keep 判据按 id 序保最新、测试
+  批次占尾部清不掉）走 archive 同构迁移（flock+原子写、history 留痕、note 可溯）。
+- **实证**：全套件 20 passed 后生产账本零新增（修复前每轮 +1）；真实污染=0。
+- **验证**：体检 28 项 rc=0；17 套件回归 17/17 rc=0（batch b1798723656 / start
+  473687e / generated_at `2026-12-31T21:36:56`）。
+- **收批记录（r31）**：closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
+  `outputs/regression_evidence_v3316_r31_ledger.json`。版本位 **3.31.6 不变**。
+- **挂账队列**：测试账本污染根因清偿出队；「体检跑 72 套件含 trace_events 而
+  回归 17 名单不含」的口径差属既有设计（体检=全量、回归=核心圈），不动。

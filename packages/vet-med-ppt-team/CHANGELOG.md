@@ -7709,3 +7709,48 @@ deck_surgery.py / test_deck_surgery.py / CHANGELOG.md / inspection-zones.yaml）
 - 对真实课件（[精]猪样品采集.pptx 等）的缩排手术属 **Loop B 用户课件轮**，
   需用户另行发起；本工程轮只交付手术通道与判据。
 - 版本位 **3.31.6 不变**。
+
+### r31（2026-12-31，测试账本隔离漏接补全：体检每轮在生产账本留测试批次尸体的根因清偿）
+
+批次 `b1798723656`（start_commit `473687e`，声明 2 文件：test_trace_events.py /
+CHANGELOG.md）。
+
+#### 现状核验（挂账队列空后的主动诊断）
+- 挂账队列确认空（open 批次 0、abandoned 18、closed 工程批次 8）。
+- loopA 生产账本（`<包>/.workbuddy/loopA_state.json`）audit 发现 **15 具
+  「契约测试批次」theme 的测试批次尸体 + history 310 条中 66 条（21%）为测试动作**。
+- 溯源（时间戳铁证）：**每轮体检跑 test_trace_events 的 B13 触发段就留一具**
+  ——1456=r29 体检所留、2333/2960=r30 两轮体检所留、其余为更早轮次。
+  B2 批曾两次复发（v3.30.0 B3 备案），r24 曾批量清 17 具——**同类问题第三次
+  爆发** ⇒ 根因必须清偿。
+
+#### Fixed（修复）
+- 根因：v3.30.0 B3 已建 `VET_LOOP_STATE_OVERRIDE` 隔离机制
+  （loop_contract.state_path 支持，生产不设 ⇒ 行为零变化），test_trace_failures
+  已接，**test_trace_events.run() 漏接** —— B13 段（batch-open/extend/close、
+  reflow 四调用）子进程写生产账本。
+- 修复：新 `run_ledger()` helper（注入 override，与 test_trace_failures._run
+  同款），B13 四调用切换；生产代码 **零改动**（机制已在，只补漏接）。
+- 顺手清死代码 `_last_batch_id`（无调用点；docstring 还声称读生产 state，误导）。
+
+#### Verified（验证）
+- TDD：`test_production_ledger_isolation_guard`（G1 存量 + G2 行为）**RED**
+  （G1 点名 15 具残留）→ **GREEN**（清存量 + 注入后三断言全过）。
+  G2 中途发现守卫自身误用未注入的 run()（红一次）——守卫改走 run_ledger
+  （验证的正是修复面），RED 遗留的 3772 具 batch-gc --drop-open 废弃（留痕）。
+- 存量清理：batch-gc --keep 8 压 15 具最老进 archived；余 5 具（keep 判据按
+  id 序保留最新、测试批次恰占尾部，数学上清不掉）走与 archive 同构迁移
+  （fcntl flock + tmp+os.replace 原子写、history 保留审计痕迹、archived 摘要
+  带 note 说明）。
+- 实证闭环：全套件 20 passed 跑完，生产账本**零新增**（修复前每轮 +1）；
+  排除 abandoned 后真实污染 = 0。
+- 全量体检 28 项 rc=0；17 套件回归 17/17 rc=0（batch `b1798723656` / start
+  `473687e` / generated_at `2026-12-31T21:36:56`，--start-commit 从
+  `git rev-parse HEAD` 取，批次绑定一次到位）。
+
+#### 教训沉淀
+- 「测试写生产 state」需要**每个写点逐一接入**隔离机制——建了机制不等于接了
+  全部调用点（test_trace_failures 接了、test_trace_events 漏了，四轮体检无人
+  察觉 state 在悄悄长）。守卫测试（G1/G2）从此把「零污染」变成回归断言。
+- gc 的 keep 判据按 id 序保留最新，对「测试批次持续新生于尾部」的污染形态
+  天然失效——theme 维度的清理需要判据或人工迁移（本轮后者，archived 带 note 可溯）。
