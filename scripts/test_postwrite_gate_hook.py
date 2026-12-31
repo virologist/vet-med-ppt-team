@@ -601,6 +601,19 @@ class TestPostwriteGateHook(unittest.TestCase):
         self.assertEqual(p.returncode, 2)
         self.assertIn("unrecognized", p.stderr, "--appl 仍被当成 --apply")
 
+    # ---------- r36 ATOM-04：解释器只在命令位置（echo 假阳性回潮封堵）----------
+    def test_h38_unquoted_echo_is_not_a_write_command(self):
+        """r36 ATOM-04：未加引号的 `echo python3 scripts/deck_surgery.py … --apply`
+        不是命令位置 ⇒ 不得命中（旧 _match 扫到段内任意解释器 token 就判）。"""
+        p = self._bash(f"echo python3 scripts/deck_surgery.py --deck {self.broken} --apply")
+        self._silent(p, "echo 后的 python3 不是命令位置")
+        # 正向：赋值前缀 / env 前缀后的解释器仍须命中（命令位置不丢）
+        p2 = self._bash(f"FOO=1 python3 scripts/deck_surgery.py --deck {self.broken} --apply")
+        self.assertEqual(p2.returncode, 2, p2.stderr[-200:])
+        self.assertIn("broken.pptx", p2.stderr)
+        p3 = self._bash(f"env FOO=1 python3 scripts/deck_surgery.py --deck {self.broken} --apply")
+        self.assertEqual(p3.returncode, 2, p3.stderr[-200:])
+
     # ---------- H5：绝不执行被匹配的命令 ----------
     def test_h16_never_executes_matched_command(self):
         fake = Path(self.dir) / "fake"

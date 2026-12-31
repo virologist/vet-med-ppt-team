@@ -155,27 +155,57 @@ def _segments(tokens, depth=0):
     return out
 
 
+_PREFIX_WORDS = {"env", "sudo", "time", "nohup", "command", "exec"}
+
+
+def _cmd_index(seg):
+    """命令词位置（r36 ATOM-04）：跳过 VAR=值 赋值与 env/sudo/time 等前缀词。
+
+    只认**命令位置**的解释器——`echo python3 scripts/deck_surgery.py --apply`
+    里的 python3 是 echo 的参数，不是命令（旧 _match 扫段内任意解释器 token ⇒ 假阳性）。
+    """
+    i = 0
+    while i < len(seg):
+        t = seg[i]
+        bt = os.path.basename(t)
+        if bt == "env":
+            i += 1
+            while i < len(seg) and (seg[i].startswith("-") or "=" in seg[i]):
+                i += 1
+            continue
+        if "=" in t and not t.startswith("-"):
+            i += 1
+            continue
+        if bt in _PREFIX_WORDS:
+            i += 1
+            continue
+        break
+    return i
+
+
 def _match(seg):
-    """脚本须处于**命令位置**：段首直接执行，或紧跟在解释器之后（跳过 `-x` 选项）。
+    """脚本须处于**命令位置**：命令词 basename 在规则表，或命令词是解释器且其后
+    紧跟脚本（跳过 `-x` 选项）。r36 ATOM-04：解释器只认命令位置（前缀词/赋值后）。
 
     返回 (脚本名, 规则) 或 None。**只认命令位置**——早期版本「段内任一 token 的 basename
     命中规则即可」会把 `--ref scripts/deck_surgery.py` 这类**参数**误当成命令（假阳性）。
     """
-    if seg:
-        b = os.path.basename(seg[0])
-        if b in RULES:
-            return b, RULES[b]
-    for i, t in enumerate(seg):
-        if not _INTERP.match(os.path.basename(t)):
-            continue
+    if not seg:
+        return None
+    i = _cmd_index(seg)
+    if i >= len(seg):
+        return None
+    b = os.path.basename(seg[i])
+    if b in RULES:
+        return b, RULES[b]
+    if _INTERP.match(b):
         j = i + 1
         while j < len(seg) and seg[j].startswith("-"):
             j += 1
         if j < len(seg):
-            b = os.path.basename(seg[j])
-            if b in RULES:
-                return b, RULES[b]
-        break
+            b2 = os.path.basename(seg[j])
+            if b2 in RULES:
+                return b2, RULES[b2]
     return None
 
 
