@@ -2310,3 +2310,34 @@ ATOM-04 + MACRO-03。
   `outputs/regression_evidence_v3316_r40_meso05.json`。版本位 **3.31.6 不变**。
 - **挂账队列**：r40 后未清 P2：MESO-02④（round-close 辅助，评估后建议级 WONTFIX）；
   未清 P1：无。**r32 四层评审挂账队列至此清零（P1 全清 + P2 除 ④ 外全清）**。
+
+#### r41 收尾｜§6 退出条件实判与全循环汇总（2026-12-31）
+
+用户指令：「下一轮继续，按挂账队列推进，继续推进，直到你无法继续推进/或无法完善/提升
+智能体的性能为止」。r35–r40 连续 6 轮把 r32 四层评审挂账队列清零后，按任务书 §6 做
+退出条件实判：
+
+| 条件（任务书 §6） | 实测 | 判定 |
+|---|---|---|
+| P0 清零 | 全循环无未清 P0 | ✓ |
+| 目标 P1 全部落地 | r32 评审 P1×10 全清：ATOM-01/02（r32）、MACRO-01/02（r32）、MESO-01/03（r33）、MICRO-01/02/03（r34）、MESO-02 主体（r35） | ✓ |
+| 真实样本端到端全链路 | r32 Phase 3 全链路跑通（解析→诊断→修改→复验→生成：p0 2→0）；其后各轮判据均建议级/门禁外，未改 gate 口径 | ✓ |
+| 回归测试无新增失败 | r32–r40 每轮 体检 28 项 rc=0 + 17 套件回归 17/17 rc=0 零 skip | ✓ |
+| 同步检查完成 | 每轮镜像 --confirm 零差异 + 插件缓存一致 + agents sha256 8/8 | ✓ |
+
+P2 全清（r32 评审 10 条）：MACRO-03/04/05（r32/r36）、MESO-04（r33）、MESO-05（r40）、
+MICRO-04/05（r37）、ATOM-03（r38）、ATOM-04（r36）、ATOM-05（r39）。
+未做 1 条：MESO-02④ round-close 辅助 —— 评估 WONTFIX（与既有 batch-close + mirror +
+证据归档的人机流程重复，不另立新入口）。
+
+**全循环交付摘要（r32–r40，9 轮 / 9 批次全 closed=confirmed / 30 提交）**：
+- 判据面：verify_deck 新增 6 条建议级 rubric（text_overflow_estimate / unsafe_animation /
+  low_contrast / mixed_fonts / risky_font / notes_length——报告级，不计门禁）；
+  audit_evidence_gate 锁 14 项预注册 id 集合 + --allow-hidden 透出/空理由作废 +
+  TPA 契约刷新（geometry_mcp/--mcp-check/pptx_measure）；yaml checks 8→31 叶。
+- 工程卫生面：写后门禁 hook 三处假绿封堵（换行 cd 吞段 / argparse 前缀缩写 / echo
+  命令位置）+ snapshot.py rollback 挂门禁（白名单 4→5 脚本）；测试 trace 账本污染清零
+  （424→222）+ .lock 残留清零 + G3/G4 守卫；回归并行化（102.2s→39.2s）；批次接口
+  （顶层 batch_id + run_regression 自动派生 + batch-close 证据派生回归名单）；history
+  压缩（history_keep 200 + archived_history）+ batch_history_keep 消费修复。
+- 版本位全程 **3.31.6 不变**；工作区 clean；HEAD=origin/main=`4df31c0`。
