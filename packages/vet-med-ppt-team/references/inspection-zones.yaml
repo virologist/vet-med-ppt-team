@@ -340,10 +340,10 @@ segments:
 - id: harness.yaml#loop_a
   file: harness.yaml
   prefix: loop_a
-  key_count: 67
-  keys_sha256: 99e71236ff5d2bcdddf620b75c8ebc94ff278a88
+  key_count: 81
+  keys_sha256: f738009e1cf0aadb48fd0ab81c8790afff8d0d14
   leaf_unused: 16
-  leaf_weak: 50
+  leaf_weak: 64
   consumer: 脚本
   disposition: 新增键须接线
   note: 双层 Loop 契约（A 环：目录越界/只读范围）。loop_contract.py 逐键取值器承接。
@@ -493,14 +493,6 @@ segments:
   consumer: 脚本
   disposition: 新增键须登记
   note: 图表类检查项（未实现项已登记）。
-# r17（JD-F5/JD-F6）：visual-rules.yaml#geometry **移出免检区（块级消费段）**——
-#   本段的四个键（offcanvas_tolerance_in / footer_pos_ratio / footer_density_max_chars /
-#   overlap_ratio）自 2026-12-30 起全部由裁判侧**路径级**读取（verify_deck 读
-#   rules["geometry"][...]），不再是「父级被整块取走」的块级消费 ⇒ 第 18 项不再产出本段
-#   ⇒ 继续登记会让登记表与实时口径失配（守卫判红 = 恒真守卫假绿）。
-#   ⚠ 保护未丢：几何段**新增**的无人读取键仍由第 18 项死配置巡检判红（实测：探针键
-#   probe_unread_key 被报「末段键名 0 出现：1」）⇒ 本段只登记「块级免检」义务，
-#   不承担「无人读取」的检测职责。
 - id: visual-rules.yaml#density
   file: visual-rules.yaml
   prefix: density

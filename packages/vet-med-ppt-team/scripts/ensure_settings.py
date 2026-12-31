@@ -452,6 +452,34 @@ REG_TIMEOUT = "timeout"
 #:   本常量仅作「yaml 不可读 / 键缺失」时的兜底（不静默生效，见
 #:   `load_regression_timeout_s`）。
 REGRESSION_TIMEOUT_DEFAULT_S = 180
+#: ── r19（ENS-F2）：体检第 7 项并行化的两组配置常量 ──────────────────────
+#: `regression_parallel_jobs` 的兜底值 = **1（旧行为，全串行）**——
+#:   yaml 不可读时保守回退串行，宁可慢不可错；并行是**显式 opt-in**（yaml 配了才开）。
+REGRESSION_PARALLEL_JOBS_DEFAULT = 1
+
+#: 串行豁免清单兜底值（yaml 不可读时生效）——**共享态套件**：读写包级
+#:   `.workbuddy/` 状态（Loop A/B 账本、trace、deck_registry）或历史并发翻红，
+#:   并发运行会互相覆盖 ⇒ 必须串行。
+#:   口径 = 静态筛（直写包根 .workbuddy 且无隔离痕迹 / 读写 loop state 无
+#:   override）∪ 实验翻红（r19 实验室 71 套件 N=4 全并行对照：0 翻移，
+#:   但 10 个环境性失败未跑到竞态路径 ⇒ 不可据此豁免）。
+#:   ⚠ 与 yaml#loop_a.regression_serial_suites 双源同值（同 _FALLBACK 模式：
+#:   受控逃生舱）——改清单两处同步，否则 yaml 失效时豁免面静默变化。
+REGRESSION_SERIAL_SUITES_DEFAULT = (
+    "test_batch_extend_and_scope.py",
+    "test_batch_gate_b19.py",
+    "test_batch_gate_b21.py",
+    "test_batch_gate_b23.py",
+    "test_five_gates.py",
+    "test_gate1_check.py",
+    "test_interrupt_resume_continuity.py",
+    "test_loop_contract.py",
+    "test_loop_state.py",
+    "test_loop_wiring.py",
+    "test_mirror_sync.py",
+    "test_quality_closure.py",
+    "test_trace_events.py",
+)
 
 #: ── R18：环境受限失败的三重合取特征词表（模块级常量，可被测试覆写）──────
 #:
@@ -654,6 +682,86 @@ def load_regression_timeout_s(expert_dir):
         print(f"⚠ 读 harness.yaml#loop_a.regression_timeout_s 失败（{e}）——"
               f"回退兜底阈值 {REGRESSION_TIMEOUT_DEFAULT_S}s", file=sys.stderr)
         return REGRESSION_TIMEOUT_DEFAULT_S, "default"
+
+
+#: ── r19（ENS-F2）：并行度与串行豁免清单的加载器（与超时加载器同款纪律）────
+def load_regression_parallel_jobs(expert_dir):
+    """读体检第 7 项的并行度 ⇒ int（**纯函数 + 只读配置**）。
+
+    真源：`config/harness.yaml#loop_a.regression_parallel_jobs`（r19 新增键）。
+
+    ⚠ **兜底 = 1（旧行为全串行）**：并行是**显式 opt-in**——yaml 不可读/键缺失/
+       值非法（<=0 / 非整数）一律回退串行并显式告警。宁可慢不可错：
+       并行改变了套件的执行时序，豁免清单一旦失守（yaml 静默回落到空）
+       ⇒ 共享态套件互相覆盖 ⇒ 判定翻移 ⇒ 比慢更危险。
+       `<=1` 与 `default` 语义相同（全串行）。
+
+    返回：(jobs: int, source: str)——source ∈ {yaml, default}
+    """
+    hp = os.path.join(expert_dir, "config", "harness.yaml")
+    try:
+        import yaml
+        with open(hp, encoding="utf-8") as f:
+            cfg = yaml.safe_load(f) or {}
+        raw = ((cfg.get("loop_a") or {}).get("regression_parallel_jobs"))
+        if raw is None:
+            raise ValueError("键缺失")
+        val = int(raw)
+        if val <= 0:
+            raise ValueError(f"并行度非正数：{raw!r}")
+        return val, "yaml"
+    except Exception as e:
+        print(f"⚠ 读 harness.yaml#loop_a.regression_parallel_jobs 失败（{e}）——"
+              f"回退兜底值 {REGRESSION_PARALLEL_JOBS_DEFAULT}（全串行）", file=sys.stderr)
+        return REGRESSION_PARALLEL_JOBS_DEFAULT, "default"
+
+
+def load_regression_serial_suites(expert_dir):
+    """读体检第 7 项的**串行豁免清单** ⇒ list[str]（**纯函数 + 只读配置**）。
+
+    真源：`config/harness.yaml#loop_a.regression_serial_suites`（r19 新增键）。
+    兜底：`REGRESSION_SERIAL_SUITES_DEFAULT`（模块常量，同 _FALLBACK 受控逃生舱模式）。
+
+    ⚠ **清单语义**：清单内的套件**绝不并发**（互相之间、以及与并行组之间都不并发）
+      ——它们读写包级 `.workbuddy/` 共享状态，并发会互相覆盖。
+      清单外套件进线程池并行。`jobs<=1` 时整项全串行，清单退化为无操作。
+    """
+    hp = os.path.join(expert_dir, "config", "harness.yaml")
+    try:
+        import yaml
+        with open(hp, encoding="utf-8") as f:
+            cfg = yaml.safe_load(f) or {}
+        raw = ((cfg.get("loop_a") or {}).get("regression_serial_suites"))
+        if raw is None:
+            raise ValueError("键缺失")
+        if not isinstance(raw, list):
+            raise ValueError(f"清单不是列表：{type(raw).__name__}")
+        names = [str(x) for x in raw if str(x).strip()]
+        if not names:
+            raise ValueError("清单为空")
+        return names, "yaml"
+    except Exception as e:
+        print(f"⚠ 读 harness.yaml#loop_a.regression_serial_suites 失败（{e}）——"
+              f"回退兜底清单 {len(REGRESSION_SERIAL_SUITES_DEFAULT)} 个", file=sys.stderr)
+        return list(REGRESSION_SERIAL_SUITES_DEFAULT), "default"
+
+
+def split_groups(suites, serial_names):
+    """按串行豁免清单把套件分两组 ⇒ (serial_group, parallel_group)（**纯函数**）。
+
+    Args:
+        suites: 套件绝对路径列表（**保持原排序**）
+        serial_names: 豁免清单（basename 集合）
+    Returns:
+        (serial_group, parallel_group)——两组按输入序；**并集 == 输入**（不丢不重）。
+    ⚠ r19 实现注记：清单为空 ⇒ 全部归**串行组**（jobs=1 语义：整项全串行时
+      分组无意义，这里给「全串行」口径以免调用方误用并行组）。
+    """
+    serial = [t for t in suites if os.path.basename(t) in serial_names]
+    par = [t for t in suites if os.path.basename(t) not in serial_names]
+    if not serial_names:
+        return list(suites), []
+    return serial, par
 
 
 def analyze_timeout_suite(name, timeout_s):
@@ -977,8 +1085,24 @@ def check_regression(expert_dir):
     if timeout_src != "yaml":
         print(f"⚠ 回归超时阈值未从 yaml 读到（回落 {timeout_s}s）——"
               f"该阈值是机器判据参数，兜底生效属**降级**，须修 yaml", file=sys.stderr)
-    results = []
-    for t in suites:
+    #: ── r19（ENS-F2）：并行执行 ──────────────────────────────────────
+    #:   · 并行度真源 `harness.yaml#loop_a.regression_parallel_jobs`；兜底 1 =
+    #:     **旧行为（全串行）**，并行是显式 opt-in。
+    #:   · 串行豁免清单真源 `harness.yaml#loop_a.regression_serial_suites`；
+    #:     兜底 = 模块常量（静态筛 ∪ 实验翻红口径，见常量区注释）。
+    #:   · 豁免清单内套件**绝不并发**（彼此之间、以及与并行组之间）——它们读写
+    #:     包级 `.workbuddy/` 共享状态；清单外套件进线程池（子进程池语义，
+    #:     GIL 不构成瓶颈）。判定链全为纯函数 ⇒ 并行不改变任何判定结果。
+    #:   · **原序聚合**：结果按套件排序恢复后再出报告 ⇒ 报告与串行时代逐字节同构。
+    jobs, jobs_src = load_regression_parallel_jobs(expert_dir)
+    serial_names, serial_src = load_regression_serial_suites(expert_dir)
+    serial_group, par_group = split_groups(suites, set(serial_names))
+    if jobs > 1:
+        print(f"[7/{N}] ℹ 并行度 {jobs}（来源 {jobs_src}）· "
+              f"串行豁免 {len(serial_group)} 个套件（清单来源 {serial_src}）")
+
+    def _run_one(t):
+        """跑单个套件 ⇒ (name, status, detail)（线程安全：纯函数 + subprocess）。"""
         name = os.path.basename(t)
         try:
             p = subprocess.run([sys.executable, t], capture_output=True, text=True,
@@ -987,9 +1111,7 @@ def check_regression(expert_dir):
             #: ⚠ **R18-续**：超时**不再判 `REG_FAIL`**（假红）——
             #:   超时既不是包缺陷，也不是环境受限 ⇒ 判 `REG_TIMEOUT`
             #:   （不阻断，但**必须**进未验证累加器 ⇒ 否则结论区假绿）。
-            status, detail = analyze_timeout_suite(name, timeout_s)
-            results.append((name, status, detail))
-            continue
+            return (name,) + analyze_timeout_suite(name, timeout_s)
         last = [l for l in (p.stdout or "").strip().splitlines() if l.strip()]
         # v3.16.0 修：此前优先显示 stdout 末行文本，而部分套件的末行是 JSON 的收尾大括号，
         #   于是输出变成 `test_extract_assets.py=}` —— rc 判定是对的，显示却像解析异常，会误导排查。
@@ -1003,7 +1125,26 @@ def check_regression(expert_dir):
             #:   排查者需要看到末尾片段定位是哪个用例被环境打断；
             #:   但它**不进 failed 列表** ⇒ 不会被算成阻断。
             detail["fail_tail"] = tail
-        results.append((name, status, detail))
+        return name, status, detail
+
+    results = []
+    if jobs <= 1:
+        # 旧行为：全串行（豁免清单退化为无操作——本来就串行）
+        for t in suites:
+            results.append(_run_one(t))
+    else:
+        # ① 串行豁免组先行（共享态套件绝不并发，也不与并行组重叠时间线）
+        for t in serial_group:
+            results.append(_run_one(t))
+        # ② 并行组
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        with ThreadPoolExecutor(max_workers=jobs) as ex:
+            futs = [ex.submit(_run_one, t) for t in par_group]
+            for f in as_completed(futs):
+                results.append(f.result())
+    # ③ 原序聚合：按套件原排序恢复（并行完成序 ≠ 报告序）
+    _order = {os.path.basename(t): i for i, t in enumerate(suites)}
+    results.sort(key=lambda r: _order[r[0]])
     lines, rc = format_regression_report(results, len(suites))
     for ln in lines:
         print(ln)

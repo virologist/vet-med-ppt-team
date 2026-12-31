@@ -647,6 +647,30 @@ loop_a:
   #   与本机实际耗时分布对齐，让终检能真正跑完（未验 ≠ 已验）。
   #   ⇒ 若他机更慢，按同法先单跑取耗时再调本键；禁改判定逻辑走捷径。
   regression_timeout_s: 600
+  # ── r19（ENS-F2）：体检第 7 项并行化 ──────────────────────────────
+  # 并行度（线程池 worker 数；套件本身是子进程 ⇒ GIL 无关）。
+  #   ⚠ 兜底 = 1（旧行为全串行）⇒ 并行是显式 opt-in：yaml 失效即回串行，宁可慢不可错。
+  #   13 个共享态套件走串行豁免清单（下行），绝不并发（彼此之间与并行组之间都不并发）。
+  regression_parallel_jobs: 4
+  # 串行豁免清单（basename）：读写包级 .workbuddy 共享状态的套件——并发会互相覆盖。
+  #   口径 = 静态筛（直写包根 .workbuddy 无隔离痕迹 / 读写 loop state 无 override）
+  #   ∪ 实验翻红（r19 实验室 71 套件 N=4 对照 0 翻移，但 10 个环境性失败未跑到竞态路径）。
+  #   ⚠ 与 scripts/ensure_settings.py#REGRESSION_SERIAL_SUITES_DEFAULT 双源同值
+  #   （同 _FALLBACK 受控逃生舱模式）：改清单两处同步。
+  regression_serial_suites:
+    - test_batch_extend_and_scope.py
+    - test_batch_gate_b19.py
+    - test_batch_gate_b21.py
+    - test_batch_gate_b23.py
+    - test_five_gates.py
+    - test_gate1_check.py
+    - test_interrupt_resume_continuity.py
+    - test_loop_contract.py
+    - test_loop_state.py
+    - test_loop_wiring.py
+    - test_mirror_sync.py
+    - test_quality_closure.py
+    - test_trace_events.py
   # B20-③（第三轮诊断 P2-1）：批次历史压缩保留数——closed 批次超此数压入
   #   archived_batches 摘要区（显式 `loop batch-gc` 触发，不自动）。
   #   对照先例：snapshot LRU keep=3 / task_state state_history_keep=10。
