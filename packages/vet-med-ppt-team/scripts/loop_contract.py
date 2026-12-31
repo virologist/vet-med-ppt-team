@@ -254,31 +254,36 @@ def coexist_guard(cfg, workspace, notes=None):
         "state_file": sp, "coexist_with": co}
 
 
-def single_writer(cfg, notes=None):
-    """唯一写者（loop_b.single_writer）。"""
+def single_writer(cfg, notes=None, loop="b"):
+    """唯一写者（loop_{loop}.single_writer）。
+
+    r25（HAR 自检员遗留①）：加 `loop` 分流参数（默认 "b" 兼容旧调用，同
+    `enabled` 先例）——此前硬读 loop_b ⇒ `--loop a` 的写操作用 loop_b 的
+    写者配置做校验（Loop A 配了 single_writer 也没人读 = 声明未接线）。
+    """
     notes = notes if notes is not None else []
-    return _val(_section(cfg, "loop_b").get("single_writer"), "single_writer", "single_writer", notes, "loop_b")[0]
+    return _val(_section(cfg, f"loop_{loop}").get("single_writer"), "single_writer", "single_writer", notes, f"loop_{loop}")[0]
 
 
-def single_writer_check(cfg, actor, notes=None):
-    """写者身份校验（loop_b.single_writer）。
+def single_writer_check(cfg, actor, notes=None, loop="b"):
+    """写者身份校验（loop_{loop}.single_writer；r25 按 --loop 分流）。
 
     判的是什么：**留痕 + 防误操作**——显式声明了别人（非 team-lead）在推进 Loop 状态
     即拒绝。诚实边界：**不防冒名**（平台无身份认证，成员照样可以传 --actor team-lead），
     所以它挡的是"误用与无声的越权"，不是"蓄意绕过"。
     """
     notes = notes if notes is not None else []
-    writer = single_writer(cfg, notes)
+    writer = single_writer(cfg, notes, loop=loop)
     actor = (actor or "").strip()
     if not writer:
-        return True, "loop_b.single_writer 未配置 → 不做写者校验", writer
+        return True, f"loop_{loop}.single_writer 未配置 → 不做写者校验", writer
     if not actor:
         notes.append(f"未传 --actor，无法校验写者（唯一写者应为 {writer!r}）——"
                      f"本次按未声明处理，落盘记 last_writer='未声明'")
         return True, f"未声明写者（唯一写者应为 {writer!r}）", writer
     if actor != writer:
         return False, (f"⛔ 写者不符：本次 --actor={actor!r}，唯一写者 {writer!r}"
-                       f"（loop_b.single_writer；成员回传须由主理人汇编后落盘）"), writer
+                       f"（loop_{loop}.single_writer；成员回传须由主理人汇编后落盘）"), writer
     return True, f"ok：写者 {actor!r} 与唯一写者一致", writer
 
 

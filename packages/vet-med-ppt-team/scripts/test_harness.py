@@ -1032,6 +1032,88 @@ def test_loop_a_批次门与动作共用同一把锁_HAR_F11():
               f"rc={rc} elapsed={elapsed:.2f}s err={err[:200]}")
 
 
+def test_defaults_loop标签跟随请求_r25():
+    """r25（HAR 自检员遗留②）：`loop defaults --loop a` 输出必须标 `"loop": "A"`。
+
+    病灶：输出里 `"loop": "B"` 硬编码——用户显式 --loop a 却被告知是 B（标签撒谎）。
+    诚实边界：defaults_view 数据本身仍来自 loop_b.defaults 段（Loop A 无默认档
+    语义）⇒ 修法同时加 `defaults_source` 字段明示来源，不假装「A 有自己的默认档」。
+    """
+    w = tempfile.mkdtemp(prefix="vtmp_defaults_a_")
+    try:
+        rc, out, err = run(["loop", "defaults", "--loop", "a", "--workspace", w])
+        check("r25: defaults --loop a rc=0", rc == 0, f"rc={rc} err={err[:200]}")
+        rep = json.loads(out)
+        check("r25: defaults --loop a 输出标 loop=A（不再硬编码 B）",
+              rep.get("loop") == "A", f"实得 loop={rep.get('loop')!r}")
+        check("r25: defaults_source 明示数据来源段",
+              rep.get("defaults_source") == "loop_b.defaults",
+              f"实得 defaults_source={rep.get('defaults_source')!r}")
+    finally:
+        shutil.rmtree(w, ignore_errors=True)
+
+
+def test_trend_bad_lines_not_silently_dropped_r25():
+    """r25（HAR 自检员遗留③a）：trend 对 trace 坏行不得静默丢弃——必须计入 bad_lines。
+
+    病灶：`json.loads` 失败 `continue`（与 _spans_without_envelope 同型）——
+    损坏的 trace 行无声消失，趋势报告的「无数据」桶看似干净实则吞了数据。
+    """
+    w = tempfile.mkdtemp(prefix="vtmp_trend_bad_")
+    try:
+        os.makedirs(os.path.join(w, ".workbuddy"), exist_ok=True)
+        tp = os.path.join(w, ".workbuddy", "harness_trace.jsonl")
+        good = {"event": "gate", "ts": "2026-12-31T10:00:00", "actor": "t",
+                "detail": {"counts": {"p0": 0, "p1": 0, "note_coverage": 1.0},
+                           "deck": "d.pptx"}}
+        with open(tp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(good, ensure_ascii=False) + "\n")
+            f.write("THIS IS NOT JSON {{{\n")            # 坏行：必须被计数
+            f.write(json.dumps(good, ensure_ascii=False) + "\n")
+        rc, out, err = run(["trend", "--workspace", w])
+        check("r25: trend rc=0", rc == 0, f"rc={rc} err={err[:200]}")
+        # stdout = JSON + 尾部「趋势报告：…」文本行 ⇒ raw_decode 取首个 JSON 对象
+        rep, _ = json.JSONDecoder().raw_decode(out[out.index("{"):])
+        check("r25: trend 坏行计入 bad_lines=1（不再静默 continue）",
+              rep.get("bad_lines") == 1, f"实得 bad_lines={rep.get('bad_lines')!r}")
+        check("r25: 好的 gate 行不受坏行影响（series=2）",
+              len(rep.get("series") or []) == 2,
+              f"实得 series={len(rep.get('series') or [])}")
+    finally:
+        shutil.rmtree(w, ignore_errors=True)
+
+
+def test_spans_without_envelope_bad_lines_visible_r25():
+    """r25（HAR 自检员遗留③b）：spawn-信封对账的坏行必须 stderr 可见。
+
+    病灶：`_spans_without_envelope` 坏行 `continue` + 整体 `except: return []`
+    双静默——对账「看起来干净」与「对账失败/数据损坏」无法区分。
+    修法：坏行计数 + stderr 警告（保留「不阻断收批」语义，可见 ≠ 阻断）。
+    """
+    import harness as _h
+    w = tempfile.mkdtemp(prefix="vtmp_spans_bad_")
+    try:
+        os.makedirs(os.path.join(w, ".workbuddy"), exist_ok=True)
+        tp = os.path.join(w, ".workbuddy", "harness_trace.jsonl")
+        rec = {"event": "spawn", "ts": "2026-12-31T10:00:00", "actor": "m",
+               "detail": {"task_id": "T1"}}
+        with open(tp, "w", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            f.write("BROKEN LINE ###\n")                 # 坏行
+        st = {"batches": {"b1": {"opened_at": "2026-12-31T09:00:00"}}}
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            out = _h._spans_without_envelope(st, w, {}, "b1")
+        # spawn 无 envelope_sha256 ⇒ 计入未对账清单（既有语义不回退）
+        check("r25: 未对账 spawn 仍被检出（既有语义不回退）",
+              len(out) == 1 and out[0]["task_id"] == "T1", f"out={out}")
+        check("r25: 坏行 stderr 可见（含计数 1）",
+              "1" in err.getvalue() and ("坏行" in err.getvalue() or "损坏" in err.getvalue()),
+              err.getvalue()[:200])
+    finally:
+        shutil.rmtree(w, ignore_errors=True)
+
+
 # ══════════════════════════ 直跑入口 ══════════════════════════
 def main():
     ap = __import__("argparse").ArgumentParser()

@@ -5830,11 +5830,13 @@ def _spans_without_envelope(st, w, cfg, bid):
         b = (st.get("batches") or {}).get(bid) or {}
         opened_at = b.get("opened_at")
         out = []
+        bad = 0
         with open(tp, encoding="utf-8") as f:
             for line in f:
                 try:
                     rec = json.loads(line)
                 except Exception:
+                    bad += 1        # r25：坏行计数（不再静默 continue）
                     continue
                 if rec.get("event") != "spawn":
                     continue
@@ -5845,8 +5847,15 @@ def _spans_without_envelope(st, w, cfg, bid):
                     out.append({"agent": rec.get("actor", "?"),
                                 "task_id": d.get("task_id", ""),
                                 "ts": rec.get("ts", "")})
+        if bad:
+            # r25：坏行可见 ≠ 阻断——「对账干净」与「数据损坏」必须可区分
+            print(f"⚠ spawn-信封对账：trace 有 {bad} 行损坏（已跳过，不计入对账）",
+                  file=sys.stderr)
         return out
-    except Exception:
+    except Exception as e:
+        # r25：对账失败 stderr 可见（保留「不得阻断收批」语义——可见 ≠ 阻断）
+        print(f"⚠ spawn-信封对账失败（不阻断收批）：{type(e).__name__}: {e}",
+              file=sys.stderr)
         return []    # 对账失败不得阻断收批（可见化是增强，不是门禁）
 
 
@@ -7019,7 +7028,12 @@ def _loop_defaults(args, cfg, w):
     d = lc.defaults_view(cfg, notes)
     okref, missing, present = lc.defaults_ref_check(cfg, notes)
     out = {
-        "loop": "B", "workspace": w,
+        # r25（HAR 自检员遗留②）：标签如实回显请求值——此前硬编码 "B"，
+        #   --loop a 也被告知是 B。数据来源仍明示 loop_b.defaults（Loop A
+        #   无默认档语义，不假装「A 有自己的默认档」）。
+        "loop": (getattr(args, "loop", "b") or "b").upper(),
+        "defaults_source": "loop_b.defaults",
+        "workspace": w,
         "defaults": d,
         "defaults_refs": {
             "ok": bool(okref),
@@ -7549,12 +7563,14 @@ def cmd_loop(args):
         print(f"⚠ loop_contract 不可用 → **未做** loop_{loop}.enabled 检查（按启用处理）",
               file=sys.stderr)
 
-    # ── v3.20.0 A5：单写者校验（loop_b.single_writer）───────────────────────
+    # ── v3.20.0 A5：单写者校验（loop_{loop}.single_writer）───────────────────
     # 只读动作（status/resume）不校验：它们不改状态，不构成"越权写"。
+    # r25（HAR 自检员遗留①）：按实际 --loop 分流取段——此前硬读 loop_b ⇒
+    #   Loop A 的写者纪律被 loop_b 的键决定（声明未接线）。
     if args.action not in ("status", "resume"):
         if lc is not None:
             notes = []
-            okw, msgw, _writer = lc.single_writer_check(cfg, actor, notes)
+            okw, msgw, _writer = lc.single_writer_check(cfg, actor, notes, loop=loop)
             if not okw:
                 _lc_note(notes)
                 print(f"⛔ {msgw}", file=sys.stderr)
@@ -9530,7 +9546,7 @@ def cmd_trend(args):
     if not os.path.isfile(tp):
         print(f"⛔ 未找到 trace：{tp}", file=sys.stderr)
         return 1
-    gates, no_data = [], 0
+    gates, no_data, bad_lines = [], 0, 0
     with open(tp, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
@@ -9539,6 +9555,7 @@ def cmd_trend(args):
             try:
                 r = json.loads(line)
             except Exception:
+                bad_lines += 1      # r25（HAR 自检员遗留③a）：坏行计数，不再静默丢弃
                 continue
             if r.get("event") != "gate":
                 continue
@@ -9565,9 +9582,11 @@ def cmd_trend(args):
 
     rep = {"total_gate_events": len(gates) + no_data,
            "with_counts": len(gates), "without_counts": no_data,
+           "bad_lines": bad_lines,
            "p0_trend": _trend("p0"), "p1_trend": _trend("p1"),
            "series": gates,
-           "note": "counts 缺失的事件计入 without_counts，**不当作 0**"}
+           "note": "counts 缺失的事件计入 without_counts，**不当作 0**；"
+                   "JSON 损坏行计入 bad_lines（r25）"}
     print(json.dumps(rep, ensure_ascii=False, indent=2))
     out = os.path.join(w, ".workbuddy", "artifacts", "quality_trend.json")
     ensure_dir(os.path.dirname(out))   # ⚠ v3.31.1：不用 os.makedirs(exist_ok=True)（宿主 broker 会拦）

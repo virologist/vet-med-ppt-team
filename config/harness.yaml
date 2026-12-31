@@ -444,6 +444,7 @@ delta_gate:
 # task_state.json，授权边界模糊——易把"确认升级指令"误读为"授权处理课件"。
 # 处置：两个 Loop 各自独立状态文件 + 独立授权域，互不触发。
 loop_a:
+  single_writer: team-lead   # r25：Loop A 写者校验自有真源（此前分流读 loop_b）
   enabled: true                   # 总开关
   trigger: "管家节点下达的专家团升级/修复指令"
   state_file: "<包>/.workbuddy/loopA_state.json"

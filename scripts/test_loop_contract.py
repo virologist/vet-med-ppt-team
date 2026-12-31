@@ -279,6 +279,54 @@ class TestT4SingleWriter(_Base):
         self.assertTrue(LC.single_writer_check(cfg_of(t), "housekeeper")[0])
 
 
+class TestT4bSingleWriterLoopDispatch(_Base):
+    """T4b（r25 · HAR 自检员遗留①）：single_writer 必须**按 loop 分流**取段。
+
+    病灶：`single_writer()` 硬读 `loop_b.single_writer` ⇒ `--loop a` 的写操作
+    用 loop_b 的写者配置做校验——Loop A 的写者纪律被 loop_b 的键决定
+    （配了 loop_a.single_writer 也没人读 = 「声明未接线」同型缺陷）。
+    修法：加 `loop` 参数（默认 "b" 保持旧调用兼容，同 `enabled` 的先例），
+    harness 调用点传入实际 `--loop` 值。
+    """
+
+    _CFG = {"loop_a": {"single_writer": "writer-a"},
+            "loop_b": {"single_writer": "writer-b"}}
+
+    def test_T4b_positive_dispatch_reads_own_section(self):
+        ok_a, msg_a, w_a = LC.single_writer_check(self._CFG, "writer-a", loop="a")
+        ok_b, msg_b, w_b = LC.single_writer_check(self._CFG, "writer-b", loop="b")
+        self.assertTrue(ok_a, f"loop='a' 应按 loop_a 段校验：{msg_a}")
+        self.assertTrue(ok_b, f"loop='b' 应按 loop_b 段校验：{msg_b}")
+        self.assertEqual(w_a, "writer-a", "loop='a' 必须回读 loop_a 的写者")
+        self.assertEqual(w_b, "writer-b", "loop='b' 必须回读 loop_b 的写者")
+
+    def test_T4b_reverse_other_loop_writer_rejected(self):
+        ok, msg, _ = LC.single_writer_check(self._CFG, "writer-b", loop="a")
+        self.assertFalse(ok, "loop='a' 时 actor 是 loop_b 的写者 ⇒ 必须拒")
+        self.assertIn("writer-a", msg, "拒绝理由应点名 loop_a 的写者")
+
+    def test_T4b_default_b_compat(self):
+        """默认 loop='b'：旧调用（无 loop 参数）语义不变（T4 既有测试零改动）。"""
+        cfg = {"loop_b": {"single_writer": "team-lead"}}
+        ok, _msg, w = LC.single_writer_check(cfg, "team-lead")
+        self.assertTrue(ok)
+        self.assertEqual(w, "team-lead")
+
+    def test_T4b_loop_a_unconfigured_notes_not_silent(self):
+        """loop='a' 且 loop_a 段未配 single_writer ⇒ 放行但**回落 note** 必须留痕。
+
+        口径（_val 既有设计）：缺失 → 回落内置值 + note 留痕——「未配置」
+        不会让 writer 为空，而是回落默认写者；可见性由 note 承担。
+        """
+        cfg = {"loop_b": {"single_writer": "team-lead"}}
+        notes = []
+        ok, _msg, _w = LC.single_writer_check(cfg, "team-lead", notes, loop="a")
+        self.assertTrue(ok, "未配置不阻断（避免误伤）")
+        self.assertTrue(notes, "loop_a 未配置必须记回落 note——静默等于没声明口径")
+        self.assertTrue(any("loop_a.single_writer" in n and "回落" in n for n in notes),
+                        f"回落 note 应点名 loop_a.single_writer：{notes}")
+
+
 class TestT5OriginalReadonly(_Base):
     """T5：loop_b.original_readonly —— 原件只读开关。"""
 

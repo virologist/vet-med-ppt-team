@@ -247,10 +247,10 @@ segments:
 - id: harness.yaml#loop_b
   file: harness.yaml
   prefix: loop_b
-  key_count: 40
-  keys_sha256: 7360c39fb45f594eef87d81a585e7dd453d121f4
+  key_count: 41
+  keys_sha256: 65549494b12718505e4bd8dddda3c775c2c5b009
   leaf_unused: 0
-  leaf_weak: 39
+  leaf_weak: 40
   consumer: 脚本
   disposition: 新增键须接线
   note: 双层 Loop 契约（B 环：原件只读/单写者/共存）。loop_contract.py 逐键取值器承接。
@@ -340,10 +340,10 @@ segments:
 - id: harness.yaml#loop_a
   file: harness.yaml
   prefix: loop_a
-  key_count: 81
-  keys_sha256: f738009e1cf0aadb48fd0ab81c8790afff8d0d14
+  key_count: 82
+  keys_sha256: d2e89b431064c9ac86c9bd83e61925e02927f741
   leaf_unused: 16
-  leaf_weak: 64
+  leaf_weak: 65
   consumer: 脚本
   disposition: 新增键须接线
   note: 双层 Loop 契约（A 环：目录越界/只读范围）。loop_contract.py 逐键取值器承接。
