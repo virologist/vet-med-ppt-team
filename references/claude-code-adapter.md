@@ -46,7 +46,12 @@
 
 脚本**不能调用** MCP 工具（宿主会话级）⇒ 探针只做**配置可达性**（`probe_level: declarative`），
 并在 `session_checks` 列出必须由主代理实探的三项：`ppt_describe()`、`Skill(...)` 加载、subagent_type 可派单。
-实探结果人工/主代理回填到报告的 `session_checks` 旁（追加 `"session_verified"` 字段），不得改写探针原判定。
+**r27（MACRO-08）起回填走 CLI 通道**：实探后重跑
+`cc_capability_probe.py --record-session-check mcp=ok:<细节> --record-session-check skill=ok --record-session-check subagent=ok --json <同路径>`
+——报告 `session_checks` 升结构化（{key,check,status,detail}）且 `session_checks_status: submitted`；
+实探 fail 判级与声明层同口径（mcp/skill⇒blocked、subagent⇒degraded）。
+验收门在 `harness.py gate1-check` 第 11 项：pending ⇒ 披露不阻断；submitted 有 fail ⇒ **闸1 阻断**。
+未回填时的旧指引（手工追加 `session_verified` 字段）废弃——无 schema 的手写回填过不了验收门。
 配置文件中的 `env` / `headers` 一律不进入报告（防泄密）。
 
 ## 3. 降级矩阵（缺失时如何降级 + 披露）
