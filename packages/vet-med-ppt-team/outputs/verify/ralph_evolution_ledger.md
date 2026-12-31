@@ -1890,3 +1890,65 @@ MACRO-08/HAR-F10 需裁定）。
 - 证据归档（根+镜像成对，sha256 `4d4669…` 逐一相等）：
   `outputs/regression_evidence_v3316_r26_exguard.json`。
 - 版本位：**3.31.6 不变**。豁免清单双源无漂移守卫落地（挂账队列 -1）。
+
+### 第 27 轮补充｜2026-12-31（r27：MACRO-08 实探回填验收门 + HAR-F10 闸4.5 接线——双 A 裁定落地）
+
+用户指令（2026-12-31 19:31）：「下一轮继续，先裁 MACRO-08/HAR-F10 方向」——
+现状核验后双选项裁定（附影响表+置信度），用户选 **双 A**。
+批次 **b1798717220**（start_commit `1972c0f`，声明 5 文件 + `config/harness.yaml` +
+`references/inspection-zones.yaml` 开工后 extend = 7）。
+
+#### 现状核验（改判）
+
+| 挂账 | 台账原表述 | 本轮核验实体 |
+|---|---|---|
+| MACRO-08 | 能力报告无会话层实探回填 | 四环缺后两环：探针已列 3 实探项（声明式 ✓），但无回填通道（CLI 无参数）+ 编排层零消费（harness.py 零处读报告）+ gate1 不验收 |
+| HAR-F10 | 三源子系统 ~840 行零 CLI 调用者（结构性） | **表述已过期**：verify_deck --three-source-check（v3.3.0 起）→ 内核全可达 + PubMed online 链活——非死代码；实体是**编排层断链**（stages 表闸4.5 gate 声明无执行器，cmd_gate 无分支）；enabled:true ⇒ 「配置说开、编排不跑」 |
+
+#### 落地（双 A）
+
+| 项 | 处置 |
+|---|---|
+| MACRO-08 回填通道 | 探针 `--record-session-check key=status[:detail]`（可多次，非法 exit 2）；session_checks 升结构化 + status=submitted（pending 向后兼容） |
+| MACRO-08 fail 判级 | 与声明层同口径：mcp/skill fail⇒blocked、subagent fail⇒degraded（detail 入披露）；回填不掩盖声明层环境降级 |
+| MACRO-08 验收门 | gate1_freeze 第 11 项 session_checks（required）；缺失/pending⇒ready+披露（时序弹性）、submitted 有 fail⇒**阻断**（闸1 早拦）、损坏⇒ready+如实记 |
+| HAR-F10 执行器 | `_gate_three_source()`：level=all + enabled=true 强制真跑 verify_deck --three-source-check；enabled=false/低 level⇒skip 留痕 |
+| HAR-F10 接线 | cmd_gate 主门禁 rc=0 且 level=all 强制闸4.5；rc=1 交付阻断（fail-closed 透传）、rc=4 运行错误；trace 三事件 passed/blocked/skipped；主门禁未过短路 |
+
+#### 验证
+
+- TDD：探针 7 新例 RED→**GREEN 46/46**；harness 5 新例 RED→**GREEN 76/0**；
+  CLI 回填真跑冒烟 ✓；闸4.5 空库真冒烟 rc=1 fail-closed ✓。
+- **体检首跑红灯 3/72**（第 7 项）：external_tools T12（闸1 项数断言）、b19 T11
+  （新 trace 事件未登记）、arch_drift T12（8 处「十项」散文过期）——全为接线连带，
+  当轮清偿（含 test_trace_events 闸4.5 三事件产出豁免：触发前置=主门禁全绿，
+  结构性不可单元触发）。**arch_drift T12 守卫第一次实弹命中，守卫有效**。
+- **体检二跑红灯 2/72**：zone registry 过期（trace_events 事件登记晚于第一次
+  registry 刷新——时序失误）连带 inspection_zone_registry_red + dead_config
+  两套件 ⇒ 重刷后绿（21/21 + 36/36）。教训：yaml 多处改动时 registry 刷新收尾做。
+- **收批首拒 = M-06 守卫实弹命中**：手拼 start_commit 第 11 位抄错被
+  evidence_start_commit_mismatch 判拦（防张冠李戴守卫有效）；改从 git 取哈希重跑。
+  挂账一笔：该拒绝分支文案缺 reason 名（排障需进程内直调 verdict）。
+- 全量体检复跑 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0（batch `b1798717220` /
+  start `1972c0f` / generated_at `2026-12-31T20:05:28`，批次绑定一次到位）；
+  声明 8→12 文件（extend ×3）。
+
+#### 挂账（未动）
+
+- `smart-textbook-team` vendor 漂移（他包治理，本仓无权）；批量放宽缩排（r21 记，
+  需屠明熙版式判据立项）。MACRO-08 / HAR-F10 **本轮闭环出队**。
+- 新挂账（r27 过程发现，P3 级）：batch-close 拒绝分支文案缺 reason 名
+  （`evidence_start_commit_mismatch` 等只打 detail.error=None，排障需进程内直调
+  verdict）——显示层缺陷，后续轮次顺手修。
+
+#### 收批记录（r27）
+
+- 批次 **b1798717220**（start_commit `1972c0f`，声明 12 文件——extend ×4 补齐：
+  yaml/registry/adapter/test_trace_events + 修复涉件）→ **closed=confirmed**
+  （confirmed_reason=`evidence_ok`）。
+- 17 套件收批回归 **17/17 rc=0**（batch `b1798717220` / start `1972c0f` /
+  generated_at `2026-12-31T20:08:17`；首跑手拼哈希被 M-06 拦一次，git 取真值重跑）；
+  全量体检 28 项 rc=0「✅ 全部通过」（两轮红灯清偿后）；镜像同步零差异（241 文件）。
+- 证据归档（根+镜像成对，sha256 `8a3443…` 逐一相等）：
+  `outputs/regression_evidence_v3316_r27_dualA.json`。
+- 版本位：**3.31.6 不变**。MACRO-08 + HAR-F10 **全部闭环**（挂账队列 -2）。
