@@ -415,10 +415,23 @@ def _subagents(home: Path, workspace: os.PathLike | str, pkg_root: Path) -> dict
 
 
 # ── 汇总 ────────────────────────────────────────────────────────────
-def probe(workspace, home=None, pkg_root=None) -> dict:
+#: 会话层实探回填的合法 key（与 session_checks 三项一一对应）与 status。
+_SESSION_KEYS = ("mcp", "skill", "subagent")
+_SESSION_STATUSES = ("ok", "fail")
+
+
+def probe(workspace, home=None, pkg_root=None, session_records=None) -> dict:
     ws = os.path.abspath(str(workspace))
     home_p = Path(home).expanduser() if home is not None else Path.home()
     pkg_p = Path(pkg_root).expanduser() if pkg_root is not None else Path(__file__).resolve().parent.parent
+    # r27（MACRO-08）：回填记录先校验（fail loud）再并入判定。
+    for r in (session_records or []):
+        if r.get("key") not in _SESSION_KEYS:
+            raise ValueError(
+                f"session_records key 非法：{r.get('key')!r}——合法值 {_SESSION_KEYS}")
+        if r.get("status") not in _SESSION_STATUSES:
+            raise ValueError(
+                f"session_records status 非法：{r.get('status')!r}——合法值 {_SESSION_STATUSES}")
 
     policy = _policy(home_p, ws)
     mcp = _mcp_sources(ws, home_p, policy)
@@ -485,6 +498,25 @@ def probe(workspace, home=None, pkg_root=None) -> dict:
     for e in policy["errors"]:
         notices.append(f"策略层读取失败（{e}）：按『未拒绝』处理，会话层实探仍须执行")
 
+    # r27（MACRO-08）：会话层实探回填的 fail 并入判定——与声明层同口径：
+    #   必需能力（mcp/skill）实探 fail ⇒ blocked；subagent 实探 fail ⇒ degraded。
+    _rec_by_key = {r["key"]: r for r in (session_records or [])}
+    for _k in ("mcp", "skill"):
+        _r = _rec_by_key.get(_k)
+        if _r and _r["status"] == "fail":
+            blockers.append({
+                "capability": f"{_k}:{'powerpoint' if _k == 'mcp' else 'teaching-pptx-architect'}",
+                "message": f"会话层实探确认 {_k} 能力不可用"
+                           f"（{_r.get('detail') or '未给出细节'}）—— 必需能力缺失"})
+    _sr = _rec_by_key.get("subagent")
+    if _sr and _sr["status"] == "fail":
+        degradations.append({
+            "capability": "subagent:session-probe",
+            "fallback": "general-purpose+persona",
+            "assembler": AGENT_ASSEMBLER,
+            "disclosure": f"会话层实探确认子代理派单不可用"
+                          f"（{_sr.get('detail') or '未给出细节'}）→ 用 general-purpose + 装配人设执行"})
+
     if blockers:
         verdict, code = "blocked", EXIT_BLOCKED
         disclosure = ("⛔ 阻塞：必需能力缺失（" + "；".join(b["capability"] for b in blockers)
@@ -510,11 +542,28 @@ def probe(workspace, home=None, pkg_root=None) -> dict:
         verdict, code = "ready", EXIT_READY
         disclosure = ""
 
-    session_checks = [
-        "会话层实探 MCP：ToolSearch 或直接调用 ppt_describe() 确认 powerpoint 工具可用",
-        "会话层实探 skill：用 Skill 工具加载 teaching-pptx-architect（确认可读）",
-        "会话层实探 subagent：用上表 subagent_type 实际派单，或确认 /agents 列表可见",
-    ]
+    # r27（MACRO-08）：回填后 session_checks 升结构化（key/status/detail）；
+    #   未回填保持字符串清单 + pending（向后兼容——旧消费者不受影响）。
+    if _rec_by_key:
+        _base_checks = {
+            "mcp": "会话层实探 MCP：ToolSearch 或直接调用 ppt_describe() 确认 powerpoint 工具可用",
+            "skill": "会话层实探 skill：用 Skill 工具加载 teaching-pptx-architect（确认可读）",
+            "subagent": "会话层实探 subagent：用上表 subagent_type 实际派单，或确认 /agents 列表可见",
+        }
+        session_checks = [
+            {"key": k, "check": _base_checks[k],
+             "status": _rec_by_key[k]["status"] if k in _rec_by_key else "unanswered",
+             "detail": _rec_by_key[k].get("detail") or "" if k in _rec_by_key else ""}
+            for k in ("mcp", "skill", "subagent")
+        ]
+        session_checks_status = "submitted"
+    else:
+        session_checks = [
+            "会话层实探 MCP：ToolSearch 或直接调用 ppt_describe() 确认 powerpoint 工具可用",
+            "会话层实探 skill：用 Skill 工具加载 teaching-pptx-architect（确认可读）",
+            "会话层实探 subagent：用上表 subagent_type 实际派单，或确认 /agents 列表可见",
+        ]
+        session_checks_status = "pending"
 
     return {
         "schema": SCHEMA,
@@ -532,6 +581,7 @@ def probe(workspace, home=None, pkg_root=None) -> dict:
         "notices": notices,
         "disclosure": disclosure,
         "session_checks": session_checks,
+        "session_checks_status": session_checks_status,
     }
 
 
@@ -554,6 +604,11 @@ def main(argv=None) -> int:
     ap.add_argument("--home", default=None, help="覆盖 HOME（测试夹具用）")
     ap.add_argument("--pkg-root", default=None, help="专家包根（默认：本脚本上两级）")
     ap.add_argument("--json", default="", help="报告写入 JSON 文件")
+    ap.add_argument("--record-session-check", dest="record_session_check",
+                    action="append", default=None,
+                    help="会话层实探回填（可多次）：key=status[:detail]，"
+                         "key∈{mcp,skill,subagent}，status∈{ok,fail}；"
+                         "回填后报告 session_checks 升结构化且 status=submitted")
     ap.add_argument("--quiet", action="store_true", help="不打印 stdout 报告")
     args = ap.parse_args(argv)
 
@@ -561,7 +616,25 @@ def main(argv=None) -> int:
         print(f"用法错误：workspace 不存在：{args.workspace}", file=sys.stderr)
         return EXIT_USAGE
 
-    rep = probe(args.workspace, home=args.home, pkg_root=args.pkg_root)
+    session_records = []
+    for raw in (args.record_session_check or []):
+        try:
+            ks, *rest = raw.split(":", 1)
+            key, status = ks.split("=", 1)
+            detail = rest[0] if rest else ""
+        except ValueError:
+            print(f"用法错误：--record-session-check 格式应为 key=status[:detail]，"
+                  f"收到 {raw!r}", file=sys.stderr)
+            return EXIT_USAGE
+        session_records.append(
+            {"key": key.strip(), "status": status.strip(), "detail": detail.strip()})
+
+    try:
+        rep = probe(args.workspace, home=args.home, pkg_root=args.pkg_root,
+                    session_records=session_records or None)
+    except ValueError as e:
+        print(f"用法错误：{e}", file=sys.stderr)
+        return EXIT_USAGE
     if args.json:
         try:
             _write_json(Path(args.json).expanduser(), rep)

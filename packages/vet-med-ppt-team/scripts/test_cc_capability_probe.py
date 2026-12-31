@@ -205,6 +205,74 @@ class TestVerdicts(Base):
         self.assertIn("mcp:powerpoint", [b["capability"] for b in r["blockers"]])
 
 
+class TestSessionCheckRecording(Base):
+    """r27（MACRO-08）：会话层实探回填 —— 结构化 session_checks + fail 判级同口径。"""
+
+    _OK3 = [{"key": "mcp", "status": "ok", "detail": "ppt_describe() 通"},
+            {"key": "skill", "status": "ok"},
+            {"key": "subagent", "status": "ok"}]
+
+    def test_pending_by_default(self):
+        """未回填 ⇒ session_checks_status=pending，session_checks 仍字符串清单（向后兼容）。"""
+        r, *_ = self._probe()
+        self.assertEqual(r["session_checks_status"], "pending")
+        self.assertTrue(r["session_checks"])
+        self.assertTrue(all(isinstance(x, str) for x in r["session_checks"]))
+
+    def test_submit_all_ok_stays_ready(self):
+        """回填三项全 ok ⇒ submitted + 结构化数组，verdict 不因回填降级。"""
+        r, home, ws, pkg = self._probe()
+        r2 = self.mod.probe(ws, home=home, pkg_root=pkg,
+                            session_records=self._OK3)
+        self.assertEqual(r2["session_checks_status"], "submitted")
+        self.assertTrue(all(isinstance(c, dict) for c in r2["session_checks"]))
+        by_key = {c["key"]: c for c in r2["session_checks"]}
+        self.assertEqual(by_key["mcp"]["status"], "ok")
+        self.assertEqual(by_key["mcp"]["detail"], "ppt_describe() 通")
+        self.assertEqual(by_key["subagent"]["status"], "ok")
+        self.assertEqual(r2["verdict"], "ready")
+        self.assertEqual(r2["exit_code"], 0)
+
+    def test_submit_subagent_fail_degrades(self):
+        """实探 subagent fail ⇒ degraded（与声明层未安装同口径）。"""
+        r, home, ws, pkg = self._probe()
+        r2 = self.mod.probe(ws, home=home, pkg_root=pkg, session_records=[
+            {"key": "subagent", "status": "fail", "detail": "派单 404"}])
+        self.assertEqual(r2["verdict"], "degraded")
+        self.assertIn("subagent:session-probe",
+                      [d["capability"] for d in r2["degradations"]])
+        sr = [d for d in r2["degradations"]
+              if d["capability"] == "subagent:session-probe"][0]
+        self.assertIn("派单 404", sr["disclosure"])
+
+    def test_submit_mcp_fail_blocks(self):
+        """实探必需 MCP fail ⇒ blocked（必需能力不可用，与声明层同口径）。"""
+        r, home, ws, pkg = self._probe()
+        r2 = self.mod.probe(ws, home=home, pkg_root=pkg,
+                            session_records=[{"key": "mcp", "status": "fail"}])
+        self.assertEqual(r2["verdict"], "blocked")
+        self.assertEqual(r2["exit_code"], 3)
+
+    def test_submit_skill_fail_blocks(self):
+        """实探必需 skill fail ⇒ blocked。"""
+        r, home, ws, pkg = self._probe()
+        r2 = self.mod.probe(ws, home=home, pkg_root=pkg,
+                            session_records=[{"key": "skill", "status": "fail"}])
+        self.assertEqual(r2["verdict"], "blocked")
+
+    def test_invalid_key_fails_loud(self):
+        """非法 key ⇒ ValueError（fail loud，不静默吞）。"""
+        with self.assertRaises(ValueError):
+            self.mod.probe(str(self.root),
+                           session_records=[{"key": "bogus", "status": "ok"}])
+
+    def test_invalid_status_fails_loud(self):
+        """非法 status ⇒ ValueError。"""
+        with self.assertRaises(ValueError):
+            self.mod.probe(str(self.root),
+                           session_records=[{"key": "mcp", "status": "maybe"}])
+
+
 class TestDiscovery(Base):
     def test_workspace_mcp_json_contributes_powerpoint(self):
         r, *_ = self._probe(mcp=(), ws_mcp=("powerpoint",))
