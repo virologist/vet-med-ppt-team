@@ -1670,3 +1670,46 @@ test_deck_surgery / CHANGELOG）。
 - 证据归档（根+镜像成对）：`outputs/pregate_af_r21.json`、
   `outputs/regression_evidence_v3316_r21_autofit.json`。
 - 版本位：**3.31.6 不变**（遵 r12 先例不打新 tag）。
+
+### 第 22 轮补充｜2026-12-31（r22：ENS-F4——[26] 提交态比对三漏检封堵）
+
+用户指令（2026-12-31 14:01）：「先清 ENS-F4 镜像提交态三漏检」。
+批次 **b1798696895**（start_commit `278d492`，声明 4 文件：mirror_sync /
+test_mirror_sync / ensure_settings / CHANGELOG——ensure 侧开工前漏声明，
+batch-extend 补齐 3→4）。
+
+#### 三漏检定型与修法（r11 评审一句话记录 → 代码事实定型）
+
+| 漏检 | 事实 | 修法 |
+|---|---|---|
+| ① mode 位 | ls-tree 记录 `<mode> <type> <sha>`，旧实现只取 sha ⇒ 同 blob 不同可执行位不可见 | 比对键升为 (mode, sha)；修前实测生产 HEAD 236 文件 mode 不对称=0（copy2 保 mode ⇒ 无常态假红） |
+| ② packages/ 直下裸文件 | `rel` 空 ⇒ 静默丢弃 ⇒ 容器污染不可见（r2 rsync 自复制事故家族） | 伪镜像 `_packages_root` 收容、(None,None) 占位落 extra（只报告不删）；绿文案滤哨兵名 |
+| ③ staged 未提交 | 只看 HEAD ⇒ 「add 完待 commit」窗口不可见，「可发布」结论超前 | 新增 `git_staged_parity()`（ls-files -s，index=下次提交正文）；ensure [26] staged 漂移判红、文案点名；仅工作区改动不假红 |
+
+#### 验证
+
+- TDD：**RED 5 failed**（E4a/b/c/d/e）→ **GREEN 59 passed**（54 既有 + 5 新增，
+  T9 双向护栏零回归）。踩掉次生坑：`ls-files -s` sha 在 parts[1]（ls-tree 在
+  parts[2]）⇒ 首版误取 stage 常量 ⇒ differing 恒空假绿——E4c/E4d 双例钉住后修。
+- 生产体检 rc=0（[26] 新文案「逐 (mode, blob) 相同；含 staged 预检」）；
+  17 套件回归 17/17 rc=0（batch `b1798696895` / start `278d492`）。
+
+#### 挂账（未动）
+
+- **17 个 r16 时代误开批次**残留 loopA_state（start `cc694a9`，2026-12-30
+  20:21-20:22 密集开批）——施工代理越权开批存量，未阻塞门禁；
+  待 `batch-gc --drop-open` 显式废弃（下轮顺手清）。
+- `scan_federation_shims` ResourceWarning（r20 记）；`smart-textbook-team`
+  vendor 漂移（他包治理）；HAR 组自检员遗留四项；豁免清单双源无漂移守卫；
+  批量放宽缩排（r21 记，版式决策需屠明熙判据立项）。
+
+#### 收批记录（r22）
+
+- 批次 **b1798696895**（start_commit `278d492`，声明 4 文件）→ **closed=confirmed**
+  （confirmed_reason=`evidence_ok`，closed_at `2026-12-31T14:15:48`）。
+- 17 套件收批回归 **17/17 rc=0**（batch `b1798696895` / start `278d492` /
+  generated_at `2026-12-31T14:15:35`，批次绑定核验通过——首跑误绑 r21 批次 id，
+  发现后作废重跑，证据文件以正确绑定的这次为准）。
+- 全量体检 rc=0「✅ 全部通过，可发布」（第 7 项大网 72/72，[26] 新文案生效）。
+- 证据归档（根+镜像成对）：`outputs/regression_evidence_v3316_r22_ensf4.json`。
+- 版本位：**3.31.6 不变**（遵 r12 先例不打新 tag）。
