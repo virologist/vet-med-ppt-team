@@ -75,6 +75,9 @@ class TestTpaContract(unittest.TestCase):
                          "tpa 大版本升级后须同步改 audit_evidence_gate.py（契约 §3/§5）")
         # §3 作废判据锚点：integrity 行必须存在于预注册（缺了「作废判据1」失效）
         self.assertIn("integrity", req_ids)
+        # r38 ATOM-03：id 集合双向锁定（不只比项数——可选行 geometry_mcp 可凑数）
+        self.assertEqual(sorted(gate.REQUIRED_IDS), sorted(req_ids),
+                         "消费门 REQUIRED_IDS 与 tpa REQUIRED 集合不一致（双向锁定）")
 
     # ── T2：standards_fallback 五级 params ↔ 文档 §4 表 ──────────────────
     def test_T2_standards_fallback_matches_doc_table(self):

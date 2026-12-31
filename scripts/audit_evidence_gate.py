@@ -25,6 +25,13 @@ VOID_KEYS = ("sha256 缺失或为 null", "slide_count == 0", "integrity 检查 o
 # r2 评审 MESO-01：tpa 预注册 14 项检查（audit_pptx.py REQUIRED，见 references/tpa-integration.md §3）。
 #   少于 14 ⇒ 输出被截断/结构变更 ⇒ fail-closed（tpa 大版本升级时随契约 §5 复核同步改此常量）。
 REQUIRED_MIN_CHECKS = 14
+# r38 ATOM-03：预注册 id 集合（tpa audit_pptx.py REQUIRED 的 14 项）——只看 len 会被
+#   可选行（geometry_mcp 等）凑数：缺一项真实预注册 id 也能到 14 ⇒ 假 valid。
+#   集合由 test_tpa_contract.T1 与 TPA REQUIRED AST 双向锁定（tpa 升级须同步）。
+REQUIRED_IDS = ("integrity", "chars_over_limit", "body_font_too_small",
+                "unsafe_animation", "low_contrast", "text_overflow",
+                "text_overlap", "mixed_fonts", "no_notes", "text_only",
+                "risky_font", "hidden_slide", "notes_length", "no_page_deletion")
 
 
 def judge(doc):
@@ -59,6 +66,12 @@ def judge(doc):
     if len(checks) < REQUIRED_MIN_CHECKS:
         reasons.append(f"预注册检查不完整：仅 {len(checks)} 项 < {REQUIRED_MIN_CHECKS} 项"
                        f"（输出可能被截断或结构变更）")
+    # r38 ATOM-03：14 项预注册 id 须齐全（可选行不得凑数）
+    _ids = {c.get("id") for c in checks if isinstance(c, dict)}
+    _missing_ids = [i for i in REQUIRED_IDS if i not in _ids]
+    if _missing_ids:
+        reasons.append(f"预注册检查缺失 {len(_missing_ids)} 项：{_missing_ids[:4]}"
+                       f"（14 项预注册 id 须齐全；可选行不得凑数）")
     # r32 MACRO-02：--allow-hidden 隐藏页豁免必须透出（豁免不得隐形）且必须有理由（暗门拒收）
     ah = doc.get("allow_hidden")
     if ah is not None:

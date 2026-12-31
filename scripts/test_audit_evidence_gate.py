@@ -24,14 +24,22 @@ sys.path.insert(0, str(HERE))
 gate = importlib.import_module("audit_evidence_gate")
 
 
+#: r38 ATOM-03：tpa audit 预注册 14 项 id（= audit_evidence_gate.REQUIRED_IDS；
+#:   由 test_tpa_contract.T1 与 TPA REQUIRED AST 双向锁定，改 TPA 须同步）。
+_REQUIRED_IDS = ("integrity", "chars_over_limit", "body_font_too_small",
+                 "unsafe_animation", "low_contrast", "text_overflow",
+                 "text_overlap", "mixed_fonts", "no_notes", "text_only",
+                 "risky_font", "hidden_slide", "notes_length", "no_page_deletion")
+
+
 def _voided_doc():
-    """复刻 r1 真实作废形态：integrity ok=false + 其余 13 项预注册 ok=true。"""
+    """复刻 r1 真实作废形态（ids 以现版 TPA 预注册 14 项为准）：
+    integrity ok=false + 其余 13 项预注册 ok=true。"""
     checks = [{"id": "integrity", "ok": False, "severity": "hard", "detail": "slide37 cNvPr id=0"}]
-    for rid in ("chars_over_limit", "body_font_too_small", "note_font_too_small",
-                "title_font_too_small", "whitespace_ratio", "notes_chars",
-                "interaction_gap", "overflow", "overlap", "color_count",
-                "animation_whitelist", "hidden_slides", "toc_present"):
-        checks.append({"id": rid, "ok": True, "severity": "hard", "slides": [], "detail": ""})
+    for rid in _REQUIRED_IDS:
+        if rid != "integrity":
+            checks.append({"id": rid, "ok": True, "severity": "hard",
+                           "slides": [], "detail": ""})
     return {"file": "deck.pptx", "sha256": None, "slide_count": 0,
             "verdict": "FAIL", "score": 0, "checks": checks,
             "exempt": [], "baseline": None, "scope": {"mode": "all"},
@@ -42,10 +50,9 @@ def _valid_doc():
     """完整契约形态：14 项预注册（integrity 居首）+ 1 项 hard 失败（内容缺陷 ≠ 证据作废）。"""
     return {"file": "deck.pptx", "sha256": "ab" * 32, "slide_count": 42,
             "verdict": "PASS", "score": 93,
-            "checks": [{"id": "integrity", "ok": True, "severity": "hard"}] +
-                      [{"id": f"chk{i}", "ok": True, "severity": "hard"} for i in range(12)] +
-                      [{"id": "chars_over_limit", "ok": False, "severity": "hard",
-                        "slides": [7], "detail": "超限"}],
+            "checks": [({"id": rid, "ok": rid != "chars_over_limit", "severity": "hard",
+                         **({"slides": [7], "detail": "超限"} if rid == "chars_over_limit" else {})})
+                       for rid in _REQUIRED_IDS],
             "exempt": [], "baseline": None, "scope": {"mode": "all"}, "thresholds": {}}
 
 
@@ -175,6 +182,30 @@ class TestGate(unittest.TestCase):
         out = buf.getvalue()
         self.assertIn("allow_hidden", out)
         self.assertIn("r32 测试豁免理由", out)
+
+    # ── r38 ATOM-03：完整性锁预注册 id 集合（不再只看 len ≥ 14）────────────
+
+    def test_G14_missing_preregistered_id_voided_even_if_count_ok(self):
+        """14 项但缺一个预注册 id、用 geometry_mcp 补位 ⇒ 仍作废（凑数不得过门）。"""
+        doc = _valid_doc()
+        checks = [c for c in doc["checks"] if c.get("id") != "notes_length"]
+        checks.append({"id": "geometry_mcp", "ok": True, "severity": "soft"})
+        doc["checks"] = checks
+        self.assertEqual(len(doc["checks"]), 14, "夹具须仍是 14 项（凑数形态）")
+        r = gate.judge(doc)
+        self.assertEqual(r["status"], "voided")
+        self.assertTrue(any("notes_length" in x for x in r["reasons"]),
+                        f"缺 id 未点名：{r['reasons']}")
+
+    def test_G15_optional_extra_rows_stay_valid(self):
+        """真实形态：14 预注册 + geometry_mcp(soft,ok=false) + geometry_mcp_warn(info)
+        ⇒ valid 且 hard_fail 不计 soft。"""
+        doc = _valid_doc()
+        doc["checks"].append({"id": "geometry_mcp", "ok": False, "severity": "soft"})
+        doc["checks"].append({"id": "geometry_mcp_warn", "ok": True, "severity": "info"})
+        r = gate.judge(doc)
+        self.assertEqual(r["status"], "valid", f"{r}")
+        self.assertEqual(r["hard_fail"], 1, "hard_fail 只计 severity==hard（soft 不计）")
 
 
 if __name__ == "__main__":
