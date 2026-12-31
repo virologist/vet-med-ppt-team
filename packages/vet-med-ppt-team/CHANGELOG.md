@@ -7602,8 +7602,55 @@ inspection-zones 为开工后 extend 补齐）。
   （test_batch_gate_b19 30 既有 + 4 新增，TEV 系列零回归）。
 - 全量体检 28 项 rc=0；17 套件回归 17/17 rc=0（batch `b1798719508` /
   start `b0787ce` / generated_at `2026-12-31T20:24:48`，--start-commit 从
-  `git rev-parse HEAD` 取，待收批记录回填）。
+  `git rev-parse HEAD` 取；收批记录见台账）。
 
 #### 过程记录（如实）
 - T28 初版误落在 `TestRegressionEvidenceMutant` 类（插在 TEV7 变异体后），
   移入 `TestRegressionEvidence`（TEV10 后）归位。
+
+### r29 补充（2026-12-31，挂账改判清偿：「smart-textbook vendor 漂移」实为本仓 vendor 落后 + [13] 开发态盲区修复）
+
+用户指令（2026-12-31 20:41）：「下一轮继续，按挂账队列推进」——两挂账现状核验后：
+「批量放宽缩排」派屠明熙出判据提案（已回，待主理人裁定，见台账）；「smart-textbook
+vendor 漂移」实测**判读方向反了**，本轮改判清偿。
+批次 `b1798721137`（start_commit `2d3c61b`，声明 5 文件）。
+
+#### 现状核验（判读改判，SHA-256 铁证）
+
+| 挂账表述（r20 记） | r29 实测 |
+|---|---|
+| `smart-textbook-team` vendor 漂移（他包治理，本仓无权） | **对方零漂移**：smart-textbook vendor = 联邦真源逐字节一致（`a52672b7…`，749 行）。真正落后的是**本仓**：vendor = `9b73cd4b…`（708 行，11-22 C19 版），缺 P1-4（2026-12-11）的 41 行「开工三件套 + E1 重试模板下沉」 |
+| 漂移为何无人报 | 双盲区：①体检 [13] 开发布局整项 SKIP（`plugins_root=dirname(expert_dir)` 下无 shared-core）；②本仓 vendor=HEAD 已提交真源版 ⇒ 按判据「命中任一已知真源版本」不算漂移（r23 时代语义，提交后未跟升才红） |
+
+#### Fixed（修复）
+- **[13] 开发布局 marketplace 真源候选**（`ensure_settings.py`）：兄弟目录无
+  shared-core 时，core 解析补 `~/.workbuddy/…/plugins/shared-core` 候选根
+  （`_FEDERATION_MARKETPLACE_ROOTS`）——**只切真源不切包集合**（首版曾把
+  plugins_root 一起切 ⇒ 扫成安装态包、开发联邦漏扫，S1 实景暴露后修正）；
+  候选命中但包集合为空 ⇒ 诚实「无包可扫」跳过（不冒充扫描）。
+  开发态从整项 SKIP 变真扫：shim 声明断层 + vendor 对 HEAD 漂移从此可见。
+- **本仓 vendor 跟升**：`vendor/shared-core/assemble_spawn_prompt.py` 同步联邦
+  真源工作区版（708→749 行，sha `9b73cd…`→`a52672…`）；VENDOR.json 四键更新
+  （sha256/lines/synced_at/synced_by）。V1-V3/V5/V6 全 PASS（git-clone 态兜底
+  冒烟新版正常）。
+
+#### Verified（验证）
+- TDD：G12/G12b 两新例 **RED**（候选序未生效/盲区未修）→ **GREEN 21/21**
+  （federation_sync_guard 全量，G1-G11 零回归）；vendor guard V1-V6 复跑 PASS。
+- 实景：[13] 开发布局真扫 4 包全绿（P0-1 一致 + vendor 命中 HEAD 基准）；
+  全量体检 28 项 rc=0；17 套件回归 17/17 rc=0 零 skip（batch `b1798721137` /
+  start `2d3c61b` / generated_at `2026-12-31T20:56:21`，--start-commit 从
+  `git rev-parse HEAD` 取，批次绑定一次到位）。
+
+#### 裁定记录（r29 收批后，2026-12-31 20:53）
+- 用户裁定：**按屠明熙推荐方向 C 批准**（有判据的版式手术）——`surgery_enabled`
+  总闸随批准置 `true`，其余判据键照提案。r30 立项：visual-rules.yaml `autofit:`
+  段 + deck_surgery.py `fix_autofit_shrunken` 手术通道 + TDD；对真实课件的手术
+  属 Loop B 用户课件轮另行发起。
+
+#### 挂账处置
+- ~~「smart-textbook-team vendor 漂移（他包治理）」~~ → **改判 + 本轮闭环出队**
+  （判读方向反：对方零漂移；本仓落后已跟升；跨包治理项消空）。
+- 「批量放宽缩排」→ 屠明熙判据提案已回并**获批方向 C**（拒 A 判据降级、拒 B
+  过期系数假修复；`autofit:` yaml 键 `surgery_enabled` 随批准置 true）——
+  **r30 批次立项施工**。

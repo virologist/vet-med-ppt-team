@@ -1981,3 +1981,59 @@ MACRO-08/HAR-F10 需裁定）。
 - 版本位：**3.31.6 不变**。P3 拒绝文案挂账**闭环出队**。
 - 挂账（未动）：`smart-textbook-team` vendor 漂移（他包治理）；批量放宽缩排
   （需屠明熙版式判据立项）。
+
+### 第 29 轮补充｜2026-12-31（r29：挂账改判清偿——「smart-textbook vendor 漂移」实为本仓落后 + [13] 开发态盲区修复）
+
+用户指令（2026-12-31 20:41）：「下一轮继续，按挂账队列推进」。批次
+**b1798721137**（start_commit `2d3c61b`，声明 5 文件）。
+
+#### 判读改判（SHA-256 铁证）
+
+| r20 原表述 | r29 实测 |
+|---|---|
+| smart-textbook-team vendor 漂移（他包治理） | **对方零漂移**（vendor=真源 `a52672b7…` 749 行逐字节一致）；**本仓 vendor 落后**（`9b73cd4b…` 708 行，缺 P1-4「开工三件套+E1 重试模板」41 行） |
+| 无人报的原因 | 双盲区：[13] 开发布局整项 SKIP + 本仓 vendor=HEAD 已提交版（判据「命中任一真源版本」语义下不红） |
+
+#### 落地
+
+| 项 | 处置 |
+|---|---|
+| [13] 候选序 | 开发布局 core 解析补 marketplace 候选根（只切真源不切包集合——首版把 plugins_root 一起切 ⇒ 扫成安装态漏开发联邦，S1 实景暴露后修正）；候选命中但包集合空 ⇒ 诚实跳过（G12b） |
+| 本仓 vendor 跟升 | 同步真源工作区版（708→749 行）；VENDOR.json 四键更新；V1-V3/V5/V6 PASS（git-clone 兜底冒烟正常） |
+
+#### 验证
+
+- TDD：G12/G12b RED → **GREEN 21/21**（federation_sync_guard 零回归）；
+  实景 [13] 开发态真扫 4 包全绿；全量体检 28 项 rc=0；17 套件回归 17/17 rc=0
+  （batch `b1798721137` / start `2d3c61b` / generated_at `2026-12-31T20:56:21`）。
+
+#### 挂账处置
+
+- ~~「smart-textbook-team vendor 漂移（他包治理）」~~ → **改判 + 闭环出队**
+  （跨包治理项消空）。
+- 「批量放宽缩排」→ **屠明熙判据提案已回**（方向 C 有判据的版式手术：
+  T20 谓词精确触发 + growth≤1.25 风控 + noAutofit 终态 + `autofit:` yaml 键
+  草案 `surgery_enabled` 总闸默认关；拒 A 判据降级——SOP §8.1 B 类不得首选、
+  拒 B 过期系数假修复；实测佐证：样本课 2012 run/1416 缩排/607 违例全部来自
+  0.55/0.62 两桶、P1=94 独立清单手术不得越界）→ **已裁定批准方向 C**（2026-12-31
+  20:53，见下·裁定记录）。
+
+#### 收批记录（r29）
+
+- 批次 **b1798721137**（start_commit `2d3c61b`，声明 5 文件）→ **closed=confirmed**
+  （confirmed_reason=`evidence_ok`；全量体检 28 项 rc=0（[13] 开发态真扫 4 包全绿）；
+  17 套件回归 17/17 rc=0 零 skip，batch `b1798721137` / start `2d3c61b` /
+  generated_at `2026-12-31T20:56:21`，--start-commit 从 `git rev-parse HEAD` 取，
+  批次绑定一次到位）。
+- 证据归档（根+镜像成对）：`outputs/regression_evidence_v3316_r29_vendor.json`。
+- 版本位：**3.31.6 不变**。vendor 漂移挂账改判闭环；缩排判据待裁定。
+
+#### 裁定记录（r29 收批后，2026-12-31 20:53）
+
+- 用户裁定：**按屠明熙推荐方向 C 批准**（有判据的版式手术）——`surgery_enabled`
+  总闸随批准置 `true`；其余判据键照提案（max_glyph_growth 1.25 / target_pt_source
+  floor / end_state no_autofit / handle_ln_spc_reduction record / scope_kinds 仅正文 /
+  post_verify P0_and_geometry）。
+- r30 立项施工：config/visual-rules.yaml `autofit:` 段 + deck_surgery.py 新手术通道
+  `fix_autofit_shrunken`（T20 谓词同源触发）+ test_deck_surgery TDD。对真实课件
+  （[精]猪样品采集.pptx 等）的手术属 Loop B 用户课件轮，另行发起，不在本工程轮。
