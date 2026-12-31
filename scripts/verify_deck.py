@@ -119,6 +119,12 @@ _FALLBACK = {
         "text_overflow_estimate": {"enabled": True, "overflow_tol": 1.03},
         "unsafe_animation": {"enabled": True, "allowed_presets": [10]},
         "low_contrast": {"enabled": True, "contrast_min": 3.0},
+        # r37 MICRO-04/05：字体混用 / 高风险字体 / 备注字数（建议级）
+        "mixed_fonts": {"enabled": True, "max_fonts_per_slide": 3},
+        "risky_font": {"enabled": True,
+                       "hints": ["行楷", "隶书", "华文彩云", "琥珀", "舒同", "瘦金",
+                                 "pop", "海报", "幼线", "卡通", "手写"]},
+        "notes_length": {"enabled": True, "min_chars": 15, "max_chars": 240},
     },
 }
 
@@ -1668,6 +1674,112 @@ def _rubric_low_contrast(visible, cfg):
     return out
 
 
+def _run_font_names(run):
+    """抽取 run 的字体族名 ⇒ (latin, ea)（未显式声明为 None）。
+
+    latin 取 run.font.name（a:latin @typeface）；ea 取 rPr/a:ea @typeface
+    （python-pptx 无公开 API，直读 XML）。
+    """
+    latin = ea = None
+    try:
+        latin = run.font.name
+    except Exception:
+        pass
+    try:
+        rPr = run._r.find(qn("a:rPr"))
+        if rPr is not None:
+            if latin is None:
+                l = rPr.find(qn("a:latin"))
+                if l is not None:
+                    latin = l.get("typeface")
+            e = rPr.find(qn("a:ea"))
+            if e is not None:
+                ea = e.get("typeface")
+    except Exception:
+        pass
+    return (latin or None), (ea or None)
+
+
+def _slide_run_fonts(slide):
+    """单页所有非空 run 的字体名集合（latin ∪ ea；剔除主题引用 +mn-lt 等前置 +）。"""
+    fonts = set()
+    try:
+        shapes = list(slide.shapes)
+    except Exception:
+        return fonts
+    for shape in shapes:
+        try:
+            if not getattr(shape, "has_text_frame", False):
+                continue
+            for para in shape.text_frame.paragraphs:
+                for run in para.runs:
+                    if not (run.text or "").strip():
+                        continue
+                    latin, ea = _run_font_names(run)
+                    for nm in (latin, ea):
+                        if nm and not str(nm).startswith("+"):
+                            fonts.add(str(nm))
+        except Exception:
+            continue
+    return fonts
+
+
+def _rubric_mixed_fonts(visible, cfg):
+    """MICRO-04a（建议级）：单页字体族混用——去重字体名 > max_fonts_per_slide ⇒ 条目。"""
+    out = []
+    if not cfg.get("enabled"):
+        return out
+    maxn = int(cfg.get("max_fonts_per_slide", 3))
+    for idx, slide in visible:
+        fonts = _slide_run_fonts(slide)
+        if len(fonts) > maxn:
+            out.append({"check_id": "mixed_fonts", "slide": idx,
+                        "detail": f"单页字体族 {len(fonts)} > {maxn}：{sorted(fonts)[:6]}"})
+    return out
+
+
+def _rubric_risky_font(visible, cfg):
+    """MICRO-04b（建议级）：投影高风险字体——字体名命中 hints ⇒ 条目。"""
+    out = []
+    if not cfg.get("enabled"):
+        return out
+    hints = [str(h).lower() for h in (cfg.get("hints") or []) if str(h).strip()]
+    if not hints:
+        return out
+    for idx, slide in visible:
+        risky = sorted(f for f in _slide_run_fonts(slide)
+                       if any(h in f.lower() for h in hints))
+        if risky:
+            out.append({"check_id": "risky_font", "slide": idx,
+                        "detail": f"投影高风险字体：{risky[:4]}"})
+    return out
+
+
+def _rubric_notes_length(visible, cfg):
+    """MICRO-05（建议级）：讲稿备注字数越界——< min_chars 或 > max_chars ⇒ 条目。
+
+    空备注归既有「缺备注」判据（不在此重复计）；字数按 strip 后 len。
+    """
+    out = []
+    if not cfg.get("enabled"):
+        return out
+    lo = int(cfg.get("min_chars", 15))
+    hi = int(cfg.get("max_chars", 240))
+    for idx, slide in visible:
+        try:
+            note = (slide.notes_slide.notes_text_frame.text or "").strip() \
+                if slide.has_notes_slide else ""
+        except Exception:
+            note = ""
+        if not note:
+            continue
+        n = len(note)
+        if n < lo or n > hi:
+            out.append({"check_id": "notes_length", "slide": idx,
+                        "detail": f"备注 {n} 字（建议 {lo}–{hi}）"})
+    return out
+
+
 def _count_by_level(red, unknown_out=None):
     """把 red 计数按 severity 映射拆成 (p0, p1)；未登记类型名写入 unknown_out（不清零、不落 P0）。
 
@@ -2180,6 +2292,13 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
         rubric += _rubric_unsafe_animation(visible, checks_cfg["unsafe_animation"])
     if (checks_cfg.get("low_contrast") or {}).get("enabled"):
         rubric += _rubric_low_contrast(visible, checks_cfg["low_contrast"])
+    # r37 MICRO-04/05：mixed_fonts / risky_font / notes_length（建议级，不计门禁）
+    if (checks_cfg.get("mixed_fonts") or {}).get("enabled"):
+        rubric += _rubric_mixed_fonts(visible, checks_cfg["mixed_fonts"])
+    if (checks_cfg.get("risky_font") or {}).get("enabled"):
+        rubric += _rubric_risky_font(visible, checks_cfg["risky_font"])
+    if (checks_cfg.get("notes_length") or {}).get("enabled"):
+        rubric += _rubric_notes_length(visible, checks_cfg["notes_length"])
 
     # v3.16.0：课时标准缺失/空表进 P3 明示队列——不阻断，但不可能被读成"达标"
     p3 = (stats["unknown_font"] + stats["parse_errors"] + stats["bleed_decor"]

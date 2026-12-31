@@ -1611,5 +1611,88 @@ class TestMicroRubricChecksR34(unittest.TestCase):
                          "建议级不得改变 gate p1")
 
 
+class TestMicroRubricChecksR37(unittest.TestCase):
+    """r37 MICRO-04/05：verify_deck 新增两条建议级（rubric）判据。
+
+      MICRO-04a mixed_fonts：单页字体族数 > max_fonts_per_slide ⇒ 条目
+      MICRO-04b risky_font：字体名命中 hints（行楷/隶书/卡通…）⇒ 条目
+      MICRO-05 notes_length：备注 < min_chars 或 > max_chars ⇒ 条目
+    """
+
+    def _font_slide(self, names):
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        for i, n in enumerate(names):
+            box = s.shapes.add_textbox(Inches(0.5), Inches(0.5 + i * 0.5),
+                                       Inches(4), Inches(0.5))
+            r = box.text_frame.paragraphs[0].add_run()
+            r.text = "文本" + str(i)
+            r.font.size = Pt(18)
+            r.font.name = n
+        return prs, s
+
+    def _notes_slide(self, note):
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        if note is not None:
+            s.notes_slide.notes_text_frame.text = note
+        return prs, s
+
+    def test_M5_mixed_fonts_hit(self):
+        _prs, s = self._font_slide(["Arial", "SimSun", "Microsoft YaHei", "Times New Roman"])
+        out = vd._rubric_mixed_fonts([(1, s)], {"enabled": True, "max_fonts_per_slide": 3})
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["check_id"], "mixed_fonts")
+
+    def test_M5_mixed_fonts_no_hit_under_limit(self):
+        _prs, s = self._font_slide(["Arial", "SimSun"])
+        self.assertEqual(vd._rubric_mixed_fonts([(1, s)],
+                                                {"enabled": True, "max_fonts_per_slide": 3}), [])
+
+    def test_M5_mixed_fonts_disabled(self):
+        _prs, s = self._font_slide(["Arial", "SimSun", "Microsoft YaHei", "Times New Roman"])
+        self.assertEqual(vd._rubric_mixed_fonts([(1, s)], {"enabled": False}), [])
+
+    def test_M5_risky_font_hit(self):
+        _prs, s = self._font_slide(["华文行楷"])
+        out = vd._rubric_risky_font([(1, s)], {"enabled": True, "hints": ["行楷", "隶书"]})
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["check_id"], "risky_font")
+
+    def test_M5_risky_font_no_hit(self):
+        _prs, s = self._font_slide(["Arial"])
+        self.assertEqual(vd._rubric_risky_font([(1, s)], {"enabled": True, "hints": ["行楷"]}), [])
+
+    def test_M6_notes_too_short_entry(self):
+        _prs, s = self._notes_slide("太短")
+        out = vd._rubric_notes_length([(1, s)],
+                                      {"enabled": True, "min_chars": 15, "max_chars": 240})
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["check_id"], "notes_length")
+
+    def test_M6_notes_too_long_entry(self):
+        _prs, s = self._notes_slide("字" * 260)
+        out = vd._rubric_notes_length([(1, s)],
+                                      {"enabled": True, "min_chars": 15, "max_chars": 240})
+        self.assertEqual(len(out), 1)
+
+    def test_M6_notes_normal_no_entry(self):
+        _prs, s = self._notes_slide("讲稿要点：" + "内容" * 20)
+        self.assertEqual(vd._rubric_notes_length([(1, s)],
+                                                 {"enabled": True, "min_chars": 15,
+                                                  "max_chars": 240}), [])
+
+    def test_M6_notes_empty_skipped(self):
+        """无备注 ⇒ 归「缺备注」既有判据，notes_length 不出条目（不重复计）。"""
+        _prs, s = self._notes_slide(None)
+        self.assertEqual(vd._rubric_notes_length([(1, s)],
+                                                 {"enabled": True, "min_chars": 15,
+                                                  "max_chars": 240}), [])
+
+    def test_M6_notes_length_disabled(self):
+        _prs, s = self._notes_slide("太短")
+        self.assertEqual(vd._rubric_notes_length([(1, s)], {"enabled": False}), [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -273,6 +273,17 @@ checks:
   low_contrast:                      # MICRO-03：文字色 vs 形状底色 对比度（WCAG）
     enabled: true
     contrast_min: 3.0                # 对比度下限（TPA contrast_min 同款；WCAG 大字号 AA）
+  # ── r37 MICRO-04/05（建议级 rubric，报告级）──────────────────────────
+  mixed_fonts:                       # MICRO-04a：单页字体族混用（去重字体名 > 上限 ⇒ 条目）
+    enabled: true
+    max_fonts_per_slide: 3          # 单页去重字体名（latin ∪ ea）上限（TPA 同款阈值 3）
+  risky_font:                        # MICRO-04b：投影高风险字体（字体名命中 hints ⇒ 条目）
+    enabled: true
+    hints: [行楷, 隶书, 华文彩云, 琥珀, 舒同, 瘦金, pop, 海报, 幼线, 卡通, 手写]  # 同 TPA RISKY_EA_HINTS
+  notes_length:                      # MICRO-05：讲稿备注字数越界（< min 或 > max ⇒ 条目）
+    enabled: true
+    min_chars: 15                    # TPA no_notes 阈值（备注 <15 字≈无讲稿；空备注归「缺备注」）
+    max_chars: 240                   # TPA notes_length 上限（>240 字报 notes_length）
 
 # ── 叠加层注入规范（v2.0.0 新增，防"A轨加框制造红灯"——09-26 实测 486 处重叠 + 8pt 钩子教训）──
 # 消费方：A轨批量注入脚本前置断言 + 屠明熙抽样复核 + 郅作基门禁

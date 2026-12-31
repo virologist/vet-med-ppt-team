@@ -386,10 +386,10 @@ segments:
 - id: visual-rules.yaml#checks
   file: visual-rules.yaml
   prefix: checks
-  key_count: 14
-  keys_sha256: ed97188036638d77e28e5347139e7aeb8a3926ac
+  key_count: 31
+  keys_sha256: 1952e12ea9236b2ea2b91940cd269d62d0531276
   leaf_unused: 0
-  leaf_weak: 14
+  leaf_weak: 31
   consumer: 脚本
   disposition: 禁止新增（冻结）
   note: 门禁检查项清单与建议级。门禁判据。
