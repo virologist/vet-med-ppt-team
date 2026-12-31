@@ -1,6 +1,6 @@
 # Vet-Med Teaching PPT Team · 动物医学教学PPT智造团
 
-> 一个六人专家团（5 名产出成员 + 1 名独立验证员），把任意动物医学教学主题做成证据核验、教学对齐、可直接投影授课的完整PPT方案与页面内容。
+> 一个六人课件层专家团（5 名产出成员 + 1 名独立验证员；源码层另设 2 名：code-auditor / code-wright，共 8 个角色），把任意动物医学教学主题做成证据核验、教学对齐、可直接投影授课的完整PPT方案与页面内容。
 
 ![Team Avatar](packages/vet-med-ppt-team/avatars/team.png)
 
@@ -26,6 +26,8 @@
 - ✅ **跨工具协同**——与本地 `teaching-ppt-studio` skill 无缝衔接（路径A/B分流决策表）
 
 ## 外部依赖（v3.17.0）
+
+**必需 skill：`teaching-pptx-architect`（tpa）—— 探针 `scripts/cc_capability_probe.py` 的 REQUIRED_SKILLS：缺失即阻塞（rc=3）；调用契约见 `references/tpa-integration.md`。**
 
 **外部依赖：`teaching-ppt-studio` skill（七维量规的上游副本）——非必需，缺失不阻断本包。**
 
