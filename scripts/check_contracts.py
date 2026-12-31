@@ -233,7 +233,8 @@ def check_doc_count_consistency(pkg_root=PKG_ROOT, truth=None):
         if not os.path.isfile(es_path):
             return [Check("C2", es_path, False, "ensure_settings.py 不存在")]
         try:
-            src = open(es_path, encoding="utf-8").read()
+            with open(es_path, encoding="utf-8") as _f:
+                src = _f.read()
         except Exception as e:
             return [Check("C2", es_path, False, f"读取失败：{e}", level="warn")]
         m = re.search(r"^N\s*=\s*(\d+)", src, re.M)
@@ -255,8 +256,8 @@ def check_doc_count_consistency(pkg_root=PKG_ROOT, truth=None):
                     continue
                 fp = os.path.join(root, fn)
                 try:
-                    docs[os.path.relpath(fp, pkg_root)] = open(fp, encoding="utf-8",
-                                                              errors="replace").read()
+                    with open(fp, encoding="utf-8", errors="replace") as _f:
+                        docs[os.path.relpath(fp, pkg_root)] = _f.read()
                 except Exception:
                     continue
 
@@ -404,7 +405,8 @@ def check_gate_readiness(stage, workspace=None):
         if not os.path.isfile(fp):
             continue
         try:
-            data = json.load(open(fp, encoding="utf-8"))
+            with open(fp, encoding="utf-8") as _f:
+                data = json.load(_f)
         except Exception:
             continue
         if not isinstance(data, dict):
@@ -444,7 +446,8 @@ def check_merge_gate_enforceable(pkg_root=PKG_ROOT):
         return [Check("C5", ex_path, False, "MERGE_GATE 执行器缺失（本项即执行器）")]
 
     # 执行器在位 = 本文件提供 merge-gate 子命令
-    src = open(ex_path, encoding="utf-8").read()
+    with open(ex_path, encoding="utf-8") as _f:
+        src = _f.read()
     has_exec = "def cmd_merge_gate" in src or "merge-gate" in src
     out.append(Check("C5", "scripts/check_contracts.py#merge-gate", has_exec,
                      "MERGE_GATE 执行器在位" if has_exec else "MERGE_GATE 无执行器（声明面空转）"))
@@ -452,7 +455,8 @@ def check_merge_gate_enforceable(pkg_root=PKG_ROOT):
     # 实际状态分布：candidate 必须真的在用，否则门禁从未被触发过
     if os.path.isfile(lrn_path):
         try:
-            text = open(lrn_path, encoding="utf-8").read()
+            with open(lrn_path, encoding="utf-8") as _f:
+                text = _f.read()
         except Exception:
             text = ""
         n_cand = text.count("**Status**: candidate")
@@ -570,7 +574,8 @@ def run_merge_gate(pkg_root=PKG_ROOT, ack_ids=(), lrn_path=None):
     thr = int(pr.get("recurrence_threshold", 3) or 3)
 
     try:
-        text = open(lrn, encoding="utf-8").read()
+        with open(lrn, encoding="utf-8") as _f:
+            text = _f.read()
     except Exception as e:
         return [Check("C6", lrn, False, f"读取失败：{e}")]
 
@@ -669,7 +674,8 @@ def check_approved_examples(pkg_root=PKG_ROOT):
 
     # 收集登记条目：EX-xxx 编号 + 邻近的 sha256
     try:
-        text = open(readme, encoding="utf-8").read()
+        with open(readme, encoding="utf-8") as _f:
+            text = _f.read()
     except Exception as e:
         return [Check("C7", readme, False, f"读取失败：{e}")]
 
@@ -787,7 +793,8 @@ def collect_dangling_refs(pkg_root=PKG_ROOT, docs=None):
         if rel_doc == "CHANGELOG.md":
             continue
         try:
-            text = open(doc, encoding="utf-8", errors="replace").read()
+            with open(doc, encoding="utf-8", errors="replace") as _f:
+                text = _f.read()
         except Exception:
             continue
         lines = text.splitlines()
