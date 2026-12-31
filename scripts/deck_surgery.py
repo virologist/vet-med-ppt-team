@@ -233,10 +233,17 @@ def fix_font(prs, rules, pages=None):
     ⚠ 行为面扩大：此前解析不出的 run（font_unresolved，不写盘）现在会解析出真实渲染
     字号 ⇒ **低于下限者会被抬升**（只抬不降，方向不变）、≥下限者静默放行。
     完整链序：run → 段落 defRPr → 形状 lstStyle → 版式占位符 → 母版 txStyles → defaultTextStyle。
+
+    r21（normAutofit/fontScale 渲染层）：声明达标但**渲染**被缩排压线的 run
+    （`pt ≥ floor` 且 `_render_scale(shape) < 1.0` 且 `pt×scale < floor`）记
+    `font_autofit_shrunken` 进 unresolved，**不盲抬**——抬声明字号而缩排系数不变
+    ⇒ 渲染字号不变 ⇒ 假修复；真修法（移除/放宽 normAutofit@fontScale）属版式
+    决策，交人工。渲染字号判定（裁判侧）在 verify_deck 判定链最后一层乘
+    `_render_scale(shape)`，与本函数共用同一实现（单一数据源）。
     """
     from pptx.util import Pt
     from verify_deck import (_is_footer_frame_for_font, _is_note_candidate,   # 同目录；裁判判定
-                             _rect, _resolve_run_sz, _shape_is_title_ph)
+                             _rect, _render_scale, _resolve_run_sz, _shape_is_title_ph)
     stats = {"changed": 0, "unresolved": 0}
     details = []
     body_floor = rules["body_min_pt"]
@@ -262,6 +269,16 @@ def fix_font(prs, rules, pages=None):
         is_title = _shape_is_title_ph(shape)
         floor = title_floor if is_title else body_floor
         if pt >= floor:
+            # r21 T20：声明达标但渲染被 normAutofit 缩排压线 ⇒ 如实记
+            #   font_autofit_shrunken 进 unresolved，**不盲抬**——抬声明字号而
+            #   缩排系数不变 ⇒ 渲染字号不变 ⇒ 假修复（比盲区更危险）。
+            #   真修法是移除/放宽 normAutofit@fontScale，属版式决策，交人工。
+            _rs = _render_scale(shape)
+            if _rs < 1.0 and pt * _rs < floor:
+                details.append({"slide": si, "action": "font_autofit_shrunken",
+                                "declared_pt": pt, "render_pt": round(pt * _rs, 1),
+                                "text": txt[:40]})
+                stats["unresolved"] += 1
             continue
         if not is_title:
             # 页脚/页码框：与裁判同源判定 ⇒ 不动（由 footer_min_pt 管，归 ③' fix_note）

@@ -349,6 +349,37 @@ class TestFixFontJudgeParity(unittest.TestCase):
                          "图注/来源、空 run、页脚都不该出现在两边")
 
 
+
+    def test_T20_autofit_shrunken_run_reported_unresolved_not_blind_raised(self):
+        """r21：声明达标（≥下限）但 normAutofit 缩排 ⇒ 渲染过小。
+
+        修复器**不得**盲目抬声明字号（抬了渲染依旧 ⇒ 假修复），
+        也不得静默跳过（裁判判了它修不了 ⇒ 口径分叉）⇒ 记 font_autofit_shrunken
+        进 unresolved（如实「修不了」）。
+        """
+        from pptx.oxml.ns import qn
+        from lxml import etree
+        prs = Presentation()
+        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        box = slide.shapes.add_textbox(Pt(50), Pt(50), Pt(600), Pt(100))
+        box.text_frame.text = BODY_TEXT
+        tx = box.text_frame._txBody
+        lst = etree.SubElement(tx, qn("a:lstStyle"))
+        tx.remove(lst)
+        tx.insert(1, lst)
+        d = etree.SubElement(etree.SubElement(lst, qn("a:lvl1pPr")), qn("a:defRPr"))
+        d.set("sz", "1200")                       # 声明 12pt（≥12pt 下限）
+        bodyPr = tx.find(qn("a:bodyPr"))
+        na = etree.SubElement(bodyPr, qn("a:normAutofit"))
+        na.set("fontScale", "50000")              # 渲染 6pt
+        stats, details = ds.fix_font(prs, RULES)
+        self.assertEqual(stats["changed"], 0, "不得盲目抬声明字号（假修复）")
+        self.assertEqual(stats["unresolved"], 1, "必须如实计入 unresolved")
+        self.assertEqual(details[0]["action"], "font_autofit_shrunken")
+
+
+
+
 @unittest.skipUnless(PPTX_AVAILABLE, "python-pptx 不可用")
 class TestBackupSafety(unittest.TestCase):
     """r2 P0（A1/M-01）：备份名秒级 + 拒绝覆盖——同分钟两次 apply 不再冲掉改前态。"""

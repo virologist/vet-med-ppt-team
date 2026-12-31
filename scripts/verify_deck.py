@@ -719,6 +719,37 @@ def _shape_run_pairs(shape, slide):
     return pairs, empty
 
 
+def _render_scale(shape):
+    """形状的**渲染缩排系数**（r21 normAutofit/fontScale 建模）。
+
+    OOXML：`a:bodyPr/a:normAutofit@fontScale`（百分千分值：50000 = 50%）——
+    PowerPoint 的「溢出自动缩小」最后计算的缩排系数存在这里；
+    学生在投影上**真正看到**的是 声明字号 × fontScale。
+    无 normAutofit / 无 fontScale 属性（OOXML 默认 100000）/ 读不到 ⇒ 1.0。
+
+    ⚠ 为什么是**判定前最后一层系数**而不是解析链一环（`_resolve_run_sz` 保持
+      「声明字号」语义）：deck_surgery 修复器共用解析链，其修复动作是「抬声明
+      字号」——若解析链返回渲染字号，修复器会把声明字号设成下限值而缩排系数
+      依旧 ⇒ 渲染字号纹丝不动 ⇒ **假修复**（比盲区更危险）。
+    """
+    try:
+        bodyPr = shape.text_frame._txBody.find(qn("a:bodyPr"))
+        if bodyPr is None:
+            return 1.0
+        na = bodyPr.find(qn("a:normAutofit"))
+        if na is None:
+            return 1.0
+        raw = na.get("fontScale")
+        if not raw:
+            return 1.0
+        val = int(raw) / 100000.0
+        if val <= 0:
+            return 1.0
+        return val
+    except Exception:
+        return 1.0
+
+
 def _probe_extended_sz(para, shape, slide):
     """残余探测（r16 ⑥C 更新）：判定链 `_resolve_run_sz` **已包含**形状 lstStyle 与
     defaultTextStyle（与本函数共用同一对 helper，不可能漂移）⇒ 本函数现在衡量
@@ -1088,6 +1119,8 @@ def _extract_shape(shape, slide):
         "unresolved_probe": [],
         # v3.16.0：是否标题占位符（主框密度的排除项；不参与此前的任何判据）
         "is_title_ph": False,
+        # r21：渲染缩排系数（normAutofit fontScale；判定前最后一层系数）
+        "render_scale": 1.0,
     }
     try:
         if shape.shape_type == 13:  # PICTURE
@@ -1108,6 +1141,10 @@ def _extract_shape(shape, slide):
         a["is_title_ph"] = _shape_is_title_ph(shape)
     except Exception:
         a["is_title_ph"] = False
+    try:
+        a["render_scale"] = _render_scale(shape)
+    except Exception:
+        a["render_scale"] = 1.0
     try:
         a["rect"] = _rect(shape)
     except Exception:
@@ -1455,6 +1492,12 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
     按真实渲染字号判定。影响已量化（477 份课件全量实测）：2 份新增共 153 条 P0
     字号违规（真实渲染过小），其余判定零变化、unknown_font（P3）只在下降——
     非静默变更，见 CHANGELOG r16 与台账。
+
+    r21 渲染层（normAutofit@fontScale）：判定前最后一层系数 `_render_scale(shape)`
+    （解析链保持「声明字号」语义 ⇒ 修复器不会假修复）；判定与受众可读性按
+    **渲染字号**（声明×fontScale）；被缩排影响的 run 计 `stats.autofit_shrunken`。
+    fontScale 缺失/非法/100% 均为 1.0 ⇒ 无缩排课件判定与 r20 逐字节一致
+    （481 份全量双通道实测，见 CHANGELOG r21 与台账）。
     """
     prs = Presentation(path)
     sw, sh = prs.slide_width, prs.slide_height
@@ -1474,6 +1517,8 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
         "caliber": caliber,
         "page_range": [0, 9999],
         "small_body": 0, "small_note": 0, "offcanvas": 0,
+        # r21：normAutofit 缩排系数 ≠ 100% 的 run 数（按渲染字号判定的覆盖面可观测性）
+        "autofit_shrunken": 0,
         "empty_runs_skipped": 0,  # v3.5.1：空 run 不计缺陷，单独计数备查
         "overlap": 0, "color_chaos": 0, "text_wall": 0,
         # v3.16.0：主框密度（此前 yaml 有 150 的承诺、代码无兜底）
@@ -1563,6 +1608,12 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
                         unresolved += 1
                         _aud_unresolved_runs += 1
                         continue
+                    # r21：渲染缩排是判定前最后一层系数（解析链保持「声明字号」语义，
+                    #   见 _render_scale docstring——折进解析链会造成 fixer 假修复）。
+                    _rs = a.get("render_scale", 1.0)
+                    if _rs != 1.0:
+                        stats["autofit_shrunken"] += 1
+                    pt_r = pt * _rs
                     is_note = _is_note_candidate(txt)
                     # v3.19.0：标题占位符的 run 用 title_min_pt 阈值（此前标题字号
                     #   按 body_min_pt=12 判——28pt 的红线只写在屠明熙 MD 里，机器不设防）
@@ -1586,10 +1637,11 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
                         limit = THRESHOLD["body_min_pt"]
                         kind = "正文"
                     # r13（用户裁定③D）：受众可读性——正文 run 低于该层 §4.3 下限的只报告。
-                    if kind == "正文" and _aud_floor is not None and pt < _aud_floor:
+                    # r21：按**渲染**字号比对（渲染才是学生真正看到的）。
+                    if kind == "正文" and _aud_floor is not None and pt_r < _aud_floor:
                         _aud_below += 1
                         _aud_slides.add(idx)
-                    if pt < limit:
+                    if pt_r < limit:
                         if is_title:
                             # r11 评审（JD-F1）：标题字号违规只记 stats/issues、
                             # 不进 red ⇒ 不参与 gate P0/P1 计数（r3 决策：标题
@@ -1601,9 +1653,16 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
                             stats["small_note"] += 1
                         else:
                             stats["small_body"] += 1
+                        # r21：缩排路径 detail 写明「声明×缩排＝渲染」，排查者据此知道改缩排
+                        #   而非只抬字号；非缩排路径保持既有格式（兼容既有断言）。
+                        if _rs != 1.0:
+                            _det = (f"{pt:g}pt×缩排{_rs:.0%} ⇒ 渲染 {pt_r:g}pt"
+                                    f" < {limit:g}pt（{kind}）")
+                        else:
+                            _det = f"{pt}pt < {limit}pt（{kind}）"
                         issues.append({
                             "slide": idx, "type": "字号过小",
-                            "detail": f"{pt}pt < {limit}pt（{kind}）",
+                            "detail": _det,
                             "snippet": txt[:30],
                         })
                 # r16（用户裁定⑥C）：残余统计——unknown run 再过一遍与判定链**同一实现**的
@@ -1645,6 +1704,12 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
                 stats["unknown_font"] += 1
                 continue
             min_s = min(_sizes)
+            # r21：兜底路径同样过渲染缩排系数（与 run 级口径一致，防「能取到 run
+            #   判渲染、取不到只判声明」的口径漂移）。
+            _fb_rs = a.get("render_scale", 1.0)
+            min_r = min_s * _fb_rs
+            if _fb_rs != 1.0:
+                stats["autofit_shrunken"] += 1
             txt = a["text"]
             is_note = _is_note_candidate(txt)
             # v3.21.0：同 run 级路径——形状级兜底也须认页脚档（两条路径口径必须一致，
@@ -1656,14 +1721,19 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
                 limit = THRESHOLD.get("footer_min_pt", 8.0)
             else:
                 limit = THRESHOLD["note_min_pt"] if is_note else THRESHOLD["body_min_pt"]
-            if min_s < limit:
+            if min_r < limit:
                 if is_note:
                     stats["small_note"] += 1
                 else:
                     stats["small_body"] += 1
+                if _fb_rs != 1.0:
+                    _det = (f"{min_s:g}pt×缩排{_fb_rs:.0%} ⇒ 渲染 {min_r:g}pt"
+                            f" < {limit:g}pt（{'图注/来源' if is_note else '正文'}）")
+                else:
+                    _det = f"{min_s}pt < {limit}pt（{'图注/来源' if is_note else '正文'}）"
                 issues.append({
                     "slide": idx, "type": "字号过小",
-                    "detail": f"{min_s}pt < {limit}pt（{'图注/来源' if is_note else '正文'}）",
+                    "detail": _det,
                     "snippet": txt[:30],
                 })
             elif strict and a["unresolved_runs"]:
@@ -1676,7 +1746,8 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
                     "snippet": txt[:30],
                 })
             # r13（用户裁定③D）：形状级兜底路径同样计入受众可读性（按形状计 1 个单元）。
-            if not is_footer and not is_note and _aud_floor is not None and min_s < _aud_floor:
+            # r21：按**渲染** min 比对（与 run 级口径一致）。
+            if not is_footer and not is_note and _aud_floor is not None and min_r < _aud_floor:
                 _aud_below += 1
                 _aud_slides.add(idx)
 
@@ -2350,6 +2421,14 @@ def main():
     if _small_title:
         print(f"  ⚪ 标题字号过小（<{THRESHOLD['title_min_pt']:g}pt，只报告不阻断、不进门禁计数）"
               f"  {_small_title}")
+
+    # r21：normAutofit/fontScale 缩排——判定已按渲染字号（声明×fontScale），此处可见性：
+    #   有缩排 run ⇒ 排查者应知道「抬声明字号」不改变渲染（缩排系数不变），真修法是放宽缩排。
+    _af_shrunk = int(s.get("autofit_shrunken", 0) or 0)
+    if _af_shrunk:
+        print(f"  ⚪ normAutofit 缩排影响 {_af_shrunk} 个 run（判定按渲染字号，"
+              f"声明×fontScale；deck_surgery 对声明达标但渲染压线的 run 记"
+              f" font_autofit_shrunken 不盲抬）  {_af_shrunk}")
 
     # r13（用户裁定③D）：受众可读性——只报告，不进门禁计数、不改退出码。
     _aud_st = s.get("audience_readability") or {}

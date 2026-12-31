@@ -1343,5 +1343,146 @@ class TestLazyThreeSource(unittest.TestCase):
         self.assertIn("sample_rate", p.stdout)
 
 
+class TestAutofitRenderScale(unittest.TestCase):
+    """r21：normAutofit/fontScale 渲染层建模。
+
+    r16 探针 A 实证的假绿向量：形状声明 12pt（≥12pt 红线）+ bodyPr normAutofit
+    fontScale=50% ⇒ PowerPoint **真渲染 6pt**，裁判只看声明字号 ⇒ 静默放行。
+    本轮把渲染缩排接到判定链**最后一层**（系数，不是解析链一环——解析链保持
+    「声明字号」语义，deck_surgery 修复器共用它 ⇒ 折进解析链会造成假修复）。
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _suite_deck(self):
+        p = _make_deck(self.tmp.name, 20)
+        return p
+
+    def _add_box(self, prs, text, sz_cp, scale=None):
+        """加文本框：形状 lstStyle=sz_cp；scale 非 None ⇒ bodyPr 注入 normAutofit。"""
+        from pptx.oxml.ns import qn as _qn
+        from lxml import etree as _et
+        s = prs.slides[1]
+        s.placeholders[1].height = Inches(2.0)
+        tb = s.shapes.add_textbox(Inches(1), Inches(4.5), Inches(6), Inches(0.8))
+        tb.text_frame.text = text
+        _set_shape_lststyle(tb, sz_cp)
+        if scale is not None:
+            bodyPr = tb.text_frame._txBody.find(_qn("a:bodyPr"))
+            assert bodyPr is not None
+            na = _et.SubElement(bodyPr, _qn("a:normAutofit"))
+            if scale != 100000:
+                na.set("fontScale", str(scale))
+        return tb
+
+    def _save_verify(self, prs, name="af.pptx", **kw):
+        p = os.path.join(self.tmp.name, name)
+        prs.save(p)
+        return vd.verify(p, hours=1, **kw)
+
+    def test_t40_fontscale_halves_rendered_size_is_judged(self):
+        """声明 12pt + fontScale=50% ⇒ 渲染 6pt < 12pt 红线 ⇒ 判 P0（不再静默）。"""
+        p = self._suite_deck()
+        prs = Presentation(p)
+        self._add_box(prs, "缩排渲染的极小正文", 1200, scale=50000)
+        r = self._save_verify(prs)
+        self.assertEqual(r["red"]["字号过小(正文)"], 1, "渲染 6pt 必须判出（r16 探针 A 的假绿封堵）")
+        self.assertEqual(r["gate"]["p0"], 1)
+        # detail 必须把「声明×缩排＝渲染」写清楚（排查者据此知道改缩排而非只抬字号）
+        det = [i["detail"] for i in r["issues"] if i["type"] == "字号过小"]
+        self.assertTrue(any("渲染" in d and "12" in d for d in det), det)
+
+    def test_t41_normautofit_without_fontscale_is_noop(self):
+        """normAutofit 无 fontScale 属性 ⇒ OOXML 默认 100% ⇒ 判定不变。"""
+        p = self._suite_deck()
+        prs = Presentation(p)
+        self._add_box(prs, "缩排无系数的正文", 1200, scale=100000)
+        r = self._save_verify(prs)
+        self.assertEqual(r["red"]["字号过小(正文)"], 0)
+        self.assertEqual(r["stats"]["autofit_shrunken"], 0, "100% 缩排不算「被缩排」")
+
+    def test_t42_full_scale_is_noop(self):
+        """fontScale=100000（100%）⇒ 与无缩排同判。"""
+        p = self._suite_deck()
+        prs = Presentation(p)
+        self._add_box(prs, "满缩排系数的正文", 1200, scale=100000)
+        r = self._save_verify(prs)
+        self.assertEqual(r["red"]["字号过小(正文)"], 0)
+        self.assertEqual(r["stats"]["autofit_shrunken"], 0)
+
+    def test_t43_title_rendered_below_28_reported_not_gated(self):
+        """标题声明 28pt + 50% ⇒ 渲染 14pt < 28pt ⇒ small_title 只报告（r1 口径不变）。"""
+        p = self._suite_deck()
+        prs = Presentation(p)
+        s = prs.slides[1]
+        ph = s.placeholders[0]
+        _set_shape_lststyle(ph, 2800)
+        from pptx.oxml.ns import qn as _qn
+        from lxml import etree as _et
+        bodyPr = ph.text_frame._txBody.find(_qn("a:bodyPr"))
+        na = _et.SubElement(bodyPr, _qn("a:normAutofit"))
+        na.set("fontScale", "50000")
+        prs.save(p := os.path.join(self.tmp.name, "af_title.pptx"))
+        r = vd.verify(p, hours=1)
+        self.assertEqual(r["stats"]["small_title"], 1, "标题渲染 14pt 应只报告")
+        self.assertEqual(r["gate"]["p0"], 0, "标题字号不进 gate（r1 口径不变）")
+
+    def test_t44_lnspc_reduction_only_no_size_effect(self):
+        """normAutofit 只带 lnSpcReduction（行距缩减）⇒ 字号判定不受影响。"""
+        p = self._suite_deck()
+        prs = Presentation(p)
+        s = prs.slides[1]
+        s.placeholders[1].height = Inches(2.0)
+        tb = s.shapes.add_textbox(Inches(1), Inches(4.5), Inches(6), Inches(0.8))
+        tb.text_frame.text = "只缩行距的正文"
+        _set_shape_lststyle(tb, 1200)
+        from pptx.oxml.ns import qn as _qn
+        from lxml import etree as _et
+        bodyPr = tb.text_frame._txBody.find(_qn("a:bodyPr"))
+        na = _et.SubElement(bodyPr, _qn("a:normAutofit"))
+        na.set("lnSpcReduction", "20000")
+        prs.save(p := os.path.join(self.tmp.name, "af_lnspc.pptx"))
+        r = vd.verify(p, hours=1)
+        self.assertEqual(r["red"]["字号过小(正文)"], 0, "行距缩减不影响字号判定")
+        self.assertEqual(r["stats"]["autofit_shrunken"], 0)
+
+    def test_t45_stats_counter_counts_scaled_runs(self):
+        """stats.autofit_shrunken 统计「按渲染字号判定的 run」数（可观测性）。"""
+        p = self._suite_deck()
+        prs = Presentation(p)
+        self._add_box(prs, "缩排正文一", 1200, scale=50000)
+        self._add_box(prs, "缩排正文二", 1400, scale=75000)
+        r = self._save_verify(prs)
+        self.assertEqual(r["stats"]["autofit_shrunken"], 2, "两个缩排 run 都应计数")
+
+    def test_t46_audience_readability_uses_rendered_size(self):
+        """受众可读性按**渲染**字号比对（渲染才是学生真正看到的）。
+
+        断言用**增量**：底板页的 18pt run 本就低于层下限 20pt（基线 N）；
+        同位置再加一个「声明 24pt × 50% ⇒ 渲染 12pt」的 run ⇒ 计数必须 +1
+        （若按声明算，24pt ≥ 20 ⇒ 不增 ⇒ 假绿）。"""
+        base_p = self._suite_deck()
+        prs0 = Presentation(base_p)
+        self._add_box(prs0, "声明达标的对照正文", 2400, scale=100000)  # 渲染 24pt ≥ 20
+        base_p = os.path.join(self.tmp.name, "af_base.pptx")
+        prs0.save(base_p)
+        r0 = vd.verify(base_p, hours=1, audience="dazhuan")
+        n0 = r0["stats"]["audience_readability"].get("below_floor_runs", 0)
+
+        p = self._suite_deck()
+        prs = Presentation(p)
+        self._add_box(prs, "声明达标但渲染不达标的正文", 2400, scale=50000)  # 渲染 12pt
+        r = self._save_verify(prs, audience="dazhuan")
+        n1 = r["stats"]["audience_readability"].get("below_floor_runs", 0)
+        self.assertEqual(n1, n0 + 1,
+                         f"渲染 12pt < 层下限 20pt ⇒ below_floor_runs 应 +1"
+                         f"（基线 {n0}，实得 {n1}；按声明算则不会增 ⇒ 假绿）")
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
