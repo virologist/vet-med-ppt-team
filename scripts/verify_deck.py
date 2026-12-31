@@ -115,6 +115,10 @@ _FALLBACK = {
         "image_area_ratio": {"enabled": False, "min": 0.20, "max": 0.50,
                              "max_consecutive_textonly": 3},
         "key_data_source": {"enabled": False, "scope": "paragraph_then_page"},
+        # r34 MICRO-01/02/03：三条新建议级判据（默认启用——报告级、不计门禁）
+        "text_overflow_estimate": {"enabled": True, "overflow_tol": 1.03},
+        "unsafe_animation": {"enabled": True, "allowed_presets": [10]},
+        "low_contrast": {"enabled": True, "contrast_min": 3.0},
     },
 }
 
@@ -1458,6 +1462,212 @@ def _rubric_key_data_source(para_rows, cfg):
     return out
 
 
+# ============ r34 MICRO-01/02/03：三条新建议级（rubric）判据 ============
+# 定位同上（rubric）：**不计 p0/p1/p2、不影响 gate / 退出码**。
+# 来源：r32 四层评审 MICRO-01/02/03；口径移植自 TPA（pptx_measure）同名判据。
+
+def _est_text_width_pt(text, size_pt):
+    """经验字宽（pt）——TPA _Metrics 兜底模型同款：
+    CJK(>0x2E7F) 1em / 空格 .28 / 大写数字 .6 / 小写 .52 / 其他 .35。"""
+    w = 0.0
+    for ch in text:
+        if ord(ch) > 0x2E7F:
+            w += 1.0
+        elif ch == " ":
+            w += 0.28
+        elif ch.isupper() or ch.isdigit():
+            w += 0.60
+        elif ch.isalpha():
+            w += 0.52
+        else:
+            w += 0.35
+    return w * size_pt
+
+
+def _rubric_text_overflow_estimate(visible, cfg):
+    """MICRO-01（建议级）：框内文字溢出估算——所需高度 > 可用高度×容差 ⇒ 条目。
+
+    口径同 TPA pptx_measure.estimate_text_fit：框内边距取 bodyPr（缺省
+    lIns/rIns=91440、tIns/bIns=45720 EMU）；按段落 ≤ 各行 run 字号（解析链同源
+    `_resolve_run_sz`）估算折行数（wrap≠none 时 int(文本宽/可用宽)+1）；行高 1.22em；
+    容差 overflow_tol（默认 1.03）。标题占位符跳过（标题有自己的字号/几何判据）。
+    **建议级**：fix_font 抬字号可能引入溢出 —— 先报告交人复核（标定后再议转正）。
+    """
+    out = []
+    if not cfg.get("enabled"):
+        return out
+    tol = float(cfg.get("overflow_tol", 1.03))
+    for idx, slide in visible:
+        try:
+            shapes = list(slide.shapes)
+        except Exception:
+            continue
+        for shape in shapes:
+            try:
+                if not getattr(shape, "has_text_frame", False):
+                    continue
+                tf = shape.text_frame
+                txt_all = (tf.text or "").strip()
+                if not txt_all:
+                    continue
+                if _shape_is_title_ph(shape):
+                    continue
+                bodyPr = tf._txBody.bodyPr
+                wrap = bodyPr.get("wrap", "square") != "none"
+                l = int(bodyPr.get("lIns", 91440))
+                r_ = int(bodyPr.get("rIns", 91440))
+                t_ = int(bodyPr.get("tIns", 45720))
+                b = int(bodyPr.get("bIns", 45720))
+                avail_w = (shape.width - l - r_) / 12700.0
+                avail_h = (shape.height - t_ - b) / 12700.0
+                if avail_h <= 0 or avail_w <= 0:
+                    continue
+                total_h = 0.0
+                for para in tf.paragraphs:
+                    parts = []
+                    for run in para.runs:
+                        t = run.text or ""
+                        if not t:
+                            continue
+                        try:
+                            sz = _resolve_run_sz(para, run, shape, slide)
+                        except Exception:
+                            sz = None
+                        if sz is not None:
+                            parts.append((t, float(sz)))
+                    if not parts:
+                        continue
+                    p_size = max(s for _, s in parts)
+                    text_w = sum(_est_text_width_pt(t, s) for t, s in parts)
+                    lines = (max(1, int(text_w / max(avail_w, 1.0)) + 1)
+                             if (wrap and text_w > avail_w) else 1)
+                    total_h += lines * p_size * 1.22
+                if total_h > avail_h * tol:
+                    out.append({
+                        "check_id": "text_overflow_estimate", "slide": idx,
+                        "detail": (f"框内文字估算需高 {total_h:.0f}pt > 可用 "
+                                   f"{avail_h:.0f}pt×{tol}（「{txt_all[:12]}…」）"),
+                    })
+            except Exception:
+                continue
+    return out
+
+
+def _rubric_unsafe_animation(visible, cfg):
+    """MICRO-02（建议级）：动画白名单扫描——只许段落淡入（presetID ∈ allowed_presets）。
+
+    口径同 TPA pptx_measure._animation_safety：扫 p:timing 下的 cTn@presetID 集合
+    与危险节点（animRot/animMotion/animScale/animClr/animCmd）、危险 presetClass
+    （path/verb/mediacall）；任一命中 / presetID 不在白名单 ⇒ 条目。
+    """
+    out = []
+    if not cfg.get("enabled"):
+        return out
+    allowed = {str(x) for x in (cfg.get("allowed_presets") or [10])}
+    try:
+        from lxml import etree
+    except Exception:
+        return out
+    for idx, slide in visible:
+        try:
+            timing = slide._element.find(qn("p:timing"))
+        except Exception:
+            continue
+        if timing is None:
+            continue
+        presets = sorted({c.get("presetID") for c in timing.iter(qn("p:cTn"))
+                          if c.get("presetID")})
+        kinds = {etree.QName(c).localname for c in timing.iter() if isinstance(c.tag, str)}
+        unsafe_kinds = kinds & {"animRot", "animMotion", "animScale", "animClr", "animCmd"}
+        classes = ({c.get("presetClass") for c in timing.iter(qn("p:cTn"))}
+                   & {"path", "verb", "mediacall"})
+        bad_presets = [p for p in presets if str(p) not in allowed]
+        if unsafe_kinds or classes or bad_presets:
+            out.append({
+                "check_id": "unsafe_animation", "slide": idx,
+                "detail": (f"非白名单动画：presets={presets}（白名单 {sorted(allowed)}）"
+                           f" unsafe_kinds={sorted(unsafe_kinds)} classes={sorted(classes)}"),
+            })
+    return out
+
+
+def _rel_luminance(hex6):
+    """WCAG 相对亮度；非法 hex → None。"""
+    try:
+        rgb = [int(hex6[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    except Exception:
+        return None
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def _contrast_ratio(c1, c2):
+    """WCAG 对比度（(L1+0.05)/(L2+0.05)）；任一无效 → None。"""
+    l1, l2 = _rel_luminance(c1), _rel_luminance(c2)
+    if l1 is None or l2 is None:
+        return None
+    hi, lo = sorted((l1, l2), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _shape_bg_hex(shape):
+    """文字背后的底色：形状自身纯色填充 > 白（默认模板页底）。"""
+    try:
+        if shape.fill.type is not None and int(shape.fill.type) == 1:   # SOLID
+            rgb = shape.fill.fore_color.rgb
+            if rgb is not None:
+                return str(rgb)
+    except Exception:
+        pass
+    return "FFFFFF"
+
+
+def _rubric_low_contrast(visible, cfg):
+    """MICRO-03（建议级）：文字色 vs 形状底色 对比度 < contrast_min ⇒ 条目。
+
+    简化口径（明示，不臆测）：只判**显式 RGB** 的文字色——主题色/继承色静态
+    不可求值，跳过；底色取形状自身纯色填充，否则白底（默认模板）。阈值默认 3.0
+    （TPA contrast_min 同款；WCAG 大字号 AA 下限）。
+    """
+    out = []
+    if not cfg.get("enabled"):
+        return out
+    cmin = float(cfg.get("contrast_min", 3.0))
+    for idx, slide in visible:
+        try:
+            shapes = list(slide.shapes)
+        except Exception:
+            continue
+        for shape in shapes:
+            try:
+                if not getattr(shape, "has_text_frame", False):
+                    continue
+                txt = (shape.text_frame.text or "").strip()
+                if not txt:
+                    continue
+                bg = _shape_bg_hex(shape)
+                bad = []
+                for para in shape.text_frame.paragraphs:
+                    for run in para.runs:
+                        if not (run.text or "").strip():
+                            continue
+                        c = run.font.color
+                        if c is None or c.type is None or c.rgb is None:
+                            continue        # 主题色/继承色 → 静态不可求，跳过
+                        ratio = _contrast_ratio(str(c.rgb), bg)
+                        if ratio is not None and ratio < cmin:
+                            bad.append((str(c.rgb), round(ratio, 2)))
+                if bad:
+                    out.append({
+                        "check_id": "low_contrast", "slide": idx,
+                        "detail": (f"对比度不足（底色 {bg}）：{sorted(set(bad))[:3]}"
+                                   f" < {cmin}（「{txt[:12]}…」）"),
+                    })
+            except Exception:
+                continue
+    return out
+
+
 def _count_by_level(red, unknown_out=None):
     """把 red 计数按 severity 映射拆成 (p0, p1)；未登记类型名写入 unknown_out（不清零、不落 P0）。
 
@@ -1963,6 +2173,13 @@ def verify(path, hours=3, strict=False, caliber=None, audience=None):
     # v3.24.0：C5 关键数据注明来源（建议级，默认关闭；开关见 visual-rules.yaml#checks）
     if (checks_cfg.get("key_data_source") or {}).get("enabled"):
         rubric += _rubric_key_data_source(para_rows, checks_cfg["key_data_source"])
+    # r34 MICRO-01/02/03：三条新建议级判据（报告级，不计门禁）
+    if (checks_cfg.get("text_overflow_estimate") or {}).get("enabled"):
+        rubric += _rubric_text_overflow_estimate(visible, checks_cfg["text_overflow_estimate"])
+    if (checks_cfg.get("unsafe_animation") or {}).get("enabled"):
+        rubric += _rubric_unsafe_animation(visible, checks_cfg["unsafe_animation"])
+    if (checks_cfg.get("low_contrast") or {}).get("enabled"):
+        rubric += _rubric_low_contrast(visible, checks_cfg["low_contrast"])
 
     # v3.16.0：课时标准缺失/空表进 P3 明示队列——不阻断，但不可能被读成"达标"
     p3 = (stats["unknown_font"] + stats["parse_errors"] + stats["bleed_decor"]

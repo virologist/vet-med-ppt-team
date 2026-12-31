@@ -1484,5 +1484,132 @@ class TestAutofitRenderScale(unittest.TestCase):
 
 
 
+class TestMicroRubricChecksR34(unittest.TestCase):
+    """r34 MICRO-01/02/03：verify_deck 新增三条**建议级**（rubric）判据。
+
+    定位：报告级（rubric）——不计 p0/p1/p2、不影响 gate/退出码；
+    标定后再议转正（与既有 rubric 检查同口径）。
+      MICRO-01 text_overflow_estimate：框内文字高度估算超框 ⇒ 条目
+      MICRO-02 unsafe_animation：p:timing 非白名单动画（presetID∉白名单 / 危险节点）⇒ 条目
+      MICRO-03 low_contrast：显式 RGB 文字色 vs 形状底色对比度 < contrast_min ⇒ 条目
+    """
+
+    def _box_slide(self, text, w=1.0, h=0.3, pt=18.0, color=None, fill=None):
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        box = s.shapes.add_textbox(Inches(0.5), Inches(0.5), Inches(w), Inches(h))
+        r = box.text_frame.paragraphs[0].add_run()
+        r.text = text
+        r.font.size = Pt(pt)
+        if color:
+            from pptx.dml.color import RGBColor
+            r.font.color.rgb = RGBColor.from_string(color)
+        if fill:
+            from pptx.dml.color import RGBColor
+            box.fill.solid()
+            box.fill.fore_color.rgb = RGBColor.from_string(fill)
+        return prs, s
+
+    # ---------- MICRO-01 text_overflow_estimate ----------
+    def test_M1_overflow_hit(self):
+        _prs, s = self._box_slide("本" * 40, w=1.0, h=0.3, pt=18.0)
+        out = vd._rubric_text_overflow_estimate([(1, s)],
+                                                {"enabled": True, "overflow_tol": 1.03})
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["check_id"], "text_overflow_estimate")
+        self.assertEqual(out[0]["slide"], 1)
+
+    def test_M1_overflow_no_hit_when_fits(self):
+        _prs, s = self._box_slide("短文本", w=6.0, h=3.0, pt=18.0)
+        out = vd._rubric_text_overflow_estimate([(1, s)],
+                                                {"enabled": True, "overflow_tol": 1.03})
+        self.assertEqual(out, [])
+
+    def test_M1_overflow_disabled(self):
+        _prs, s = self._box_slide("本" * 40, w=1.0, h=0.3, pt=18.0)
+        self.assertEqual(vd._rubric_text_overflow_estimate([(1, s)], {"enabled": False}), [])
+
+    # ---------- MICRO-02 unsafe_animation ----------
+    def _anim_slide(self, presets, extra_tag=None, preset_class=None):
+        from lxml import etree
+        from pptx.oxml.ns import qn
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        timing = etree.SubElement(s._element, qn("p:timing"))
+        for i, pid in enumerate(presets, start=1):
+            c = etree.SubElement(timing, qn("p:cTn"))
+            c.set("id", str(i))
+            if pid is not None:
+                c.set("presetID", str(pid))
+            if preset_class:
+                c.set("presetClass", preset_class)
+        if extra_tag:
+            etree.SubElement(timing, qn("p:" + extra_tag))
+        return prs, s
+
+    def test_M2_allowed_fade_in_no_entry(self):
+        _prs, s = self._anim_slide([10])
+        out = vd._rubric_unsafe_animation([(1, s)], {"enabled": True, "allowed_presets": [10]})
+        self.assertEqual(out, [], "presetID=10（段落淡入）在白名单内 ⇒ 不得出条目")
+
+    def test_M2_bad_preset_entry(self):
+        _prs, s = self._anim_slide([2])
+        out = vd._rubric_unsafe_animation([(1, s)], {"enabled": True, "allowed_presets": [10]})
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["check_id"], "unsafe_animation")
+        self.assertIn("2", out[0]["detail"])
+
+    def test_M2_unsafe_kind_entry(self):
+        _prs, s = self._anim_slide([10], extra_tag="animRot")
+        out = vd._rubric_unsafe_animation([(1, s)], {"enabled": True, "allowed_presets": [10]})
+        self.assertEqual(len(out), 1, "animRot 属危险动画节点 ⇒ 即便 presetID 合规也要出条目")
+
+    def test_M2_disabled(self):
+        _prs, s = self._anim_slide([2])
+        self.assertEqual(vd._rubric_unsafe_animation([(1, s)], {"enabled": False}), [])
+
+    # ---------- MICRO-03 low_contrast ----------
+    def test_M3_low_contrast_entry(self):
+        _prs, s = self._box_slide("对比度不足的文字", w=4.0, h=1.0, pt=18.0,
+                                  color="333333", fill="1F2937")
+        out = vd._rubric_low_contrast([(1, s)], {"enabled": True, "contrast_min": 3.0})
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["check_id"], "low_contrast")
+
+    def test_M3_high_contrast_no_entry(self):
+        _prs, s = self._box_slide("黑字白底", w=4.0, h=1.0, pt=18.0, color="000000")
+        out = vd._rubric_low_contrast([(1, s)], {"enabled": True, "contrast_min": 3.0})
+        self.assertEqual(out, [])
+
+    def test_M3_disabled(self):
+        _prs, s = self._box_slide("对比度不足的文字", w=4.0, h=1.0, pt=18.0,
+                                  color="333333", fill="1F2937")
+        self.assertEqual(vd._rubric_low_contrast([(1, s)], {"enabled": False}), [])
+
+    # ---------- 集成：vd.verify() 真接线 + 建议级不改门禁 ----------
+    def test_M4_verify_wires_rubric_and_gate_unchanged(self):
+        import tempfile
+        prs, _s = self._box_slide("本" * 40, w=1.0, h=0.3, pt=18.0,
+                                  color="333333", fill="1F2937")
+        p = os.path.join(tempfile.mkdtemp(), "m4_rubric.pptx")
+        prs.save(p)
+        r_on = vd.verify(p, hours=1, caliber="single-ppt")
+        ids = {e["check_id"] for e in (r_on.get("rubric") or [])}
+        self.assertIn("text_overflow_estimate", ids)
+        self.assertIn("low_contrast", ids)
+        saved = {k: dict(v) for k, v in vd.THRESHOLD["checks"].items()}
+        try:
+            for k in ("text_overflow_estimate", "unsafe_animation", "low_contrast"):
+                vd.THRESHOLD["checks"][k]["enabled"] = False
+            r_off = vd.verify(p, hours=1, caliber="single-ppt")
+        finally:
+            vd.THRESHOLD["checks"] = saved
+        self.assertEqual(r_off.get("rubric") or [], [], "关闭后不得产条目")
+        self.assertEqual(r_off["gate"].get("p0"), r_on["gate"].get("p0"),
+                         "建议级不得改变 gate p0")
+        self.assertEqual(r_off["gate"].get("p1"), r_on["gate"].get("p1"),
+                         "建议级不得改变 gate p1")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

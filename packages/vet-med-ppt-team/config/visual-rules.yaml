@@ -262,6 +262,17 @@ checks:
     #   紧判命中 0/14 —— 裸 4 位数字会把段落里的**指标数字本身**误当年份 ⇒ 假阳性。
     #   故年份必须带"年"字（`19xx年`/`20xx年`），标准号须带"标准/GB"。
     scope: paragraph_then_page          # 来源作用域：先同段落，再回退同页
+  # ── r34 MICRO-01/02/03（建议级 rubric，报告级：不计 p0/p1/p2、不影响 gate/退出码）──
+  #    口径移植自 TPA（pptx_measure）同名判据；默认启用（建议级本身不阻断，标定后再议转正）
+  text_overflow_estimate:            # MICRO-01：框内文字溢出估算（need_h > avail_h × tol）
+    enabled: true
+    overflow_tol: 1.03               # 容差（与 TPA estimate_text_fit 同款 1.03）
+  unsafe_animation:                  # MICRO-02：动画白名单（TPA 红线5：只许段落淡入 presetID=10）
+    enabled: true
+    allowed_presets: [10]            # cTn@presetID 白名单（数组：允许的全部 presetID）
+  low_contrast:                      # MICRO-03：文字色 vs 形状底色 对比度（WCAG）
+    enabled: true
+    contrast_min: 3.0                # 对比度下限（TPA contrast_min 同款；WCAG 大字号 AA）
 
 # ── 叠加层注入规范（v2.0.0 新增，防"A轨加框制造红灯"——09-26 实测 486 处重叠 + 8pt 钩子教训）──
 # 消费方：A轨批量注入脚本前置断言 + 屠明熙抽样复核 + 郅作基门禁
