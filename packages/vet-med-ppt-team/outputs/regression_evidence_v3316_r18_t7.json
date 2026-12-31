@@ -3,77 +3,77 @@
     {
       "suite": "test_harness",
       "rc": 0,
-      "duration_s": 17.6
+      "duration_s": 16.4
     },
     {
       "suite": "test_five_gates",
       "rc": 0,
-      "duration_s": 3.2
+      "duration_s": 3.5
     },
     {
       "suite": "test_dead_config_disposition",
       "rc": 0,
-      "duration_s": 16.9
+      "duration_s": 14.8
     },
     {
       "suite": "test_inspection_zone_registry_red",
       "rc": 0,
-      "duration_s": 23.0
+      "duration_s": 25.7
     },
     {
       "suite": "test_arch_drift",
       "rc": 0,
-      "duration_s": 4.0
+      "duration_s": 4.4
     },
     {
       "suite": "test_domain_pack",
       "rc": 0,
-      "duration_s": 4.7
+      "duration_s": 3.3
     },
     {
       "suite": "test_deck_surgery",
       "rc": 0,
-      "duration_s": 0.9
+      "duration_s": 0.7
     },
     {
       "suite": "test_cc_capability_probe",
       "rc": 0,
-      "duration_s": 1.0
+      "duration_s": 0.5
     },
     {
       "suite": "test_audit_evidence_gate",
       "rc": 0,
-      "duration_s": 0.2
+      "duration_s": 0.1
     },
     {
       "suite": "test_batch_pre_edit",
       "rc": 0,
-      "duration_s": 0.6
+      "duration_s": 0.3
     },
     {
       "suite": "test_tpa_contract",
       "rc": 0,
-      "duration_s": 0.2
+      "duration_s": 0.1
     },
     {
       "suite": "test_mirror_sync",
       "rc": 0,
-      "duration_s": 2.5
+      "duration_s": 1.7
     },
     {
       "suite": "test_verify_deck",
       "rc": 0,
-      "duration_s": 6.7
+      "duration_s": 6.6
     },
     {
       "suite": "test_postwrite_gate_hook",
       "rc": 0,
-      "duration_s": 5.9
+      "duration_s": 6.4
     },
     {
       "suite": "test_loop_contract",
       "rc": 0,
-      "duration_s": 2.7
+      "duration_s": 2.8
     },
     {
       "suite": "test_host_broker_resilience",
@@ -82,11 +82,11 @@
     },
     {
       "suite": "ensure_settings",
-      "rc": 1,
-      "duration_s": 2.3
+      "rc": 0,
+      "duration_s": 2.4
     }
   ],
-  "generated_at": "2026-12-31T08:32:11",
+  "generated_at": "2026-12-31T08:34:30",
   "pkgs_root": "/Users/biodog/Library/CloudStorage/OneDrive-Personal/GPT/Claude/vet-med-ppt-team",
   "batch_id": "b1798677021",
   "start_commit": "be126d6"
