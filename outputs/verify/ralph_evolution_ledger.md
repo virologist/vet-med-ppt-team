@@ -1618,3 +1618,55 @@ r13 前置门数字（477 份模拟）：2 份新增共 153 条 P0。r16 落地�
 #### 挂账
 - `scan_federation_shims` 文件未 close ⇒ ResourceWarning（P3）；`smart-textbook-team` vendor 漂移
   （他包治理，本仓无权）；工作区还有 `research-orchestration-team` 包（G5 提示渠道实证）。
+
+### 第 21 轮补充｜2026-12-31（r21：normAutofit/fontScale 渲染层建模——r16 探针 A 假绿向量封堵）
+
+用户指令（2026-12-31 09:43）：「先做 normAutofit/fontScale 渲染层建模」。
+批次 **b1798681447**（声明 5 文件：verify_deck / test_verify_deck / deck_surgery /
+test_deck_surgery / CHANGELOG）。
+
+#### 架构裁定（r16 挂账项的落地设计）
+
+**渲染缩排是判定前最后一层系数，不折进 `_resolve_run_sz` 解析链**——解析链保持
+「声明字号」语义，deck_surgery 修复器共用解析链；若折进解析链，fixer 会把声明
+抬到下限而缩排系数依旧 ⇒ 渲染不动 ⇒ **假修复**（比盲区更危险）。fixer 对
+「声明达标但渲染压线」如实记 `font_autofit_shrunken` 进 unresolved，不盲抬。
+
+#### 实现（TDD：RED 8 failed → GREEN 74+45 全过）
+
+- `verify_deck._render_scale(shape)`：读 `a:bodyPr/a:normAutofit@fontScale`（千分值），
+  缺失/非法/≤0/100% ⇒ 1.0。
+- 判定点接入四处：run 级主路径、兜底 min 路径、受众可读性两处——按**渲染字号**比对；
+  缩排路径 detail 写明「声明×缩排 ⇒ 渲染 < 阈值」。
+- `stats.autofit_shrunken`（可观测性）+ CLI 可见性行（仿 JD-F1 先例）。
+- `deck_surgery.fix_font` T20：`font_autofit_shrunken` 不盲抬，修复属版式决策交人工。
+
+#### 481 份全量双通道实测（旧链 HEAD 337d676 vs 新链，只读）
+
+- measured **481/481**、errors **0**（双通道）。
+- **autofit_shrunken>0 deck 151 份**（31%）；判定变化 deck **24 份，全部可归因缩排**
+  （**非缩排漂移=0**——无缩排 deck 330 份判定与旧链逐字段一致）。
+- **p0 上升 deck 11 份共 +924 条**（`[精]猪样品采集.pptx` +607/af=1416、
+  `禽病毒性关节炎.pptx` +143、`免疫系统的组织1.pptx` +100、其余 8 份 ≤39）；
+  **p0 下降 0**。924 条 = 真实可读性问题浮出（声明达标、渲染被缩排压线，旧链静默放行）。
+- 证据：`outputs/pregate_af_r21.json`。
+
+#### 挂账（未动）
+
+- **批量放宽缩排**（重度缩排模板课件的版式修复，如 af=1416 采样课）：属版式决策，
+  需屠明熙判据支持后另行立项——本轮只有检测与如实计数，无修复动作。
+- ENS-F4 镜像提交态三漏检（r17 记）；`scan_federation_shims` ResourceWarning（r20 记）；
+  `smart-textbook-team` vendor 漂移（他包治理）；HAR 组自检员遗留四项；豁免清单双源无漂移守卫。
+
+#### 收批记录（r21）
+
+- 批次 **b1798681447**（start_commit `337d676`，声明 5 文件）→ **closed=confirmed**
+  （confirmed_reason=`evidence_ok`，closed_at `2026-12-31T13:53:51`）。
+- 17 套件收批回归 **17/17 rc=0**（batch `b1798681447` / start `337d676` /
+  generated_at `2026-12-31T13:53:37`，批次绑定核验通过）；收批回归明细已入
+  `regression_verified`（17 项逐套件 rc/duration）。
+- 全量体检 rc=0「✅ 全部通过，可发布」（第 7 项大网 **72/72** rc=0，版本位 15 处一致 3.31.6，
+  481 份双通道实测 + 归档见前节）。
+- 证据归档（根+镜像成对）：`outputs/pregate_af_r21.json`、
+  `outputs/regression_evidence_v3316_r21_autofit.json`。
+- 版本位：**3.31.6 不变**（遵 r12 先例不打新 tag）。
