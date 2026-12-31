@@ -2209,3 +2209,28 @@ closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
   `outputs/regression_evidence_v3316_r34_micro.json`。版本位 **3.31.6 不变**。
 - **挂账队列**：r34 后未清 P1：MESO-02（开批/收批接口手工）；未清 P2：MACRO-03、
   MICRO-04/05、ATOM-03/04/05、MESO-05。
+
+#### r35 施工记录（2026-12-31，挂账队列：MESO-02 主体清偿；批次 b1798729104 / start 626c5ab）
+
+用户指令：「下一轮继续，按挂账队列推进，继续推进，直到你无法继续推进…」——r34 后唯一
+未清 P1 = MESO-02（批次接口手工）。
+
+- **落地**（见 CHANGELOG r35）：① batch 动作 JSON 统一顶层 `batch_id`（str；既有
+  `batch` 原样保留）——open/extend/close 成功与失败路径 + gc drop-open 错误 +
+  batch-status；② `run_regression.resolve_batch_binding`：缺 `--batch/--start-commit`
+  时从 loopA_state 唯一 open 批次派生，0 个或多个 ⇒ rc=2 拒绝（手拼哈希通道收口）；
+  ③ batch-close 未给 `--regression` 但给 `--regression-evidence` ⇒ 由证据 suites
+  派生名单（仍经 regression_check + 证据双向校验）；④ round-close 辅助未做 → P2。
+- **TDD**：T6R7 RED→GREEN；TEV11 RED→GREEN；TEV12 GREEN（① 已先行实现）；
+  b19 36 passed、loop_contract 108、test_harness 43、batch_extend_and_scope 13、
+  b21 12、b23 22、batch_pre_edit 5。
+- **过程如实**：本批 **先改文件后补开批次**（batch b1798729104）——pre_edit_snapshot
+  为 dirty 态（worktree_blob 非空）。教训：开工前先 batch-open（本轮违规自记）。
+- **验证**：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip（batch
+  b1798729104 / start 626c5ab / generated_at 2026-12-31T23:03:00）；镜像 --confirm
+  零差异；缓存同步；agents sha256 一致。
+- **收批记录（r35）**：批次 **b1798729104**（start_commit `626c5ab`，声明 5 文件）→
+  closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
+  `outputs/regression_evidence_v3316_r35_meso02.json`。版本位 **3.31.6 不变**。
+- **挂账队列**：r35 后未清 P1：**无**；未清 P2：MACRO-03、MICRO-04/05、ATOM-03/04/05、
+  MESO-05、MESO-02④（round-close 辅助）。

@@ -7883,3 +7883,35 @@ CHANGELOG.md）。
 #### 挂账队列（r34 后）
 - 未清 P1：MESO-02（开批/收批接口手工）。
 - 未清 P2：MACRO-03、MICRO-04/05、ATOM-03/04/05、MESO-05。
+
+### r35（2026-12-31，挂账队列：MESO-02 清偿——批次输出契约统一 + 批次归属自动派生）
+
+批次 `b1798729104`（start_commit `626c5ab`，声明 5 文件：scripts/harness.py、
+.workbuddy/run_regression.py、scripts/test_batch_gate_b19.py、
+scripts/test_loop_contract.py、CHANGELOG.md）。
+
+#### Fixed（MESO-02 主体：①②③ 落地；④ round-close 辅助转 P2）
+- **① 顶层 batch_id**：batch 动作 JSON（open/extend/close 成功与各失败路径 +
+  gc drop-open 错误 + batch-status）统一带顶层稳定键 `batch_id`（str）；既有 `batch`
+  对象/字符串原样保留（向后兼容）——消除 r30「键嵌套误读 batch → None → 重试误开批」
+  这一手工解析坑。
+- **② run_regression 自动派生批次归属**：新增 `resolve_batch_binding(batch_id,
+  start_commit, state_path)`——两者都给 ⇒ 原样；只给 batch ⇒ 补该批 start_commit；
+  都不给 ⇒ 从 loopA_state 取唯一 open 批次（未 closed 且未 abandoned）派生；
+  0 个或多个 ⇒ rc=2 拒绝（不绑错批）。「手拼哈希」通道收口（r27 M-06 教训）。
+- **③ batch-close 由证据派生回归名单**：未给 `--regression` 但给了
+  `--regression-evidence` ⇒ 由证据 suites 派生声明名单（仍经 regression_check +
+  证据双向校验，不放松）。
+- ④（round-close 单动作辅助）未做，转 P2 挂账。
+
+#### Verified（验证）
+- TDD：T6R7（resolve_batch_binding 5 断言）RED→GREEN；TEV11（证据派生名单 +
+  缺项仍被 regression_incomplete 拒）RED→GREEN；TEV12（batch_id 成功/失败路径）
+  GREEN；test_batch_gate_b19 36 passed、test_loop_contract 108 passed、
+  test_harness 43、test_batch_extend_and_scope 13、b21 12、b23 22、batch_pre_edit 5。
+- 体检/回归：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip
+  （batch `b1798729104` / start `626c5ab` / generated_at `2026-12-31T23:03:00`）。
+
+#### 挂账队列（r35 后）
+- 未清 P1：无（MESO-02 主体清偿；④ 转 P2）。
+- 未清 P2：MACRO-03、MICRO-04/05、ATOM-03/04/05、MESO-05、MESO-02④。
