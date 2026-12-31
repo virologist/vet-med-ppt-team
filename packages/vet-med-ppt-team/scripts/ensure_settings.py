@@ -1283,6 +1283,16 @@ def check_doc_implementation_drift(expert_dir):
 
 #: 联邦 shim 巡检的**当前版本契约**（声明字符串才是契约，行数会随实现微调）。
 FEDERATION_SHIM_STANDARD = "v3.4.2 P0-1"
+
+# r29：开发布局下联邦 core 不在包根兄弟目录 ⇒ [13] 补 marketplace 真源候选根。
+#   病灶：此前整项 SKIP ⇒ 本仓 vendor 落后联邦真源（P1-4，2026-12-11）41 行无人报
+#   ——r20「smart-textbook-team vendor 漂移」判读方向反了（对方 = 真源逐字节一致
+#   a52672…，真正落后的是本仓 9b73cd…），盲区根源就是这条 SKIP。
+#   候选根存在且 core 文件存在才启用；都没有 ⇒ 保持诚实 SKIP（git/CI 态不误报）。
+#   测试经 monkeypatch 此常量做沙盒（G12/G12b）。
+_FEDERATION_MARKETPLACE_ROOTS = (
+    "~/.workbuddy/plugins/marketplaces/my-experts/plugins",
+)
 #: 上一版声明（= 未跟升的标志）。
 FEDERATION_SHIM_LEGACY = "v3.4.1 R9"
 #: shim 头部扫描行数（声明在文件头 docstring 里，40 行足够覆盖）。
@@ -1493,11 +1503,26 @@ def check_federation_sync(expert_dir, extra_skip=()):
     """
     plugins_root = os.path.dirname(os.path.abspath(expert_dir))
     core = os.path.join(plugins_root, "shared-core", "assemble_spawn_prompt.py")
+    if not os.path.isfile(core):
+        # 只切**真源**（core），plugins_root 保持 expert_dir 所属联邦（兄弟包集合）
+        # ——切错会把安装态包当扫描对象、开发联邦反而漏扫（r29 首版实测踩坑）。
+        for _cand_root in _FEDERATION_MARKETPLACE_ROOTS:
+            _cand_dir = os.path.expanduser(_cand_root)
+            _cand = os.path.join(_cand_dir, "shared-core",
+                                 "assemble_spawn_prompt.py")
+            if os.path.isfile(_cand):
+                core = _cand
+                break
     if not os.path.isdir(plugins_root) or not os.path.isfile(core):
         print(f"[13/{N}] – 联邦 plugins/shared-core 不存在（非安装态），跳过")
         return 0
     rows, stale, drift = scan_federation_shims(
         plugins_root, core, federation_skip_set(extra_skip))
+    if not rows:
+        # r29：候选真源命中但包集合为空（开发目录无兄弟包/空联邦）⇒ 诚实跳过
+        # ——「0 包一致」与「无可扫」语义不同（S1 场景：不误报、不冒充扫描）。
+        print(f"[13/{N}] – 联邦范围内无包可扫（plugins_root 下无包目录）——跳过")
+        return 0
     if stale or drift:
         print(f"[13/{N}] ⚠ 联邦同步有缺口：{len(stale)} 包 shim 未跟升 "
               f"{FEDERATION_SHIM_STANDARD}、{len(drift)} 包 vendor 漂移")

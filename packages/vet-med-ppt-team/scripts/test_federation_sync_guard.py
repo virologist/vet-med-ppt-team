@@ -475,6 +475,64 @@ class TestFederationSyncGuard(unittest.TestCase):
         self.assertEqual(stale_restored, [],
                          "复原声明后仍报滞后——判据不是由声明驱动的")
 
+    # ── G12（r29）：开发布局 marketplace 真源候选——跳过变真扫 ─────────
+    # 病灶：check_federation_sync 的 plugins_root = dirname(expert_dir)——开发布局
+    # （兄弟目录无 shared-core）⇒ 整项 SKIP。r29 核验实锤：本仓 vendor 落后联邦
+    # 真源（P1-4，2026-12-11）41 行无人报——r20「smart-textbook-team vendor 漂移」
+    # 判读方向反了：对方 = 真源逐字节一致（零漂移），落后的是本仓自己。
+    # 修法：core 单独取 marketplace 候选（plugins_root 保持开发联邦）；
+    # monkeypatch 候选根常量做沙盒，不碰本机 ~/.workbuddy 真实态。
+    def test_G12_dev_layout_marketplace_fallback_core_resolved_and_scanned(self):
+        """G12：开发布局（兄弟目录无 shared-core）+ marketplace 候选根有真源 ⇒
+        入口不得 SKIP——用候选真源扫开发联邦，R9 声明判 stale（rc=1）。"""
+        dev_root = Path(tempfile.mkdtemp(prefix="vetmed-fed-dev-"))
+        self.addCleanup(shutil.rmtree, dev_root, ignore_errors=True)
+        # 开发联邦：expert_dir 的兄弟目录下两个包（R9 过期 + P0-1 达标）
+        for name, body in (("vet-med-ppt-team", _SHIM_R9),
+                           ("smart-textbook-team", _SHIM_P01)):
+            d = dev_root / name / "scripts"
+            d.mkdir(parents=True)
+            (d / "assemble_spawn_prompt.py").write_text(body, encoding="utf-8")
+        expert_dir = dev_root / "vet-med-ppt-team"
+        # marketplace 候选根：只有真源，无任何包（钉死「只切 core 不切包集合」）
+        mp_root = dev_root / "mp"
+        (mp_root / "shared-core").mkdir(parents=True)
+        (mp_root / "shared-core" / "assemble_spawn_prompt.py").write_text(
+            _CORE_BODY, encoding="utf-8")
+        orig = getattr(self.es, "_FEDERATION_MARKETPLACE_ROOTS", None)
+        self.es._FEDERATION_MARKETPLACE_ROOTS = [str(mp_root)]
+        self.addCleanup(setattr, self.es, "_FEDERATION_MARKETPLACE_ROOTS", orig)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = self.es.check_federation_sync(str(expert_dir))
+        out = buf.getvalue()
+        self.assertNotIn("不存在（非安装态），跳过", out,
+                         "marketplace 真源存在却仍 SKIP——候选序未生效（盲区未修）:\n"
+                         + out[:300])
+        self.assertNotIn("无包可扫", out,
+                         "开发联邦有包却被当空联邦跳过——包集合被候选根误切:\n" + out[:300])
+        self.assertIn("vet-med-ppt-team", out, "开发联邦的自身包未被扫描")
+        self.assertIn("smart-textbook-team", out, "开发联邦的兄弟包未被扫描")
+        self.assertEqual(rc, 1,
+                         f"R9 声明的包必须被判 stale（rc=1）——实得 rc={rc}:\n" + out[:300])
+        self.assertIn("未跟升", out, "展示行未标出「未跟升」——运维无处置指引")
+
+    def test_G12b_no_marketplace_core_still_skips_honestly(self):
+        """G12b 反向：候选根也没有真源 ⇒ 保持诚实 SKIP（rc=0，git/CI 态不误报）。"""
+        dev_root = Path(tempfile.mkdtemp(prefix="vetmed-fed-dev2-"))
+        self.addCleanup(shutil.rmtree, dev_root, ignore_errors=True)
+        expert_dir = dev_root / "vet-med-ppt-team"
+        expert_dir.mkdir()
+        orig = getattr(self.es, "_FEDERATION_MARKETPLACE_ROOTS", None)
+        self.es._FEDERATION_MARKETPLACE_ROOTS = [str(dev_root / "nonexistent-mp")]
+        self.addCleanup(setattr, self.es, "_FEDERATION_MARKETPLACE_ROOTS", orig)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = self.es.check_federation_sync(str(expert_dir))
+        self.assertEqual(rc, 0, "候选根无真源仍判红 ⇒ git/CI 态误报")
+        self.assertIn("不存在（非安装态），跳过", buf.getvalue(),
+                      "SKIP 语义丢失——宽容设计被破坏")
+
     # ── G11（r23）：扫描不得遗留未关闭文件句柄（ResourceWarning=0）─────
     def test_G11_no_unclosed_file_handles(self):
         """G11（r23 卫生）：`scan_federation_shims` 扫描过程不得遗留未关闭句柄。
