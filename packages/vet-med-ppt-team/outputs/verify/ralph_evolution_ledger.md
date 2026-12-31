@@ -2341,3 +2341,12 @@ MICRO-04/05（r37）、ATOM-03（r38）、ATOM-04（r36）、ATOM-05（r39）。
   （顶层 batch_id + run_regression 自动派生 + batch-close 证据派生回归名单）；history
   压缩（history_keep 200 + archived_history）+ batch_history_keep 消费修复。
 - 版本位全程 **3.31.6 不变**；工作区 clean；HEAD=origin/main=`4df31c0`。
+
+#### r42 审计微修（2027-01-01，批次 b1798760672 / start 0f1401c）
+
+- `/wizard` 审计轮（低 Token 全盘盘点）低风险直接修 1 项：README 外部依赖段补
+  **必需 skill** `teaching-pptx-architect`（tpa，探针 REQUIRED_SKILLS）+
+  首段成员口径补全（六人课件层 + 2 名源码层 = 8 角色）。
+- 体检 28 项 rc=0；回归 17/17 rc=0（batch b1798760672 / start 0f1401c / generated_at
+  2027-01-01T07:50:02）；证据 `outputs/regression_evidence_v3316_r42_readme.json`。
+- 其余审计发现（清理类/需裁定类）列入审计报告「待批准清单」，未动。

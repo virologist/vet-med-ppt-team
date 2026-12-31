@@ -8034,3 +8034,20 @@ scripts/test_loop_contract.py、references/inspection-zones.yaml、CHANGELOG.md�
 
 #### 挂账队列（r40 后）
 - 未清 P2：MESO-02④（round-close 辅助，评估后 WONTFIX/建议级）。
+
+### r42（2027-01-01，审计微修：README 外部依赖/成员口径补全）
+
+批次 `b1798760672`（start_commit `0f1401c`，声明 2 文件：README.md、CHANGELOG.md）。
+
+#### Fixed（低风险文档微修）
+- **README 外部依赖段补必需 skill**：`teaching-pptx-architect`（tpa）为探针
+  `scripts/cc_capability_probe.py` 的 REQUIRED_SKILLS（缺失即阻塞 rc=3），原 README
+  外部依赖段只列了非必需 `teaching-ppt-studio` ⇒ 补齐一行并指向
+  `references/tpa-integration.md`。
+- **README 首段成员口径**：「六人专家团」补全为「六人课件层专家团（…；源码层另设
+  2 名：code-auditor / code-wright，共 8 个角色）」——与同文结构清单「课件层 6 +
+  源码层 2」及 agents/ 8 份一致。
+
+#### Verified（验证）
+- 全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip
+  （batch `b1798760672` / start `0f1401c` / generated_at `2027-01-01T07:50:02`）。
