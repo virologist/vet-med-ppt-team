@@ -171,6 +171,51 @@ def _run_unittest_suite(name):
     tail = [l for l in out.strip().splitlines() if l.strip()]
     return rc, dur, (tail[-1][:200] if tail else "")
 
+
+def split_regression_suites(all_suites, serial_names):
+    """按 yaml 串行豁免清单分组 ⇒ (serial_group, parallel_group)（**纯函数**）。
+
+    r33 MESO-03：回归套件此前 17 个全串行（102.2s）——其中 16 个 test 套件与体检
+    [7] 的 72 套件同源（重复跑）。现复用 `ensure_settings` 的 yaml 配置 helper：
+      · `regression_serial_suites` 豁免项（共享态套件绝不并发）→ 串行组；
+      · `ensure_settings`（BODY_CHECK）恒串行（体检自身读包级状态）；
+      · 其余 → 并行组（ThreadPoolExecutor，max_workers=regression_parallel_jobs）。
+    两组按输入序、并集 == 输入（不丢不重）。
+    """
+    ser = {str(x) for x in (serial_names or [])}
+    serial = [n for n in all_suites if (n + ".py") in ser or n == BODY_CHECK]
+    serial_set = set(serial)
+    par = [n for n in all_suites if n not in serial_set]
+    return serial, par
+
+
+def _collect_suites(all_suites, jobs, serial_names, runner, on_result):
+    """调度执行套件（r33 MESO-03）：jobs>1 时串行组先行、并行组走线程池。
+
+    runner(name) -> (rc, duration_s, tail)；on_result(name, rc, duration_s, tail) 每完成一个回调一次。
+    jobs<=1 ⇒ 旧行为：按 all_suites 原序全串行。
+    """
+    def _emit(name):
+        rc, dur, tail = runner(name)
+        if on_result is not None:
+            on_result(name, rc, dur, tail)
+
+    if jobs <= 1:
+        for n in all_suites:
+            _emit(n)
+        return
+    serial_group, par_group = split_regression_suites(all_suites, serial_names)
+    for n in serial_group:
+        _emit(n)
+    if not par_group:
+        return
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    with ThreadPoolExecutor(max_workers=max(1, int(jobs))) as ex:
+        futs = [ex.submit(_emit, n) for n in par_group]
+        for f in as_completed(futs):
+            f.result()
+
+
 def main():
     # v3.31.4 方案A（B1.2）：收批次归属（可选；收批时证据必须带，否则被
     # _regression_evidence_verdict 以 evidence_missing_batch_binding 拒收）。
@@ -216,18 +261,39 @@ def main():
             except OSError:
                 pass
 
-    for i, name in enumerate(all_suites, 1):
-        rc, dur, tail = _run_unittest_suite(name)
-        rec = {"suite": name, "rc": rc, "duration_s": dur}
-        results.append(rec)
-        # 逐个落盘 ⇒ 中途被打断也不丢已完成结果
-        # ⚠ 落盘失败**不得**中断回归（OneDrive/限流下写文件可能失败）
-        try:
-            with open(PARTIAL, "w", encoding="utf-8") as f:
-                json.dump({"suites": results}, f, ensure_ascii=False, indent=2)
-        except OSError as _e:
-            print(f"⚠ partial 落盘失败（{_e!r}）——继续跑", flush=True)
-        _log(f"[{i}/{len(all_suites)}] {name}: rc={rc} {dur}s | {tail[:90]}")
+    # r33 MESO-03：并行化（复用 ensure_settings 的 yaml 配置 helper）
+    try:
+        from ensure_settings import (load_regression_parallel_jobs,
+                                      load_regression_serial_suites)
+        jobs, _jobs_src = load_regression_parallel_jobs(PKG)
+        serial_names, _ser_src = load_regression_serial_suites(PKG)
+    except Exception as _e:      # 读配置失败 ⇒ 回退旧行为全串行（宁可慢不可错）
+        jobs, serial_names = 1, []
+        _log(f"[r33] 并行配置读取失败（{_e!r}）——回退全串行")
+    else:
+        if jobs > 1:
+            _log(f"[r33] 回归并行度 {jobs}（来源 {_jobs_src}）· 串行豁免 {len(serial_names)} 个")
+
+    import threading
+    _lock = threading.Lock()
+
+    def _on_result(name, rc, dur, tail):
+        with _lock:
+            results.append({"suite": name, "rc": rc, "duration_s": dur})
+            # 逐个落盘 ⇒ 中途被打断也不丢已完成结果
+            # ⚠ 落盘失败**不得**中断回归（OneDrive/限流下写文件可能失败）
+            try:
+                with open(PARTIAL, "w", encoding="utf-8") as f:
+                    json.dump({"suites": results}, f, ensure_ascii=False, indent=2)
+            except OSError as _e:
+                print(f"⚠ partial 落盘失败（{_e!r}）——继续跑", flush=True)
+            _log(f"[{len(results)}/{len(all_suites)}] {name}: rc={rc} {dur}s | {tail[:90]}")
+
+    _collect_suites(all_suites, jobs, serial_names, _run_unittest_suite, _on_result)
+    if jobs > 1:
+        # 并行完成序 ≠ 报告序 ⇒ 按 all_suites 原序恢复（证据 schema 不变）
+        _order = {n: i for i, n in enumerate(all_suites)}
+        results.sort(key=lambda r: _order[r["suite"]])
     if logf is not None:
         logf.close()
 

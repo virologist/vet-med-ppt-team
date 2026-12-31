@@ -1557,6 +1557,57 @@ class TestT6RosterSync(_Base):
             self.assertTrue(os.path.isfile(p),
                             f"名单里的 {name} 在 scripts/ 下没有对应文件：{p}")
 
+    # ── r33 MESO-03：run_regression 并行化（复用 ensure_settings 的 yaml 配置 helper）──
+
+    def _serial_suites(self):
+        with open(HARNESS_YAML, encoding="utf-8") as f:
+            la = (yaml.safe_load(f) or {}).get("loop_a") or {}
+        return list(la.get("regression_serial_suites") or [])
+
+    def _runner_module(self):
+        path = os.path.join(PKG, ".workbuddy", "run_regression.py")
+        spec = importlib.util.spec_from_file_location("run_regression_r33", path)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m
+
+    def test_T6R5_run_regression_splits_serial_exempt(self):
+        """r33 MESO-03：串行豁免清单（yaml）+ ensure_settings 归串行组，其余归并行组。"""
+        m = self._runner_module()
+        yaml_ser = set(self._serial_suites())
+        all_suites = list(m.SUITES) + [m.D5_SUITE, m.BODY_CHECK]
+        serial, par = m.split_regression_suites(all_suites, list(yaml_ser))
+        self.assertEqual(sorted(serial + par), sorted(all_suites),
+                         "分组并集必须=全集（不丢不重）")
+        self.assertEqual(len(serial) + len(par), len(all_suites))
+        self.assertIn(m.BODY_CHECK, serial, "ensure_settings 必须串行（体检读包级状态）")
+        for n in all_suites:
+            expect = (n + ".py") in yaml_ser or n == m.BODY_CHECK
+            self.assertEqual(n in serial, expect,
+                             f"{n} 分组不符（yaml 串行豁免={((n + '.py') in yaml_ser)}）")
+
+    def test_T6R6_collect_suites_runs_each_once_serial_first(self):
+        """r33 MESO-03：_collect_suites 并行调度——每套件恰好一次、串行组先行、串行模式保序。"""
+        m = self._runner_module()
+        all_suites = ["s1", "s2", "p1", "p2", "p3", "ensure_settings"]
+        calls, done = [], []
+
+        def fake(name):
+            calls.append(name)
+            return 0, 0.01, "ok"
+
+        m._collect_suites(all_suites, jobs=2, serial_names=["s1.py", "s2.py"],
+                          runner=fake, on_result=lambda n, rc, dur, tail: done.append(n))
+        self.assertEqual(sorted(done), sorted(all_suites), "每套件必须恰好跑一次")
+        self.assertEqual(sorted(calls), sorted(all_suites))
+        self.assertEqual(set(done[:3]), {"s1", "s2", "ensure_settings"},
+                         "串行组（s1/s2/ensure_settings）必须先行，不得与并行组混跑")
+        # jobs<=1：旧行为全串行、按原序
+        done2 = []
+        m._collect_suites(all_suites, jobs=1, serial_names=[], runner=fake,
+                          on_result=lambda n, rc, dur, tail: done2.append(n))
+        self.assertEqual(done2, all_suites, "jobs<=1 必须原序全串行（旧行为）")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
