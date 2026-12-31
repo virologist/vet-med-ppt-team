@@ -2156,3 +2156,32 @@ SKILL_CORE_SCRIPTS 唯一源）、MACRO-05（sop-stages 闸4 补 tpa 审计一�
 **收批记录（r32）**：批次 **b1798725619**（start_commit `4e62f31`，声明 14 文件）→
 closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
 `outputs/regression_evidence_v3316_r32_fourlayer.json`。版本位 **3.31.6 不变**。
+
+#### r33 施工记录（2026-12-31，挂账队列：MESO 簇；批次 b1798726986 / start f814b1e）
+
+用户指令：「下一轮继续，按挂账队列推进」——从 r32 四层评审挂账取 MESO 簇 3 项
+（MESO-01 trace 污染、MESO-03 回归并行、MESO-04 .lock 残留 P2）。
+
+- **现状核验**：trace 646 条中 424 条夹具（reflow 238+、gate/lint `g_gate_hours.pptx`
+  186 等）；`.workbuddy` 留 104 个 `loopA_state_test-*.json.lock` 空文件；
+  run_regression 17 套件全串行 102.2s。
+- **落地**（见 CHANGELOG r33）：① MESO-01 两污染源补 `--workspace <临时目录>` +
+  G3 守卫 + 存量过滤（备份 `.bak_r33`，424→222 条仅剩生产事件）；② MESO-03
+  `run_regression.py` 复用 ensure_settings 的 yaml helper（jobs=4，串行豁免 +
+  ensure_settings 恒串行），`split_regression_suites` + `_collect_suites` + 原序恢复；
+  ③ MESO-04 tearDown 删 `.lock` + 清 104 个 + G4 守卫。
+- **TDD**：G3/G4（test_trace_events）RED（G3 点名 424 条）→ GREEN；T6R5/T6R6
+  （test_loop_contract）RED → GREEN（107 passed）。受影响套件全量：test_trace_events 21、
+  test_defect_reflow 7、test_batch_extend_and_scope 13、test_harness 43、
+  test_loop_contract 107。
+- **实证**：修复后跑 test_defect_reflow/test_harness/test_loop_contract 生产 trace
+  222 条不动；test_batch_extend_and_scope 跑后 .lock 残留 0。
+- **验证**：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip（batch
+  b1798726986 / start f814b1e / generated_at 2026-12-31T22:31:33；**首次并行**墙钟
+  39.2s vs 旧串行 102.2s）；镜像 --confirm 零差异；缓存同步；agents sha256 一致。
+- **收批记录（r33）**：批次 **b1798726986**（start_commit `f814b1e`，声明 7 文件）→
+  closed=confirmed（evidence_ok）；证据归档（根+镜像成对）
+  `outputs/regression_evidence_v3316_r33_meso.json`。版本位 **3.31.6 不变**。
+- **挂账队列**：r33 后未清 P1：MICRO-01（框内溢出）、MICRO-02（unsafe_animation）、
+  MICRO-03（low_contrast）、MESO-02（开批/收批接口手工）；P2：MACRO-03、MICRO-04/05、
+  ATOM-03/04/05、MESO-05。

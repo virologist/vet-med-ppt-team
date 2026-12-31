@@ -7806,3 +7806,45 @@ CHANGELOG.md）。
   零检测）、MICRO-03（low_contrast 零检测）、MESO-01（测试事件 413/628 写进生产
   trace 账本）、MESO-02（开批/收批机器接口手工）、MESO-03（体检/回归套件重复跑）。
 - P2 未清：MACRO-03、MICRO-04/05、ATOM-03/04/05、MESO-04/05。
+
+### r33（2026-12-31，ralph-loop 挂账队列：MESO 簇——trace 账本隔离 / 回归并行 / .lock 残留）
+
+批次 `b1798726986`（start_commit `f814b1e`，声明 7 文件：scripts/test_defect_reflow.py、
+scripts/test_harness.py、scripts/test_trace_events.py、
+scripts/test_batch_extend_and_scope.py、.workbuddy/run_regression.py、
+scripts/test_loop_contract.py、CHANGELOG.md）。
+
+#### Fixed（本轮清偿 2 P1 + 1 P2）
+- **MESO-01 测试事件写生产 trace 账本**：`test_defect_reflow._run_reflow` 与
+  `test_harness.test_gate_hours_必填无默认` 未带 `--workspace` ⇒ harness 缺省取
+  cwd(=PKG) ⇒ reflow / gate+lint(`g_gate_hours.pptx`) 夹具事件写进生产
+  `.workbuddy/harness_trace.jsonl`（实测 646 条中 424 条=65.6% 为夹具）。
+  修：两源补 `--workspace <临时目录>`；新增守卫 G3（test_trace_events）断言 trace
+  无夹具事件；存量：备份 `harness_trace.jsonl.bak_r33` 后过滤 424 → 222 条
+  （仅剩生产事件）。
+- **MESO-03 回归 17 套件全串行（102.2s）**：`run_regression.py` 复用 ensure_settings
+  的 yaml 配置 helper（`load_regression_parallel_jobs`/`load_regression_serial_suites`）→
+  `split_regression_suites`（串行豁免 13 项 + ensure_settings 恒串行；其余入并行组
+  ThreadPoolExecutor jobs=4）+ `_collect_suites` 调度 + 结果按 all_suites 原序恢复
+  （证据 schema 不变）；配置读失败回退全串行（宁可慢不可错）。
+- **MESO-04 测试 .lock 残留**（P2）：`test_batch_extend_and_scope.tearDown` 只删 state
+  不删 `.lock` ⇒ `.workbuddy` 留 104 个 `loopA_state_test-*.json.lock` 空文件。修：
+  tearDown 同删 `p` 与 `p+".lock"`；清存量 104 个；守卫 G4（test_trace_events）断言
+  `.workbuddy` 无 `*_state_test-*.lock` 残留。
+
+#### Verified（验证）
+- TDD：G3/G4（test_trace_events）RED（G3 点名 424 条残留）→ GREEN；
+  T6R5/T6R6（test_loop_contract）RED → GREEN（107 passed）。
+  受影响套件全量：test_trace_events 21 passed、test_defect_reflow 7、
+  test_batch_extend_and_scope 13、test_harness 43、test_loop_contract 107。
+- 实证：修复后跑 test_defect_reflow / test_harness / test_loop_contract 生产 trace
+  222 条不动；test_batch_extend_and_scope 跑后 .lock 残留 0。
+- 体检/回归：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip
+  （batch `b1798726986` / start `f814b1e` / generated_at `2026-12-31T22:31:33`）；
+  **首次并行执行——墙钟 39.2s（旧串行 102.2s，−63s/轮）**。
+
+#### 挂账队列（r32 评审余量）
+- 已清（r33）：MESO-01、MESO-03、MESO-04（P2）。
+- 未清 P1：MICRO-01（框内溢出）、MICRO-02（unsafe_animation）、MICRO-03（low_contrast）、
+  MESO-02（开批/收批接口手工）。
+- 未清 P2：MACRO-03、MICRO-04/05、ATOM-03/04/05、MESO-05。
