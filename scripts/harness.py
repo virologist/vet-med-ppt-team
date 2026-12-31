@@ -7033,8 +7033,34 @@ def _loop_batch_dispatch(args, cfg, w, actor, lc, st, path):
                   f"{_ev['detail'].get('extra')}——"
                   f"实测证据必须与声明清单**完全一致**（防张冠李戴）；批次保持 open",
                   file=sys.stderr)
+        elif _ev["reason"] == "evidence_contains_skip":
+            _skips = _ev["detail"].get("skipped") or []
+            _skips_txt = ", ".join(
+                "{}({})".format(s.get("suite"), s.get("status")) for s in _skips)
+            print(f"⛔ [evidence_contains_skip] 实测证据含 skip/timeout/环境受限"
+                  f"（{_skips_txt}）——被跳过的套件**未实跑**，不得作为「已验证」收批"
+                  f"（B1.1③）；先消除跳过根因再重跑回归；批次保持 open", file=sys.stderr)
+        elif _ev["reason"] == "evidence_missing_batch_binding":
+            print("⛔ [evidence_missing_batch_binding] 实测证据缺 batch_id/"
+                  "start_commit（旧格式证据）——无法证明它属于本批，不得收批"
+                  "（B1.2）；用升级后的 run_regression.py 重新生成证据；批次保持 open",
+                  file=sys.stderr)
+        elif _ev["reason"] == "evidence_batch_mismatch":
+            print(f"⛔ [evidence_batch_mismatch] 实测证据属于批次 "
+                  f"{_ev['detail'].get('evidence_batch')}，不能用来收批次 "
+                  f"{_ev['detail'].get('closing_batch')}（张冠李戴防护，B1.2）；"
+                  f"用本批 id 重跑 run_regression；批次保持 open", file=sys.stderr)
+        elif _ev["reason"] == "evidence_start_commit_mismatch":
+            print(f"⛔ [evidence_start_commit_mismatch] 实测证据产生于另一基线："
+                  f"证据 start_commit={_ev['detail'].get('evidence_start_commit')} ≠ "
+                  f"批次 start_commit={_ev['detail'].get('batch_start_commit')}——"
+                  f"不能证明它属于本批，不得收批（M-06）；--start-commit 从 "
+                  f"`git rev-parse HEAD` 取，禁止手拼；批次保持 open", file=sys.stderr)
         else:
-            print(f"⛔ 回归实测证据不可用：{_ev['detail'].get('error')}——"
+            # r28（P3）：兜底必须亮 reason 名——r27 实锤 evidence_start_commit_mismatch
+            # 曾落此打出「不可用：None」（语义误导 + 排障需直调 verdict）。
+            print(f"⛔ [reason={_ev['reason']}] 回归实测证据判定未通过——"
+                  f"detail：{json.dumps(_ev['detail'], ensure_ascii=False)}——"
                   f"批次保持 open（证据不可得时不按 0 处理）", file=sys.stderr)
         return int(_ev["rc"])
 

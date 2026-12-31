@@ -830,6 +830,49 @@ class TestRegressionEvidence(_TmpLoopA):
         files = [os.path.basename(f) for f in (b.get("declared_files") or [])]
         self.assertEqual(files, ["harness.py"], "既有声明集被覆盖")
 
+    # ── r28（P3）：拒绝 stderr 文案必须亮 reason 名 ─────────────────────
+    #   r27 实锤：evidence_start_commit_mismatch 落入 else 兜底 ⇒ stderr 打出
+    #   「证据不可用：None」——语义误导（证据本身没问题，是绑定不匹配）且无
+    #   reason 名，排障需进程内直调 verdict。本组用例钉死：每个拒收 reason
+    #   的 stderr 人读文案必须含 reason 名（stdout JSON 本就有，盲区在 stderr）。
+    def _r28_case(self, evidence_kw, reason):
+        """公共骨架：开批 → 造证据 → 收批被拒 ⇒ stderr 必须含 reason 名。"""
+        req, suites = self._open_and_prepare()
+        ev = self._evidence([{**s, "rc": 0} for s in suites], **evidence_kw)
+        rc, so, se = self._close("b1000000000", ",".join(req), evidence=ev)
+        self.assertNotEqual(rc, 0, f"{reason} 场景竟放行：{so[:300]}")
+        self.assertIn(reason, se,
+                      f"stderr 人读文案缺 reason 名「{reason}」——盲盒排障：\n{se[-400:]}")
+
+    def test_T28a_start_commit_mismatch_stderr_names_reason(self):
+        """r28：start_commit 不匹配 ⇒ stderr 含 evidence_start_commit_mismatch。"""
+        self._r28_case({"start_commit": "d" * 40},
+                       "evidence_start_commit_mismatch")
+
+    def test_T28b_batch_mismatch_stderr_names_reason(self):
+        """r28：batch_id 不同 ⇒ stderr 含 evidence_batch_mismatch。"""
+        self._r28_case({"batch": "b9999999999"},
+                       "evidence_batch_mismatch")
+
+    def test_T28c_contains_skip_stderr_names_reason(self):
+        """r28：证据含 skip ⇒ stderr 含 evidence_contains_skip。"""
+        req, suites = self._open_and_prepare()
+        ev = self._evidence([{**s, "rc": 0, "status": "env-limited"} for s in suites])
+        rc, so, se = self._close("b1000000000", ",".join(req), evidence=ev)
+        self.assertNotEqual(rc, 0, "含 skip 的证据竟放行")
+        self.assertIn("evidence_contains_skip", se,
+                      f"stderr 缺 reason 名：\n{se[-400:]}")
+
+    def test_T28d_missing_binding_stderr_names_reason(self):
+        """r28：证据缺批次归属键 ⇒ stderr 含 evidence_missing_batch_binding。"""
+        req, suites = self._open_and_prepare()
+        ev = self._evidence([{**s, "rc": 0} for s in suites],
+                            batch="b1000000000", start_commit="")
+        rc, so, se = self._close("b1000000000", ",".join(req), evidence=ev)
+        self.assertNotEqual(rc, 0, "缺绑定的证据竟放行")
+        self.assertIn("evidence_missing_batch_binding", se,
+                      f"stderr 缺 reason 名：\n{se[-400:]}")
+
     # ── T-EV-2：不给 evidence ⇒ 放行但 confirmed 降级 ───────────────────
     def test_TEV2_no_evidence_downgrades_confirmed(self):
         """T-EV-2：**不带** evidence ⇒ 收批成功但 confirmed=false。
