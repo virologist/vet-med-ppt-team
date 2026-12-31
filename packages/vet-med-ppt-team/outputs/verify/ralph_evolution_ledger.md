@@ -1758,3 +1758,44 @@ batch-extend 补齐 2→3）。
   「✅ 全部通过，可发布」（[26] staged 预检绿）。
 - 证据归档（根+镜像成对）：`outputs/regression_evidence_v3316_r23_reswarn.json`。
 - 版本位：**3.31.6 不变**。
+
+### 第 24 轮补充｜2026-12-31（r24：ensure_settings 其余裸 open 全量 with 化——r23 挂账闭环）
+
+用户指令（2026-12-31 15:32）：「顺手把 ensure_settings 其余裸 open 也 with 化了」。
+批次 **b1798702378**（start_commit `5e0dd03`，声明 3 文件——本轮开批含 CHANGELOG，
+r23 笔误未复发）。
+
+#### 清点与变换（AST 权威判据）
+
+- **29 处真裸 open**（链式修正后权威数）：赋值直读 / safe_load 嵌套 / for 迭代 /
+  链式 read().split() / ast.parse 嵌套 / 跨行续行六类形态；变换纪律＝逐处手工
+  审定映射 + 从底往上替换防行漂移 + 每处前缀断言。
+- **判据踩坑两次如实**：①首版 visitor 误计 with 头部 open；②漏链式形态
+  （open 藏在 .read() 的 Attribute.value）——挂账「~28 处」原是单行 grep 的
+  高估+误报混合（判不了跨行 with），检索式废弃。
+- **跨行孤儿续行两处**（py_compile 抓住，已删）：EDITS 只断言跨行原文首行 ⇒
+  续行残留。教训：跨行原文本体必须整体入替换清单。
+
+#### 验证与收批
+
+- `test_contracts` **40 passed**（39 既有 + T12 静态防回潮守卫：同款 AST visitor
+  固化，with 头部不算、其余 open 一律红；能红性注入反例自证——非 TDD 先红产物，
+  如实记录）；py_compile rc=0；AST 复检 **0**。
+- **真机 -W 复验：`-W default::ResourceWarning` 全量体检 stderr ResourceWarning
+  计数 0**（29 处全部在体检执行路径上跑过）＋ 体检 rc=0「✅ 全部通过，可发布」。
+- 17 套件回归 **17/17 rc=0**（batch `b1798702378` / start `5e0dd03` /
+  generated_at `2026-12-31T15:41:56`）。
+- 证据归档（根+镜像成对）：`outputs/regression_evidence_v3316_r24_bareopen.json`。
+- 版本位：**3.31.6 不变**。
+
+#### 挂账（未动）
+
+- `smart-textbook-team` vendor 漂移（他包治理）；HAR 组自检员遗留四项；
+  豁免清单双源无漂移守卫；批量放宽缩排（r21 记）。
+
+#### 收批记录（r24）
+
+- 批次 **b1798702378**（start_commit `5e0dd03`，声明 3 文件）→ **closed=confirmed**
+  （confirmed_reason=`evidence_ok`）。
+- 收批时间线补充：体检+回归于 15:41 完成；会话中断后于 18:42 恢复收批——
+  证据 generated_at `2026-12-31T15:41:56`，batch 绑定核验通过。
