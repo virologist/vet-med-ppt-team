@@ -54,6 +54,34 @@ dependencies:
       外部副本与包内版本不一致时，**以包内版本为准**，并登记差异（写入报告的
       rubric_ref.drift_checked_at / upstream 字段）。**不得**因为外部副本更新就静默改包内量规。
 
+  # r43（用户裁定 · B-3）：补登记**必需** skill teaching-pptx-architect（tpa）——
+  #   原表只列了非必需的 teaching-ppt-studio，与 scripts/cc_capability_probe.py#REQUIRED_SKILLS
+  #   / references/claude-code-adapter.md「必需：teaching-pptx-architect，缺失即阻塞(rc=3)」
+  #   口径不一致 ⇒ 按裁定补登记（required=true / blocking=true，如实登记、不伪装可解耦）。
+  - id: teaching-pptx-architect
+    kind: external_skill
+    required: true
+    blocking: true            # 缺失 ⇒ cc_capability_probe blocked（rc=3）；无包内替代实现
+    purpose: 课件诊断/重构/审计引擎（inspect_pptx / audit_pptx / build_pptx / workspace_mgr / find_sources / pptx_measure）——Loop B 细颗粒路径的诊断主源
+    probe_roots:
+      - "~/.claude/skills/teaching-pptx-architect"
+      - "~/.workbuddy/skills/teaching-pptx-architect"
+      - "~/.codebuddy/skills/teaching-pptx-architect"
+    probe_files:
+      - "SKILL.md"
+      - "scripts/audit_pptx.py"
+    internal_fallback:
+      path: "references/tpa-integration.md"
+      role: 调用契约（非替代实现）——缺 tpa 不降级：cc_capability_probe 直接 blocked（rc=3）
+    messages:
+      found: "必需 skill teaching-pptx-architect 已安装（{path}）→ 调用契约见 references/tpa-integration.md"
+      missing: "⛔ 必需 skill teaching-pptx-architect 未安装 → cc_capability_probe 将 blocked（rc=3）；契约见 references/tpa-integration.md"
+    note: |
+      required=true 的例外说明：本包整体以「自包含」为原则（teaching-ppt-studio 内化即为此），
+      但 tpa 是 Claude Code 适配层的**必需**外部依赖（探针 REQUIRED_SKILLS → 缺失 rc=3 阻塞），
+      不存在包内替代实现 ⇒ 如实登记 blocking=true。
+      消费方：scripts/check_external_deps.py（probe + validate_contract）。
+
 # 可执行检查（由 scripts/check_external_deps.py 消费本表）
 checker:
   # v3.17.0 修正：本脚本已从 references/ 归位 scripts/（包内惯例：scripts/ 放可执行脚本；

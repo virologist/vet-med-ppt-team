@@ -254,6 +254,10 @@ python3 scripts/check_external_deps.py --json
 **纪律**：依赖缺失**不得阻断**本包的正常使用（内化就是为了自包含），
 但**不得**因此假装依赖存在——「未安装」这句必须真的打出来。
 
+> ⚠ 例外（r43 · B-3）：`teaching-pptx-architect`（tpa）是 Claude Code 适配层的**必需**依赖
+> （探针 `REQUIRED_SKILLS` → 缺失 blocked rc=3，无包内替代）⇒ 该条登记 `required=true`
+> / `blocking=true`，不适用「缺失不阻断」——两类依赖混为一谈会把阻塞级缺口当可忽略。
+
 ### 4.4 与体检的衔接（v3.17.0 如实登记：**未接入**）
 
 **当前实况：本检查尚未并入体检**——它是一个独立可执行脚本，需手动或由 CI 调用：
@@ -270,7 +274,7 @@ python3 scripts/check_external_deps.py --json     # 机器可读输出
 - ⚠️ **不要再写「待并入体检第 23 项」这类承诺**：
   体检第 23 项现为「域绑定残留巡检」，与依赖检查无关；
   `references/dependency-manifest.yaml#checker.integration_status` 已明令「勿再写待并入第 23 项」。
-  若将来要接入体检，须**新开一项**（体检当前共 **23** 项），并同步改那一行登记。
+  若将来要接入体检，须**新开一项**（体检当前共 **28** 项），并同步改那一行登记。
 - 副作用登记：`references/dependency-manifest.yaml` 的 `checker.path` / `invocation` /
   `scripts/check_external_deps.py` 的文件头，是**同一件事的三处副本**——
   改路径须三处同改，体检第 17 项（悬空脚本引用）只保证「引用的文件存在」，

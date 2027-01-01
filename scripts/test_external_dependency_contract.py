@@ -162,6 +162,23 @@ class TestContractMutant(unittest.TestCase):
         ok, probs, _ = mod.validate_contract(m)
         self.assertTrue(ok, f"掏空判据后仍检出缺字段 ⇒ 变异体没生效（证明会恒真）：{probs}")
 
+    def test_T9_tpa_required_dependency_registered(self):
+        """r43 B-3：必需 skill teaching-pptx-architect 须登记为 required+blocking。
+
+        口径对齐：scripts/cc_capability_probe.py#REQUIRED_SKILLS /
+        references/claude-code-adapter.md「必需：teaching-pptx-architect，缺失即阻塞(rc=3)」。
+        """
+        m = _real_manifest()
+        deps = {str(d.get("id")): d for d in (m.get("dependencies") or [])
+                if isinstance(d, dict)}
+        self.assertIn("teaching-pptx-architect", deps,
+                      "r43 B-3 回潮：dependency-manifest 缺 tpa 必需 skill 登记")
+        d = deps["teaching-pptx-architect"]
+        self.assertIs(d.get("required"), True, "tpa 应登记 required=true")
+        self.assertIs(d.get("blocking"), True, "tpa 缺失应阻塞（探针 rc=3）⇒ blocking=true")
+        self.assertIn("~/.claude/skills/teaching-pptx-architect",
+                      d.get("probe_roots") or [])
+
 
 if __name__ == "__main__":
     unittest.main()
