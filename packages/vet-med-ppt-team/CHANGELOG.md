@@ -8051,3 +8051,36 @@ scripts/test_loop_contract.py、references/inspection-zones.yaml、CHANGELOG.md�
 #### Verified（验证）
 - 全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip
   （batch `b1798760672` / start `0f1401c` / generated_at `2027-01-01T07:50:02`）。
+
+### r43（2027-01-01，裁定落地：B-3 补 tpa 必需依赖登记 + B-5 learnings 清账）
+
+批次 `b1798762535`（start_commit `cc623ab`，声明 6 文件：references/dependency-manifest.yaml、
+references/spawn-protocol.md、scripts/test_external_dependency_contract.py、
+.learnings/LEARNINGS.md、.learnings/FEATURE_REQUESTS.md、CHANGELOG.md）。
+
+#### Fixed（两项裁定）
+- **B-3 补 tpa 登记**：`references/dependency-manifest.yaml#dependencies` 新增
+  `teaching-pptx-architect`（kind=external_skill，required=true，blocking=true，
+  probe_roots=~/.claude|~/.workbuddy|~/.codebuddy skills 路径，probe_files=SKILL.md +
+  scripts/audit_pptx.py，internal_fallback=references/tpa-integration.md 调用契约，
+  messages found/missing）——与 cc_capability_probe REQUIRED_SKILLS / adapter「缺失即
+  阻塞 rc=3」口径一致；check_external_deps 输出 2 条依赖（可解耦：teaching-ppt-studio）。
+  联动：`references/spawn-protocol.md` §4 增「tpa 例外（required+blocking 不适用缺失
+  不阻断）」注 + 顺手改正「体检当前共 23 项」→ 28 项（过时计数）。
+  守卫：test_external_dependency_contract 新增 T9（tpa required+blocking+probe_root）。
+- **B-5 learnings 清账**（3 pending 复核 + 1 partial 终局）：
+  · LRN-20261104-002（声明面↔生产流量）pending→**applied**：逃逸事件+三向闭合 T11
+    （v3.28.9）、trace 差集视图（v3.17.0）、TraceTaskIdMissing 均已落地；「yaml 派生」
+    方案被 v3.28.9 明文否决（防恒真自证）。加 Resolution。
+  · LRN-20261104-004（守卫误判合法操作为缺陷）pending→**applied**：_pkg_changed_files
+    自 v3.28.7 R9b 起按 scope 过滤（docstring 明载病灶已修）。加 Resolution。
+  · LRN-20261104-003（分流表完备性/fail-closed）**维持 pending**：复核仍未见处置
+    （fix_class 仍 default ai + 7 类；TEAMS_TOPOLOGY 未进 guard；完备性守卫无）。加复核注。
+  · FEATURE [缺口] V3/C5 partial→**resolved**（C5 已落地 / V3 实测否决，均终局）。
+  · candidate×4：按 MERGE_GATE 语义合法（未过闸不进待办清单），不动。
+
+#### Verified（验证）
+- check_contracts C6：34 条 Status 全部合法（candidate 4 条）；test_external_dependency_contract
+  9 passed；check_external_deps rc=0（2 条依赖全 found，契约合规）。
+- 全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip
+  （batch `b1798762535` / start `cc623ab` / generated_at `2027-01-01T08:22:06`）。

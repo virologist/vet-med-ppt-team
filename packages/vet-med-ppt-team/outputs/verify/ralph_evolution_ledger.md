@@ -2366,3 +2366,19 @@ MICRO-04/05（r37）、ATOM-03（r38）、ATOM-04（r36）、ATOM-05（r39）。
 - 终态：工作区 **75M → 34M**；`ensure_settings --quick` 全绿；git clean。
 - 未做（仍待裁定）：B-3 dependency-manifest 补 tpa、B-5 learnings 清账、
   E-2 snapshot.py gc 语义、G-11 外部 wip 179MB、G-13 插件状态目录。
+
+#### r43 施工记录（2027-01-01，裁定落地：B-3 补 tpa 登记 + B-5 learnings 清账；批次 b1798762535 / start cc623ab）
+
+用户指令：「按剩余裁定项推进：补 tpa 登记 + learnings 清账」。
+
+- **B-3**（见 CHANGELOG r43）：dependency-manifest 增 `teaching-pptx-architect`
+  （required=true / blocking=true + probe_roots/probe_files/messages）；
+  spawn-protocol 加例外注 + 「体检 23 项」→28 项订正；test_external_dependency_contract
+  增 T9 守卫。check_external_deps：2 条依赖全 found；契约合规。
+- **B-5**：LRN-20261104-002→applied（三向闭合/差集视图/TraceTaskIdMissing 已落地；
+  yaml 派生方案被否决）；LRN-20261104-004→applied（R9b scope 过滤已修）；
+  LRN-20261104-003 维持 pending（仍未处置）；FEATURE [缺口] V3/C5 partial→resolved；
+  candidate×4 按 MERGE_GATE 合法（不进待办）。
+- **验证**：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip（batch
+  b1798762535 / start cc623ab / generated_at 2027-01-01T08:22:06）；镜像 --confirm
+  零差异；缓存同步。
