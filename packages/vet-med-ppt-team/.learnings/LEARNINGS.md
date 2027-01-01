@@ -367,7 +367,7 @@ v3.25.0 实测：`scripts/*.py` 中**无**对应工具层实现
 
 **Logged**: 2026-11-04T11:45:00+08:00
 **Priority**: high
-**Status**: pending
+**Status**: applied
 **Area**: observability
 
 ### Summary
@@ -419,6 +419,18 @@ v3.25.0 实测：`scripts/*.py` 中**无**对应工具层实现
 - Source: insight
 - Related Files: config/harness.yaml, scripts/harness.py, scripts/test_batch_gate_b19.py, references/intelligence-metrics.md
 - Tags: 观测性, 事件声明面, 生产流量, 任务归因, 指标可采性, 静态对账盲区
+
+### Resolution（r43 清账 · 2027-01-01）
+- **已落地（核心均已闭环）**：
+  · 逃逸事件入声明面 + 三向闭合：v3.28.9（C1-a/R9）把 10 类逃逸事件补进
+    `TRACE_EVENTS_DECLARED`，新增 T11 守卫（AST 扫 `_trace` 产出点 ⇒ 逃逸集必须为空）；
+    yaml↔常量 T4 双向对账沿用 ⇒ 声明面三向闭合（harness.py:3073-3100 注释）。
+  · 「声明面 ↔ 生产流量」差集视图：trace 报告输出 `undeclared_events` /
+    `declared_events_missing`（v3.17.0 B3-2，harness.py:3614-3636）。
+  · 归因键 fail-closed：`TraceTaskIdMissing`（harness.py:2935）。
+- **设计偏离（已裁定，不是未做）**：「取消 TRACE_EVENTS_DECLARED 改为 yaml 派生」被
+  v3.28.9 明文否决（派生会让 T4 对账变 yaml==yaml 恒真自证 ⇒ 拆掉守卫），改以 T11 三向闭合替代。
+- **残留（不阻断）**：alias 表未单列（逃逸事件入声明面即覆盖）；「指标就绪判据」未单列。
 
 ---
 
@@ -475,13 +487,19 @@ v3.25.0 实测：`scripts/*.py` 中**无**对应工具层实现
 - Related Files: config/visual-rules.yaml, scripts/verify_deck.py, scripts/loop_contract.py, scripts/harness.py, config/harness.yaml, TEAMS_TOPOLOGY.md
 - Tags: 分流表完备性, fail-closed, 缺省策略, 项数漂移, 第三事实源
 
+### r43 清账复核（2027-01-01）
+- **维持 pending**：复核仍未处置——`visual-rules.yaml#fix_class` 仍 `default: "ai"` + 7 类登记
+  （5 ai_unfixable + 2 human，b23 T8 仍断言「未登记 ⇒ ai」）；`TEAMS_TOPOLOGY.md` 仍不在
+  `config/guard.yaml#guarded_docs`；「verify_deck 类型全集 ⊆ fix_class 登记表」完备性守卫 grep 0。
+  ⇒ 待下一轮立项（或用户裁定是否改 fail-closed）。
+
 ---
 
 ## [LRN-20261104-004] correction
 
 **Logged**: 2026-11-04T12:20:00+08:00
 **Priority**: high
-**Status**: pending
+**Status**: applied
 **Area**: scripts
 
 ### Summary
@@ -545,6 +563,12 @@ v3.25.0 实测：`scripts/*.py` 中**无**对应工具层实现
 - Source: correction
 - Related Files: scripts/test_trace_events.py, scripts/harness.py, scripts/loop_contract.py, config/harness.yaml, .learnings/LEARNINGS.md
 - Tags: 守卫噪声化, 误报淹没, scope白名单, 工作区状态耦合, 声明集污染, 经验登记冲突
+
+### Resolution（r43 清账 · 2027-01-01）
+- **已修**：`scripts/test_trace_events.py::_pkg_changed_files` 自 **v3.28.7（R9b）** 起按
+  `loop_a.scope` 过滤 → 返回 (scope 内, scope 外)；声明集只收 scope 内，scope 外单列不混入
+  （docstring：「病灶（本轮体检第 7 项红灯的真实根因）…工作区洁净度不是生产行为的判据」）。
+  ⇒ 「守卫把合法操作误判为生产缺陷」的结构性冲突已消除（体检 72 套件全绿佐证）。
 
 ---
 

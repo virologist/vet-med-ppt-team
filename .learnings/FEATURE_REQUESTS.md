@@ -215,7 +215,7 @@ medium
 - Related Features: course-profile-defaults.md §4.1 C5 / §4.2 V3（§4.5 已如实登记为"无机器实现"）
 
 ### Resolution
-- **Status**: partial（v3.16.0 摘假承诺 → **v3.24.0 C5 已落地，V3 实测否决**）
+- **Status**: resolved（r43 清账 · v3.16.0 摘假承诺 → v3.24.0 C5 已落地、V3 实测否决 —— 两项均终局：C5 已实现于 `verify_deck._rubric_key_data_source`（建议级、默认关闭）；V3 经实测否决并如实登记 ⇒ 按 Status 词表「已闭合（含经实测否决、如实登记）」置 resolved）
 - v3.16.0 已在 `references/course-profile-defaults.md#4.5` 新增「`[机]` 标记的真实执行者」表，
   把 V3/C5 显式标为"暂无机器实现"，先把假承诺摘掉，实现待后续排期。
 
