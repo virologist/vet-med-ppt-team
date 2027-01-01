@@ -2416,3 +2416,7 @@ MICRO-04/05（r37）、ATOM-03（r38）、ATOM-04（r36）、ATOM-05（r39）。
   videos/manifest.json）与 `…/_loopb_scripts`（15.2MB/32 files：分析脚本+png）；
   wip 95M → **49M**。剩余：`禽流感防控_工作副本.pptx` 43.7M / `outputs` 6.7M /
   `_raw` 0.4M（+ deliverables 空目录）。
+- **G-11 收尾（用户指示「把 `outputs` 和 `_raw` 也清了」）**：已删
+  `…/禽流感防控_wip/outputs`（6.7MB/92 files：各轮 verify/audit/insights 产物）与
+  `…/_raw`（0.4MB/4 files：original.md 等）；wip 49M → **42M**。
+  剩余仅 `禽流感防控_工作副本.pptx` 43.7M（+ deliverables 空目录、.DS_Store）。
