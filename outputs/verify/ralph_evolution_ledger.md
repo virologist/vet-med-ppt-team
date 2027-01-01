@@ -2350,3 +2350,19 @@ MICRO-04/05（r37）、ATOM-03（r38）、ATOM-04（r36）、ATOM-05（r39）。
 - 体检 28 项 rc=0；回归 17/17 rc=0（batch b1798760672 / start 0f1401c / generated_at
   2027-01-01T07:50:02）；证据 `outputs/regression_evidence_v3316_r42_readme.json`。
 - 其余审计发现（清理类/需裁定类）列入审计报告「待批准清单」，未动。
+
+#### r42 后：审计清理执行（2027-01-01，用户批准「批准清理」）
+
+- 已删（仓库内，均 gitignored）：`.snapshots/g_gate_hours.pptx` 2.83MB（94 文件）/
+  `scripts/__pycache__` 2.37MB / `.pytest_cache` 0.21MB / `.workbuddy/__pycache__` /
+  `.workbuddy/harness_trace.jsonl.bak_r33` 0.27MB / `.workbuddy/_d4probe_*`×3 空目录 /
+  `.workbuddy/.workbuddy` 0.14MB / `packages/.DS_Store` /
+  `packages/.mirror_backups` 最老 2 份 2.56MB —— in-repo 释放 **8.40MB**。
+- 已删 /tmp 17 项 **5.53MB**（hs_audit_r36*、r36v–z、r37a–d、r37d.txt、r39verify、
+  vetmed-head-check-*、vetmed-red-evidence-*）。
+- `git gc --prune=now`：`.git` 38M → **7.3M**（loose 1449→0；pack 6.8MiB）。
+- `batch-gc`（S6）：history 336→200（archived_history 137）；closed 14 ≤ keep 20 →
+  archived 0（正常）。
+- 终态：工作区 **75M → 34M**；`ensure_settings --quick` 全绿；git clean。
+- 未做（仍待裁定）：B-3 dependency-manifest 补 tpa、B-5 learnings 清账、
+  E-2 snapshot.py gc 语义、G-11 外部 wip 179MB、G-13 插件状态目录。
