@@ -2402,3 +2402,7 @@ MICRO-04/05（r37）、ATOM-03（r38）、ATOM-04（r36）、ATOM-05（r39）。
   （44.00MB，sha256 `49b174db…`，mtime 2026-12-24 15:34）。
 - wip 179M → **137M**。剩余 G-11 未动：工作副本 43.7M / deliverables 44.0M /
   _assets 32.6M / _loopb_scripts 15.2M / outputs 6.7M / _raw 0.4M。
+- **追加（同轮用户指示）**：再删 `deliverables/禽流感防控_v2.7_职业本科_4课时.pptx`
+  （44.00MB，sha256 `719ab672…`，mtime 2026-12-24 15:38）；deliverables 目录留空；
+  wip 137M → **95M**。剩余：工作副本 43.7M / _assets 32.6M / _loopb_scripts 15.2M /
+  outputs 6.7M / _raw 0.4M。
