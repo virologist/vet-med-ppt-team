@@ -2406,3 +2406,8 @@ MICRO-04/05（r37）、ATOM-03（r38）、ATOM-04（r36）、ATOM-05（r39）。
   （44.00MB，sha256 `719ab672…`，mtime 2026-12-24 15:38）；deliverables 目录留空；
   wip 137M → **95M**。剩余：工作副本 43.7M / _assets 32.6M / _loopb_scripts 15.2M /
   outputs 6.7M / _raw 0.4M。
+- **G-13 插件状态目录（用户指示「把 G-13 插件状态目录也清了」）**：已删 `.omc/`
+  （4.4MB/813 files）、`.remember/`（1.4MB/267）、`.harness-kb/`（12KB）、
+  `.claude/logs/`（空）；释放 ~6.0MB（均 gitignored、未跟踪；`.claude/settings.json`
+  保留）；工作区 35M → **32M**；`ensure_settings --quick` 全绿（mirror_sync EXCLUDE
+  表已含三目录，无引用断裂）。
