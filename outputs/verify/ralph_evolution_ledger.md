@@ -2424,3 +2424,7 @@ MICRO-04/05（r37）、ATOM-03（r38）、ATOM-04（r36）、ATOM-05（r39）。
   `…/禽流感防控_wip/禽流感防控_工作副本.pptx`（43.68MB，sha256 `f91d80df…`，
   mtime 2026-12-25 22:04）；wip 42M → **8K**（仅余 `.DS_Store` 与空的 `deliverables/`）；
   原稿 `禽流感防控.pptx` 44.1M 未动。G-11 清理完毕。
+- **wip 目录删除（用户指示「把 wip 目录也删了」）**：已删 `…/M4A1_禽流感/禽流感防控_wip/`
+  （目录内仅余 `.DS_Store` 6KB + 空 `deliverables/`）；原稿与其同级文件未动。
+  ⚠ 同级 `.workbuddy/loopB_state.json`（工作区状态）未动——其中 `wip_dir` 仍指向已删目录
+  （Loop B 状态属样本工作区、不属本仓；如需重跑 Loop B 由 `loop start` 重建）。
