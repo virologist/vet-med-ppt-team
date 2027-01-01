@@ -2411,3 +2411,8 @@ MICRO-04/05（r37）、ATOM-03（r38）、ATOM-04（r36）、ATOM-05（r39）。
   `.claude/logs/`（空）；释放 ~6.0MB（均 gitignored、未跟踪；`.claude/settings.json`
   保留）；工作区 35M → **32M**；`ensure_settings --quick` 全绿（mirror_sync EXCLUDE
   表已含三目录，无引用断裂）。
+- **G-11 剩余（用户指示「把 G-11 剩下的 `_assets` 和 `_loopb_scripts` 也清了」）**：
+  已删 `…/禽流感防控_wip/_assets`（32.6MB/153 files：charts/diagrams/images/ole/tables/
+  videos/manifest.json）与 `…/_loopb_scripts`（15.2MB/32 files：分析脚本+png）；
+  wip 95M → **49M**。剩余：`禽流感防控_工作副本.pptx` 43.7M / `outputs` 6.7M /
+  `_raw` 0.4M（+ deliverables 空目录）。
