@@ -8084,3 +8084,23 @@ references/spawn-protocol.md、scripts/test_external_dependency_contract.py、
   9 passed；check_external_deps rc=0（2 条依赖全 found，契约合规）。
 - 全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip
   （batch `b1798762535` / start `cc623ab` / generated_at `2027-01-01T08:22:06`）。
+
+### r44（2027-01-01，裁定落地 E-2：snapshot.py gc 语义统一——非 kept 快照文件删除 + 同秒排序）
+
+批次 `b1798763159`（start_commit `e73b31c`，声明 4 文件：scripts/snapshot.py、
+scripts/test_snapshot.py、references/snapshot_usage.md、CHANGELOG.md）。
+
+#### Fixed（E-2 裁定：gc 语义与 CLI snapshot gc 统一）
+- **`SnapshotStore.gc()` 删非 kept 快照文件**：此前只标 kept=False 不 unlink（仅总容量
+  > max 才删）⇒ 磁盘留下 [EVICTED] 文件（实测 .snapshots/g_gate_hours.pptx 94 files vs
+  kept=3）。现「keep_set 之外（超 K 且非里程碑）的快照文件一律删除」，与 CLI
+  `snapshot gc` 同义；evicted 计数含被删文件；重复 gc 不重复计。
+- **同秒并列排序**：ts 精度=秒，连续打点同 ts 时稳定排序保住的是最早那批（LRU 反）⇒
+  改按 (ts, 序号) 排，后追加者为新；`gc()` 与 CLI gc 同口径。
+- 文档：snapshot_usage 保留/清理语义 + kept 字段说明补充。
+
+#### Verified（验证）
+- TDD：T7（gc 删非 kept 文件）RED→GREEN；T8（snap 自动 gc 后磁盘仅留 K）RED→（暴露
+  同秒并列缺陷）→ GREEN；test_snapshot 8 passed。
+- 全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip
+  （batch `b1798763159` / start `e73b31c` / generated_at `2027-01-01T08:32:54`）。

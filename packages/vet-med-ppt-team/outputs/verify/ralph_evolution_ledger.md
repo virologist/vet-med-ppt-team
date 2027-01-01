@@ -2382,3 +2382,16 @@ MICRO-04/05（r37）、ATOM-03（r38）、ATOM-04（r36）、ATOM-05（r39）。
 - **验证**：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip（batch
   b1798762535 / start cc623ab / generated_at 2027-01-01T08:22:06）；镜像 --confirm
   零差异；缓存同步。
+
+#### r44 施工记录（2027-01-01，裁定落地 E-2：snapshot.py gc 语义；批次 b1798763159 / start e73b31c）
+
+用户指令：「按剩余裁定项推进：E-2 snapshot.py gc 语义」。
+
+- **裁定**：`SnapshotStore.gc()` 与 CLI `snapshot gc` 语义统一——非 kept（超 K 且非里程碑）
+  快照文件在 gc 时**真删**（此前只标 kept=False 不 unlink ⇒ [EVICTED] 文件留盘，实测
+  g_gate_hours 94 files vs kept=3）；并行修「同秒并列排序」（ts 精度=秒时稳定排序
+  保住最早那批 ⇒ 改按 (ts, 序号)，后追加者为新；gc() 与 CLI 同口径）。
+- **TDD**：T7/T8 RED → GREEN（T8 暴露同秒排序缺陷 → 同轮修）；test_snapshot 8 passed。
+- **验证**：全量体检 28 项 rc=0「✅ 全部通过」；17 套件回归 17/17 rc=0 零 skip（batch
+  b1798763159 / start e73b31c / generated_at 2027-01-01T08:32:54）；镜像 --confirm
+  零差异；缓存同步。
