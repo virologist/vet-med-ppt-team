@@ -7,7 +7,7 @@
 
 ## 1. 这是干什么的
 
-以"快照库 + K=3 + 里程碑 + 500MB LRU"替代"每次修改都备份"。**sha256 去重**——内容未变不产生新文件。**保留** = 最近 K=3 + 全部里程碑。**清理** = 超 500MB 走 LRU 淘汰，淘汰记录留 manifest。
+以"快照库 + K=3 + 里程碑 + 500MB LRU"替代"每次修改都备份"。**sha256 去重**——内容未变不产生新文件。**保留** = 最近 K=3 + 全部里程碑。**清理** = 超 500MB 走 LRU 淘汰，淘汰记录留 manifest。r44（E-2）：非 kept（超 K 且非里程碑）的快照**文件在 gc 时真删**（`SnapshotStore.gc()` 自动 gc 与 CLI `snapshot gc` 同义；此前只标 kept=False 不删文件）；同秒并列（ts 精度=秒）时**后追加者为新**。
 
 **不做啥**：不修文件（只快照 + 回滚）；不动 original 备份（属另一回事）；不管 scratch（那是 snapshot.py 之外的事）。
 
@@ -80,7 +80,7 @@ manifest schema：
 | `snapshots[].trigger` | 触发类型：`auto_pre_writeback` / `milestone` / `manual` / `rollback_snapshot` |
 | `snapshots[].gate_exit` | 触发时 gate 的退出码（v3.0.0 语义 0/1/2/3/4） |
 | `snapshots[].tag` | 里程碑标签（如 `v3.2.0-batch2-交付`）；非空时**永不被淘汰** |
-| `snapshots[].kept` | 是否仍在保留集中 |
+| `snapshots[].kept` | 是否仍在保留集中（False = 已淘汰；其快照文件已在 gc 时删除，manifest 记录保留可溯） |
 | `totals` | 当前保留集统计 |
 
 ---

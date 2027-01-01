@@ -201,13 +201,20 @@ class SnapshotStore:
 
     # ---------- 清理 ----------
     def gc(self) -> int:
-        """LRU + K 保留：淘汰非里程碑 + 非最近 K 个。返回淘汰条数。"""
+        """LRU + K 保留：淘汰非里程碑 + 非最近 K 个（并删其文件）。返回淘汰条数。
+
+        r44（E-2 裁定）：与 CLI `snapshot gc` 语义统一——kept=False 的快照文件一并删除
+        （此前只标 kept=False 不删文件 ⇒ 磁盘存量与 manifest/展示不一致）。
+        """
         snaps = self.manifest["snapshots"]
         if not snaps:
             return 0
         # 1) 先按 K 保留最近 + 全部里程碑
-        # 排序：按 ts 倒序
-        sorted_snaps = sorted(snaps, key=lambda s: s["ts"], reverse=True)
+        # 排序：按 ts 倒序；同秒并列（ts 精度=秒，连续打点会同 ts）时**后追加者为新**
+        #   （r44：稳定排序 + 仅按 ts ⇒ 同秒并列会保住最早的那批 ⇒ LRU 反了）
+        indexed = list(enumerate(snaps))
+        sorted_snaps = [s for _, s in sorted(indexed, key=lambda it: (it[1]["ts"], it[0]),
+                                               reverse=True)]
         keep_set = set()
         for i, s in enumerate(sorted_snaps):
             if i < self.keep or s.get("tag"):
@@ -217,8 +224,8 @@ class SnapshotStore:
         total_size = sum(s["size_bytes"] for s in kept_snaps)
         evicted = 0
         if total_size > self.max_size_bytes:
-            # 按 ts 升序淘汰最早的非里程碑
-            for s in sorted(sorted_snaps, key=lambda s: s["ts"]):
+            # 按 ts 升序淘汰最早的非里程碑（同秒并列 → 先追加者更早）
+            for _i, s in sorted(indexed, key=lambda it: (it[1]["ts"], it[0])):
                 if s["sha8"] in keep_set and not s.get("tag"):
                     keep_set.discard(s["sha8"])
                     s["kept"] = False
@@ -234,13 +241,26 @@ class SnapshotStore:
                     total_size = sum(x["size_bytes"] for x in kept_snaps)
                     if total_size <= self.max_size_bytes:
                         break
-        # 3) 更新 manifest
+        # 3) 更新 manifest + r44（E-2 裁定）：非 kept（超 K 且非里程碑）的快照文件一并删除
+        #    —— 与 CLI `snapshot gc` 语义统一（此前只标 kept=False 不删文件 ⇒ 磁盘留下
+        #    [EVICTED] 文件；实测 .snapshots/g_gate_hours.pptx 94 files vs kept=3）。
+        #    ⚠ 已在 size 循环删过的文件（glob 空）不会重复计数。
         for s in snaps:
             s["kept"] = s["sha8"] in keep_set
+        for s in snaps:
+            if s["kept"]:
+                continue
+            for f in self.store_dir.glob(f"{s['sha8']}_*.pptx"):
+                try:
+                    f.unlink()
+                    evicted += 1
+                except OSError:
+                    pass
         self._refresh_totals()
         self._save_manifest()
         if evicted:
-            log.info("GC 淘汰 %d 个快照（超容 %d MB）", evicted, self.max_size_bytes // (1024*1024))
+            log.info("GC 淘汰 %d 个快照（keep=%d / max=%d MB）",
+                     evicted, self.keep, self.max_size_bytes // (1024*1024))
         return evicted
 
     # ---------- 状态 ----------
@@ -283,7 +303,9 @@ def main():
             m = json.loads(manifest.read_text(encoding="utf-8"))
             # GC 逻辑直接基于 manifest
             snaps = m.get("snapshots", [])
-            sorted_snaps = sorted(snaps, key=lambda s: s["ts"], reverse=True)
+            # r44：同秒并列时后追加者为新（与 SnapshotStore.gc 同口径）
+            sorted_snaps = [s for _, s in sorted(
+                enumerate(snaps), key=lambda it: (it[1]["ts"], it[0]), reverse=True)]
             keep_n = args.keep
             keep_set = set()
             for i, s in enumerate(sorted_snaps):

@@ -171,6 +171,48 @@ class TestSnapshot(unittest.TestCase):
         self.assertIsNotNone(sha8)
         self.assertTrue((self.ws / ".snapshots" / "test.pptx").exists())
 
+    # ---------- T7（r44 E-2）----------
+    def test_T7_gc_deletes_files_of_non_kept(self):
+        """r44 E-2：gc 淘汰的非 kept（超 K 且非里程碑）快照文件须真删——与 CLI snapshot gc 同义。
+
+        病灶：SnapshotStore.gc() 只把 kept 标 False，不 unlink 文件（仅总容量超 max 才删）
+        ⇒ 磁盘留一堆 [EVICTED] 文件（实测 .snapshots/g_gate_hours.pptx 94 files vs kept=3）。
+        """
+        store = SnapshotStore(self.deck, self.ws, keep=1)
+        snap_dir = self.ws / ".snapshots" / "test.pptx"
+        snap_dir.mkdir(parents=True, exist_ok=True)
+        for i in range(3):
+            sha8 = f"b{i:07d}"
+            (snap_dir / f"{sha8}_20261014_00000{i}.pptx").write_bytes(b"x" * 1024)
+            store.manifest["snapshots"].append({
+                "sha8": sha8, "ts": f"2026-10-14T00:00:0{i}", "size_bytes": 1024,
+                "trigger": "manual", "gate_exit": 0, "tag": "", "kept": True,
+            })
+        store._save_manifest()
+        evicted = store.gc()
+        left = sorted(p.name for p in snap_dir.glob("*.pptx"))
+        self.assertEqual(len(left), 1,
+                         f"GC 后磁盘应只剩 kept 最近 1 个：{left}")
+        kept = [s for s in store.manifest["snapshots"] if s["kept"]]
+        self.assertEqual(len(kept), 1)
+        self.assertIn(kept[0]["sha8"], [n.split("_")[0] for n in left])
+        self.assertGreaterEqual(evicted, 2, "淘汰数应计入被删的非 kept 快照")
+
+    # ---------- T8（r44 E-2）----------
+    def test_T8_snap_auto_gc_deletes_old_files(self):
+        """r44 E-2：snap() 末尾自动 gc 同样删非 kept ⇒ 连续打点后磁盘只剩 K 个。"""
+        store = SnapshotStore(self.deck, self.ws, keep=2)
+        shas = []
+        for n in (2, 3, 4, 5):
+            _make_pptx(self.deck, n=n)      # 每次内容不同（sha8 不同）
+            shas.append(store.snap())
+        snap_dir = self.ws / ".snapshots" / "test.pptx"
+        files = sorted(p.name for p in snap_dir.glob("*.pptx"))
+        self.assertEqual(len(files), 2, f"K=2 ⇒ 磁盘只剩 2 个：{files}")
+        kept = [s for s in store.manifest["snapshots"] if s["kept"]]
+        self.assertEqual(len(kept), 2)
+        self.assertTrue(any(shas[-1] in f for f in files), "最近一个必须还在")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
