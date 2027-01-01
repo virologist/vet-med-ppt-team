@@ -2420,3 +2420,7 @@ MICRO-04/05（r37）、ATOM-03（r38）、ATOM-04（r36）、ATOM-05（r39）。
   `…/禽流感防控_wip/outputs`（6.7MB/92 files：各轮 verify/audit/insights 产物）与
   `…/_raw`（0.4MB/4 files：original.md 等）；wip 49M → **42M**。
   剩余仅 `禽流感防控_工作副本.pptx` 43.7M（+ deliverables 空目录、.DS_Store）。
+- **G-11 完结（用户指示「把 `工作副本` 那份也清了」）**：已删
+  `…/禽流感防控_wip/禽流感防控_工作副本.pptx`（43.68MB，sha256 `f91d80df…`，
+  mtime 2026-12-25 22:04）；wip 42M → **8K**（仅余 `.DS_Store` 与空的 `deliverables/`）；
+  原稿 `禽流感防控.pptx` 44.1M 未动。G-11 清理完毕。
